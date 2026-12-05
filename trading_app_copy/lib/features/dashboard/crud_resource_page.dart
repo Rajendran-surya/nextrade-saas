@@ -112,7 +112,8 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       'signals': {'groupId':'text','symbol':'text','exchange':'text','side':'text','quantity':'int','orderType':'text','productType':'text','price':'number'},
       'notifications': {'eventType':'text','type':'text','channel':'text','isEnabled':'text'},
     };
-    final spec = values[_kind] ?? {};
+    final spec = values[_kind] ?? <String, String>{};
+    if (_kind == 'users' && widget.isSuperAdmin) spec['tenantId'] = 'text';
     return spec.entries.map((entry) => {
       'name': entry.key,
       'type': entry.value,
@@ -183,7 +184,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                         decoration: InputDecoration(
                           labelText: _label(field['name']!),
                           labelStyle: const TextStyle(color: _crudMuted),
-                          hintText: field['name'] == 'roleCode' ? 'super_admin, saas_admin, trader or viewer' : null,
+                          hintText: field['name'] == 'roleCode' ? 'super_admin, saas_admin, trader or viewer' : field['name'] == 'tenantId' ? 'Tenant ID (leave blank for platform tenant)' : null,
                           hintStyle: const TextStyle(color: _crudMuted, fontSize: 11),
                           enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudLine)),
                           focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudBlue)),
