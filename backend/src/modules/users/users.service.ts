@@ -44,7 +44,7 @@ export class UsersService {
     if (existing) throw new ConflictException('Email already exists');
 
     const role = data.roleCode
-      ? await this.prisma.roles.findFirst({ where: { code: data.roleCode, tenantId } })
+      ? await this.prisma.roles.findFirst({ where: { code: data.roleCode, OR: [{ tenantId }, { tenantId: null }] } })
       : null;
     if (data.roleCode && !role) throw new BadRequestException('Role code is not available in this tenant');
 
@@ -71,7 +71,7 @@ export class UsersService {
   async update(id: string, data: any, tenantId: string) {
     await this.findOne(id, tenantId);
     const role = data.roleCode
-      ? await this.prisma.roles.findFirst({ where: { code: data.roleCode, tenantId } })
+      ? await this.prisma.roles.findFirst({ where: { code: data.roleCode, OR: [{ tenantId }, { tenantId: null }] } })
       : null;
     if (data.roleCode && !role) throw new BadRequestException('Role code is not available in this tenant');
 
@@ -105,7 +105,7 @@ export class UsersService {
   async assignRole(userId: string, roleId: string, tenantId: string) {
     const user = await this.prisma.users.findFirst({ where: { id: userId, tenantId } });
     if (!user) throw new NotFoundException('User not found in tenant');
-    const role = await this.prisma.roles.findFirst({ where: { id: roleId, tenantId } });
+    const role = await this.prisma.roles.findFirst({ where: { id: roleId, OR: [{ tenantId }, { tenantId: null }] } });
     if (!role) throw new NotFoundException('Role not found in tenant');
     return this.prisma.userRoles.upsert({
       where: { userId_roleId: { userId, roleId } },
