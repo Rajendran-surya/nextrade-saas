@@ -4,7 +4,8 @@ import 'chart_panel.dart';
 import 'activity_panel.dart';
 
 class TerminalPage extends StatefulWidget {
-  const TerminalPage({super.key});
+  final bool canTrade;
+  const TerminalPage({super.key, this.canTrade = false});
   @override
   State<TerminalPage> createState() => _TerminalPageState();
 }
@@ -28,7 +29,7 @@ class _TerminalPageState extends State<TerminalPage> {
           if (isWide) {
             return Row(
               children: [
-                SizedBox(width: 300, child: WatchlistPanel(onSymbolSelected: (symbol, exchange) => setState(() { selectedSymbol = symbol; selectedExchange = exchange; }))),
+                SizedBox(width: 300, child: WatchlistPanel(canTrade: widget.canTrade, onSymbolSelected: (symbol, exchange) => setState(() { selectedSymbol = symbol; selectedExchange = exchange; }))),
                 Expanded(flex: 2, child: ChartPanel(symbol: selectedSymbol, exchange: selectedExchange)),
                 SizedBox(width: 340, child: ActivityPanel()),
               ],
