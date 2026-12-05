@@ -47,4 +47,10 @@ export class SubscriptionsController {
   assignPlan(@Body() body: { planId: string }, @CurrentUser() user: any) {
     return this.service.assignPlan(user.tenantId, body.planId);
   }
+
+  @Patch('tenant')
+  @Permissions('subscriptions:update')
+  changePlan(@Body() body: { planId: string }, @CurrentUser() user: any) {
+    return this.service.setTenantPlan(user.tenantId, body.planId);
+  }
 }
