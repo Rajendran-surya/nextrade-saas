@@ -16,10 +16,17 @@ export class RolesController {
     return this.service.findAll(tenantId || user.tenantId);
   }
 
+  // Keep the static route before /:id so it is never captured as an id.
+  @Get('permissions')
+  @Permissions('roles:read')
+  permissions(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
+    return this.service.findPermissions(tenantId || user.tenantId);
+  }
+
   @Get(':id')
   @Permissions('roles:read')
-  get(@Param('id') id: string) {
-    return this.service.findOne(id);
+  get(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.findOne(id, user.tenantId);
   }
 
   @Post()
@@ -30,20 +37,14 @@ export class RolesController {
 
   @Patch(':id')
   @Permissions('roles:update')
-  update(@Param('id') id: string, @Body() body: any) {
-    return this.service.update(id, body);
+  update(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    return this.service.update(id, body, user.tenantId);
   }
 
   @Delete(':id')
   @Permissions('roles:delete')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
-  }
-
-  @Get('permissions')
-  @Permissions('roles:read')
-  permissions(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
-    return this.service.findPermissions(tenantId || user.tenantId);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.remove(id, user.tenantId);
   }
 
   @Post(':id/permissions')
@@ -54,7 +55,7 @@ export class RolesController {
 
   @Delete(':id/permissions/:permissionId')
   @Permissions('roles:update')
-  revoke(@Param('id') id: string, @Param('permissionId') permissionId: string) {
-    return this.service.revokePermission(id, permissionId);
+  revoke(@Param('id') id: string, @Param('permissionId') permissionId: string, @CurrentUser() user: any) {
+    return this.service.revokePermission(id, permissionId, user.tenantId);
   }
 }
