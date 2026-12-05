@@ -627,7 +627,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                         Text(_title(row), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                         if (_subtitle(row).isNotEmpty) Text(_subtitle(row), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _crudMuted, fontSize: 10)),
                       ])),
-                      if (_kind == 'groups' && row['id'] != null)\n                        IconButton(tooltip: 'Manage child accounts', onPressed: () => _manageGroupChildren(row['id'].toString(), row), icon: const Icon(Icons.group_add_outlined, color: _crudBlue)),\n                      if (_kind == 'watchlists' && row['id'] != null)
+                      if (_kind == 'groups' && widget.isTenantAdmin && row['id'] != null)\n                        IconButton(tooltip: 'Manage child accounts', onPressed: () => _manageGroupChildren(row['id'].toString(), row), icon: const Icon(Icons.group_add_outlined, color: _crudBlue)),\n                      if (_kind == 'watchlists' && widget.canManageWatchlists && row['id'] != null)
                         IconButton(tooltip: 'Add symbol', onPressed: () => _addWatchlistSymbol(row['id'].toString()), icon: const Icon(Icons.add_chart, color: _crudBlue)),
                       if (_kind == 'roles' && row['id'] != null && row['tenantId'] != null) IconButton(tooltip: 'Grant permission', onPressed: () => _grantRolePermission(row['id'].toString()), icon: const Icon(Icons.admin_panel_settings_outlined, color: _crudBlue)),
                       if (_canEdit && row['id'] != null && !(_kind == 'roles' && row['tenantId'] == null))
