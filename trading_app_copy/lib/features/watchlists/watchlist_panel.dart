@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
@@ -16,10 +17,41 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   String? _error;
   String? _watchlistName;
   List<Map<String, dynamic>> _symbols = [];
+  Timer? _quoteTimer;
 
   dynamic _unwrap(dynamic value) {
     if (value is Map && value.containsKey('data')) return _unwrap(value['data']);
     return value;
+  }
+
+  Future<void> _refreshQuotes() async {
+    if (_symbols.isEmpty) return;
+    final byExchange = <String, List<String>>{};
+    for (final item in _symbols) {
+      final exchange = item['exchange'].toString();
+      (byExchange[exchange] ??= []).add(item['symbol'].toString());
+    }
+    for (final entry in byExchange.entries) {
+      try {
+        final response = await ApiClient.instance.get('/api/v1/market-data/quotes', queryParameters: {
+          'symbols': entry.value.join(','), 'exchange': entry.key,
+        });
+        final raw = _unwrap(response.data);
+        if (raw is List && mounted) {
+          final prices = <String, dynamic>{};
+          for (final item in raw.whereType<Map>()) {
+            prices[item['symbol']?.toString() ?? ''] = item['ltp'];
+          }
+          setState(() {
+            for (final item in _symbols) {
+              if (item['exchange'] == entry.key && prices.containsKey(item['symbol'])) item['ltp'] = prices[item['symbol']];
+            }
+          });
+        }
+      } catch (_) {
+        // Keep the last quote and show an em dash until the broker feed responds.
+      }
+    }
   }
 
   Future<void> _load() async {
@@ -53,6 +85,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         _watchlistName = null;
       }
       if (mounted) setState(() { _symbols = symbols; _loading = false; });
+      await _refreshQuotes();
     } on DioException catch (error) {
       if (mounted) setState(() { _error = _message(error); _loading = false; });
     } catch (error) {
@@ -72,7 +105,10 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
 
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _load(); _quoteTimer = Timer.periodic(const Duration(seconds: 10), (_) => _refreshQuotes()); }
+
+  @override
+  void dispose() { _quoteTimer?.cancel(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +154,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                           contentPadding: const EdgeInsets.symmetric(horizontal: 6),
                           leading: const Icon(Icons.show_chart, size: 19),
                           title: Text(item['symbol'].toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace')),
-                          subtitle: Text(item['exchange'].toString()),
+                          subtitle: Text('${item['exchange']} · LTP ${item['ltp'] ?? '—'}'),
                           onTap: () => widget.onSymbolSelected?.call(item['symbol'].toString(), item['exchange'].toString()),
                         ),
                       ]),
