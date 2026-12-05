@@ -395,8 +395,18 @@ model instruments {
   exchange         String
   name             String?
   instrumentToken  String?
+  expiry           String?
+  strike           Decimal?
+  lotSize          Int?
+  instrumentType   String?
+  tickSize         Decimal?
+  tradingSymbol    String?
+  source           String?            @default("ANGELONE")
+  updatedAt        DateTime           @updatedAt
   isActive         Boolean            @default(true)
   watchlistSymbols watchlistSymbols[]
+
+  @@unique([exchange, instrumentToken])
 }
 
 model tradingSignals {
