@@ -30,10 +30,10 @@ const grants: Record<string, string[]> = {
   ],
   trader: [
     'groups:read','broker-accounts:read','watchlists:read','watchlists:create','watchlists:update','watchlists:delete',
-    'trades:execute','executions:read','orders:read','positions:read','pnl:read','notifications:read',
+    'trades:execute','executions:read','orders:read','positions:read','pnl:read','notifications:read','notifications:update',
   ],
   viewer: [
-    'groups:read','broker-accounts:read','watchlists:read','executions:read','orders:read','positions:read','pnl:read','notifications:read',
+    'groups:read','broker-accounts:read','watchlists:read','executions:read','orders:read','positions:read','pnl:read','notifications:read','notifications:update',
   ],
 };
 
