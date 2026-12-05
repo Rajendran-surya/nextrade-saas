@@ -88,7 +88,8 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         separatorBuilder: (_, __) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final row = rows[index] is Map ? Map<String, dynamic>.from(rows[index]) : <String, dynamic>{'value': rows[index]};
-          final title = row['symbol'] ?? row['signal']?['symbol'] ?? row['id'] ?? 'Record';
+          final signal = row['signal'] is Map ? row['signal']['symbol'] : null;
+          final title = row['symbol'] ?? signal ?? row['id'] ?? 'Record';
           final detail = [
             if (row['side'] != null) row['side'],
             if (row['quantity'] != null) 'Qty ${row['quantity']}',
