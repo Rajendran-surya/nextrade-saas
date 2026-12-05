@@ -52,7 +52,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       (_kind == 'tenants' && widget.isSuperAdmin) ||
       (_kind == 'plans' && widget.isSuperAdmin);
   bool get _canEdit =>
-      (const {'groups','brokers','users','roles','settings','menus','modules','tenants'}.contains(_kind) && widget.isTenantAdmin) ||
+      (const {'groups','brokers','users','roles','menus','modules','tenants'}.contains(_kind) && widget.isTenantAdmin) ||
       (_kind == 'watchlists' && widget.canManageWatchlists) ||
       (_kind == 'plans' && widget.isSuperAdmin);
   bool get _canDelete =>
