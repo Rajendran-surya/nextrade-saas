@@ -498,6 +498,71 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
     }
   }
 
+  Future<void> _manageWatchlistSymbols(String watchlistId, Map<String, dynamic> row) async {
+    final symbols = ((row['symbols'] as List?) ?? [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _crudPanel,
+          title: const Text('Watchlist instruments', style: TextStyle(color: Colors.white)),
+          content: SizedBox(
+            width: 480,
+            height: 320,
+            child: symbols.isEmpty
+                ? const Center(child: Text('No instruments added yet.', style: TextStyle(color: _crudMuted)))
+                : ListView(
+                    children: symbols.map((item) {
+                      final instrument = item['instrument'] is Map
+                          ? Map<String, dynamic>.from(item['instrument'])
+                          : <String, dynamic>{};
+                      final symbol = (instrument['symbol'] ?? item['symbol'] ?? 'Instrument').toString();
+                      final exchange = (instrument['exchange'] ?? item['exchange'] ?? '').toString();
+                      return ListTile(
+                        dense: true,
+                        title: Text(symbol, style: const TextStyle(color: Colors.white, fontSize: 12)),
+                        subtitle: Text(exchange, style: const TextStyle(color: _crudMuted, fontSize: 10)),
+                        trailing: IconButton(
+                          tooltip: 'Remove instrument',
+                          icon: const Icon(Icons.remove_circle_outline, color: _crudRed),
+                          onPressed: item['id'] == null ? null : () async {
+                            try {
+                              await ApiClient.instance.delete('/api/v1/watchlists/symbols/${item['id']}');
+                              setDialogState(() => symbols.remove(item));
+                            } on DioException catch (error) {
+                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(_message(error))),
+                              );
+                            }
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _addWatchlistSymbol(watchlistId);
+              },
+              child: const Text('Add instrument'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   Future<void> _addWatchlistSymbol(String id) async {
     final searchController = TextEditingController();
     List<Map<String, dynamic>> results = [];
@@ -678,8 +743,10 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                       ])),
                       if (_kind == 'groups' && widget.isTenantAdmin && row['id'] != null)
                         IconButton(tooltip: 'Manage child accounts', onPressed: () => _manageGroupChildren(row['id'].toString(), row), icon: const Icon(Icons.group_add_outlined, color: _crudBlue)),
-                      if (_kind == 'watchlists' && widget.canManageWatchlists && row['id'] != null)
+                      if (_kind == 'watchlists' && widget.canManageWatchlists && row['id'] != null) ...[
+                        IconButton(tooltip: 'Manage symbols', onPressed: () => _manageWatchlistSymbols(row['id'].toString(), row), icon: const Icon(Icons.list_alt, color: _crudMuted)),
                         IconButton(tooltip: 'Add symbol', onPressed: () => _addWatchlistSymbol(row['id'].toString()), icon: const Icon(Icons.add_chart, color: _crudBlue)),
+                      ],
                       if (_kind == 'roles' && row['id'] != null && row['tenantId'] != null) IconButton(tooltip: 'Grant permission', onPressed: () => _grantRolePermission(row['id'].toString(), row), icon: const Icon(Icons.admin_panel_settings_outlined, color: _crudBlue)),
                       if (_canEdit && row['id'] != null && !(_kind == 'roles' && row['tenantId'] == null))
                         IconButton(tooltip: 'Edit', onPressed: () => _editor(existing: row), icon: const Icon(Icons.edit_outlined, color: _crudMuted)),
