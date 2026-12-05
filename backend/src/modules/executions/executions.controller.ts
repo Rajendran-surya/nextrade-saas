@@ -12,8 +12,8 @@ export class ExecutionsController {
 
   @Get()
   @Permissions('executions:read')
-  list(@CurrentUser() user: any) {
-    return this.service.findAll(user.tenantId);
+  list(@CurrentUser() user: any, @Query('groupId') groupId?: string) {
+    return this.service.findAll(user.tenantId, groupId);
   }
 
   @Get('orders')
