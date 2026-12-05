@@ -14,9 +14,9 @@ type PaperOrderInput = {
 export class ExecutionsService {
   constructor(private prisma: PrismaService, private brokerAccounts: BrokerAccountsService) {}
 
-  findAll(tenantId: string) {
+  findAll(tenantId: string, groupId?: string) {
     return this.prisma.signalExecutionJobs.findMany({
-      where: { tenantId },
+      where: { tenantId, ...(groupId ? { groupId } : {}) },
       include: { signal: true, brokerAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, authStatus: true, connectionStatus: true, broker: { select: { id: true, code: true, name: true, displayName: true } } } } },
       orderBy: { createdAt: 'desc' },
       take: 200,
