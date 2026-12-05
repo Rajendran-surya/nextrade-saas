@@ -151,7 +151,7 @@ class _BrokerLoginPageState extends State<BrokerLoginPage> {
                             filled: true,
                             fillColor: cs.surfaceContainerHighest.withValues(alpha: .55),
                           ),
-                          validator: (value) => value == null || !RegExp(r'^\\d{6}$').hasMatch(value.trim()) ? 'Enter a valid 6-digit authenticator code' : null,
+                          validator: (value) => value == null || !RegExp(r'^\d{6}$').hasMatch(value.trim()) ? 'Enter a valid 6-digit authenticator code' : null,
                           onFieldSubmitted: (_) => _connecting ? null : _connect(),
                         ),
                         if (_error != null) ...[
