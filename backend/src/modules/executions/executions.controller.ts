@@ -11,7 +11,7 @@ export class ExecutionsController {
   constructor(private service: ExecutionsService) {}
 
   @Get()
-  @Permissions('trades:execute')
+  @Permissions('executions:read')
   list(@CurrentUser() user: any) {
     return this.service.findAll(user.tenantId);
   }
@@ -41,7 +41,7 @@ export class ExecutionsController {
   }
 
   @Get(':id')
-  @Permissions('trades:execute')
+  @Permissions('executions:read')
   get(@Param('id') id: string, @CurrentUser() user: any) {
     return this.service.findOne(id, user.tenantId);
   }
