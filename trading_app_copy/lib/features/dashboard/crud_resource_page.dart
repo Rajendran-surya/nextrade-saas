@@ -79,7 +79,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
         'name':'text','description':'text','maxChildAccounts':'int','masterAccountId':'text',
       },
       'brokers': {
-        'brokerId':'text','accountName':'text','clientId':'text','staticIp':'text',
+        'brokerId':'text','accountName':'text','clientId':'text','staticIp':'text','apiKey':'password','apiSecret':'password','accessToken':'password','refreshToken':'password',
       },
       'watchlists': {'name':'text'},
       'users': {
