@@ -60,7 +60,8 @@ class _OrderPopupState extends State<OrderPopup> {
         'idempotencyKey': requestKey,
       });
       if (!mounted) return;
-      final responseData = result is Response ? result.data : result;\n      final raw = responseData is Map && responseData['data'] is Map ? responseData['data'] : responseData;
+      final responseData = result is Response ? result.data : result;
+      final raw = responseData is Map && responseData['data'] is Map ? responseData['data'] : responseData;
       final submitted = raw is Map ? raw['submitted'] ?? 0 : 0;
       final failed = raw is Map ? raw['failed'] ?? 0 : 0;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Live order requests submitted: $submitted · Failed: $failed')));
