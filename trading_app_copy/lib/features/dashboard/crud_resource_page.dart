@@ -92,10 +92,10 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
   List<Map<String, String>> _fields([Map<String, dynamic>? existing]) {
     final values = <String, Map<String, String>>{
       'groups': {
-        'name':'text','description':'text','maxChildAccounts':'int','masterAccountId':'text',
+        'name':'text','description':'text','maxChildAccounts':'int','masterAccountId':'accountSelect',
       },
       'brokers': {
-        'brokerId':'text','accountName':'text','clientId':'text','staticIp':'text','apiKey':'password','apiSecret':'password','accessToken':'password','refreshToken':'password',
+        'brokerId':'brokerSelect','accountName':'text','clientId':'text','staticIp':'text','apiKey':'password','apiSecret':'password','accessToken':'password','refreshToken':'password',
       },
       'watchlists': {'name':'text'},
       'users': {
@@ -122,6 +122,21 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
   Future<void> _editor({Map<String, dynamic>? existing}) async {
     final id = existing?['id']?.toString();
     final fields = _fields(existing);
+    List<Map<String, dynamic>> referenceOptions = [];
+    if (_kind == 'brokers' || _kind == 'groups') {
+      try {
+        final lookupPath = _kind == 'brokers' ? '/api/v1/broker-accounts/brokers' : '/api/v1/broker-accounts';
+        final lookupResponse = await ApiClient.instance.get(lookupPath);
+        final lookupData = _unwrap(lookupResponse.data);
+        referenceOptions = (lookupData is List ? lookupData : <dynamic>[])
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      } on DioException catch (error) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error))));
+        return;
+      }
+    }
     final controllers = <String, TextEditingController>{
       for (final field in fields) field['name']!: TextEditingController(text: field['initial']!)
     };
@@ -137,26 +152,47 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
             for (final field in fields)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: TextFormField(
-                  controller: controllers[field['name']]!,
-                  obscureText: field['type'] == 'password',
-                  style: const TextStyle(color: Colors.white),
-                  decoration: InputDecoration(
-                    labelText: _label(field['name']!),
-                    labelStyle: const TextStyle(color: _crudMuted),
-                    hintText: field['name'] == 'brokerId' ? 'Broker record ID (from broker catalog)' : field['name'] == 'masterAccountId' ? 'Optional broker account ID' : field['name'] == 'roleCode' ? 'super_admin, saas_admin, trader or viewer' : null,
-                    hintStyle: const TextStyle(color: _crudMuted, fontSize: 11),
-                    enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudLine)),
-                    focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudBlue)),
-                  ),
-                  validator: (value) {
-                    final required = const {'name','email','code','slug','brokerId','groupId','symbol','key'}.contains(field['name']) || (field['name'] == 'password' && existing == null);
-                    if (required && (value == null || value.trim().isEmpty)) return '${_label(field['name']!)} is required';
-                    if (field['type'] == 'int' && value != null && value.trim().isNotEmpty && int.tryParse(value.trim()) == null) return 'Enter a whole number';
-                    if (field['type'] == 'number' && value != null && value.trim().isNotEmpty && double.tryParse(value.trim()) == null) return 'Enter a valid number';
-                    return null;
-                  },
-                ),
+                child: (field['type'] == 'brokerSelect' || field['type'] == 'accountSelect')
+                    ? DropdownButtonFormField<String>(
+                        value: controllers[field['name']]!.text.isEmpty ? null : controllers[field['name']]!.text,
+                        isExpanded: true,
+                        dropdownColor: _crudPanel,
+                        decoration: InputDecoration(labelText: _label(field['name']!), labelStyle: const TextStyle(color: _crudMuted)),
+                        items: [
+                          if (field['type'] == 'accountSelect') const DropdownMenuItem<String>(value: '', child: Text('No master account')),
+                          ...referenceOptions.map((item) => DropdownMenuItem<String>(
+                            value: item['id']?.toString(),
+                            child: Text(
+                              field['type'] == 'brokerSelect'
+                                ? (item['displayName'] ?? item['name'] ?? item['code'] ?? 'Broker').toString()
+                                : (item['accountName'] ?? item['clientId'] ?? item['id'] ?? 'Account').toString(),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          )),
+                        ],
+                        onChanged: (value) => controllers[field['name']]!.text = value ?? '',
+                        validator: (value) => field['type'] == 'brokerSelect' && (value == null || value.isEmpty) ? 'Select a broker' : null,
+                      )
+                    : TextFormField(
+                        controller: controllers[field['name']]!,
+                        obscureText: field['type'] == 'password',
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          labelText: _label(field['name']!),
+                          labelStyle: const TextStyle(color: _crudMuted),
+                          hintText: field['name'] == 'roleCode' ? 'super_admin, saas_admin, trader or viewer' : null,
+                          hintStyle: const TextStyle(color: _crudMuted, fontSize: 11),
+                          enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudLine)),
+                          focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudBlue)),
+                        ),
+                        validator: (value) {
+                          final required = const {'name','email','code','slug','groupId','symbol','key'}.contains(field['name']) || (field['name'] == 'password' && existing == null);
+                          if (required && (value == null || value.trim().isEmpty)) return '${_label(field['name']!)} is required';
+                          if (field['type'] == 'int' && value != null && value.trim().isNotEmpty && int.tryParse(value.trim()) == null) return 'Enter a whole number';
+                          if (field['type'] == 'number' && value != null && value.trim().isNotEmpty && double.tryParse(value.trim()) == null) return 'Enter a valid number';
+                          return null;
+                        },
+                      ),
               ),
             if (_kind == 'brokers' || _kind == 'groups')
               const Text('IDs must refer to records already created in this tenant.', style: TextStyle(color: _crudMuted, fontSize: 11)),
