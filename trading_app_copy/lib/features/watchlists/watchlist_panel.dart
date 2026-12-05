@@ -5,7 +5,8 @@ import 'widgets/order_popup.dart';
 
 class WatchlistPanel extends StatefulWidget {
   final void Function(String symbol, String exchange)? onSymbolSelected;
-  const WatchlistPanel({super.key, this.onSymbolSelected});
+  final bool canTrade;
+  const WatchlistPanel({super.key, this.onSymbolSelected, this.canTrade = false});
 
   @override
   State<WatchlistPanel> createState() => _WatchlistPanelState();
@@ -132,7 +133,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                           subtitle: Text(item['exchange'].toString()),
                           onTap: () => widget.onSymbolSelected?.call(item['symbol'].toString(), item['exchange'].toString()),
                         ),
-                        Row(children: [
+                        if (widget.canTrade) Row(children: [
                           Expanded(child: OutlinedButton(
                             onPressed: () => _openOrder(item, 'BUY'),
                             style: OutlinedButton.styleFrom(foregroundColor: Colors.green, padding: const EdgeInsets.symmetric(vertical: 5)),
