@@ -200,6 +200,47 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
     }
   }
 
+
+  Future<void> _assignTenantPlan() async {
+    final options = _items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+    if (options.isEmpty) return;
+    String? selectedId;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _crudPanel,
+          title: const Text('Assign subscription plan', style: TextStyle(color: Colors.white)),
+          content: SizedBox(
+            width: 420,
+            child: DropdownButtonFormField<String>(
+              value: selectedId,
+              isExpanded: true,
+              dropdownColor: _crudPanel,
+              decoration: const InputDecoration(labelText: 'Available plan'),
+              items: options.map((item) => DropdownMenuItem<String>(
+                value: item['id'].toString(),
+                child: Text('${item['name']} · ${item['currency'] ?? 'INR'} ${item['monthlyPrice'] ?? item['price'] ?? ''}'),
+              )).toList(),
+              onChanged: (value) => setDialogState(() => selectedId = value),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            FilledButton(onPressed: selectedId == null ? null : () => Navigator.pop(dialogContext, true), child: const Text('Assign / Change')),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || selectedId == null) return;
+    try {
+      await ApiClient.instance.patch('/api/v1/subscriptions/tenant', data: {'planId': selectedId});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tenant subscription updated')));
+    } on DioException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error))));
+    }
+  }
+
   Future<void> _delete(Map<String, dynamic> item) async {
     final id = item['id']?.toString();
     if (id == null) return;
@@ -328,6 +369,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
             Text(_canCreate ? 'Manage records connected to the live API' : 'Live records · read-only API access', style: const TextStyle(color: _crudMuted, fontSize: 11)),
           ])),
           IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh, color: _crudMuted)),
+          if (_kind == 'plans' && widget.isTenantAdmin && !widget.isSuperAdmin) OutlinedButton.icon(onPressed: _items.isEmpty ? null : _assignTenantPlan, icon: const Icon(Icons.assignment_turned_in_outlined, size: 17), label: const Text('Assign plan')),
           if (_canCreate) FilledButton.icon(onPressed: _saving ? null : () => _editor(), icon: const Icon(Icons.add, size: 17), label: const Text('Create')),
         ]),
       ),
