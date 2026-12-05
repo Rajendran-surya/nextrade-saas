@@ -21,7 +21,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   List<dynamic> _executions = [];
 
   @override
-  void initState() { super.initState(); _tabController = TabController(length: 6, vsync: this); _load(); }
+  void initState() { super.initState(); _tabController = TabController(length: 7, vsync: this); _load(); }
   @override
   void didUpdateWidget(covariant ActivityPanel oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.groupId != widget.groupId) _load(); }
   @override
@@ -108,6 +108,24 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     );
   }
 
+  Widget _pnlView() {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) return Center(child: Text(_error!, style: const TextStyle(color: Colors.redAccent)));
+    final positionPnl = _positions.fold<double>(0, (sum, row) => sum + ((row is Map ? row['unrealizedPnl'] : 0) as num? ?? 0).toDouble());
+    final holdingPnl = _holdings.fold<double>(0, (sum, row) => sum + ((row is Map ? row['pnl'] : 0) as num? ?? 0).toDouble());
+    final total = positionPnl + holdingPnl;
+    return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(12), children: [
+      Card(child: ListTile(
+        title: const Text('Group unrealized P&L'),
+        subtitle: const Text('Live broker positions + holdings'),
+        trailing: Text(total.toStringAsFixed(2), style: TextStyle(fontWeight: FontWeight.bold, color: total >= 0 ? Colors.green : Colors.red)),
+      )),
+      ListTile(title: const Text('Positions P&L'), trailing: Text(positionPnl.toStringAsFixed(2))),
+      ListTile(title: const Text('Holdings P&L'), trailing: Text(holdingPnl.toStringAsFixed(2))),
+      const Padding(padding: EdgeInsets.all(8), child: Text('Realized P&L is available from broker trade-book reconciliation; it is not estimated from local paper records.')),
+    ]));
+  }
+
   Widget _fundsView() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!, style: const TextStyle(color: Colors.redAccent)));
@@ -134,13 +152,14 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       ]),
       TabBar(controller: _tabController, isScrollable: true, tabs: const [
         Tab(text: 'Orders'), Tab(text: 'Positions'), Tab(text: 'Holdings'),
-        Tab(text: 'Trades'), Tab(text: 'Funds'), Tab(text: 'Execution'),
+        Tab(text: 'Trades'), Tab(text: 'P&L'), Tab(text: 'Funds'), Tab(text: 'Execution'),
       ]),
       Expanded(child: TabBarView(controller: _tabController, children: [
         _recordList(_orders, 'No live broker orders'),
         _recordList(_positions, 'No live positions'),
         _recordList(_holdings, 'No holdings'),
         _recordList(_trades, 'No executed trades'),
+        _pnlView(),
         _fundsView(),
         _recordList(_executions, 'No group executions yet'),
       ])),
