@@ -1,25 +1,34 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards, Post } from '@nestjs/common';
 import { MarketDataService } from './market-data.service';
 import { JwtAuthGuard } from '../../auth/guards/auth.guard';
+import { PermissionsGuard, Permissions } from '../../guards/permissions.guard';
+import { CurrentUser } from '../../decorators/current-user.decorator';
 
 @Controller('market-data')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class MarketDataController {
   constructor(private service: MarketDataService) {}
 
   @Get('quote')
-  async quote(@Query('symbol') symbol: string, @Query('exchange') exchange: string) {
-    return this.service.getQuote(symbol, exchange);
+  quote(@Query('symbol') symbol: string, @Query('exchange') exchange: string, @CurrentUser() user: any) {
+    return this.service.getQuote(symbol, exchange || 'NSE', user.tenantId);
   }
 
   @Get('quotes')
-  async quotes(@Query('symbols') symbols: string) {
-    const list = symbols.split(',');
-    return this.service.getQuotes(list);
+  quotes(@Query('symbols') symbols: string, @Query('exchange') exchange: string, @CurrentUser() user: any) {
+    return this.service.getQuotes((symbols || '').split(',').filter(Boolean), exchange || 'NSE', user.tenantId);
   }
 
   @Get('instruments/search')
-  async search(@Query('q') q: string, @Query('exchange') exchange?: string) {
-    return this.service.searchInstruments(q, exchange);
+  search(@Query('q') q: string, @Query('exchange') exchange?: string) {
+    return this.service.searchInstruments(q || '', exchange);
   }
+
+  @Get('instruments/status')
+  @Permissions('instruments:read')
+  importStatus() { return this.service.getImportStatus(); }
+
+  @Post('instruments/import')
+  @Permissions('instruments:manage')
+  importMaster() { return this.service.importScripMaster(); }
 }
