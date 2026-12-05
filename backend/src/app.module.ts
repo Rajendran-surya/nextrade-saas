@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import { SecurityModule } from './security/security.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaService } from './database/prisma.service';
 import { AuditInterceptor } from './interceptors/audit.interceptor';
@@ -30,6 +31,7 @@ import { HealthController } from './modules/health.controller';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
+    SecurityModule,
     ThrottlerModule.forRoot([
       { ttl: 60000, limit: 100, ignoreUserAgents: [/bot|crawl|spider/i] },
     ]),
