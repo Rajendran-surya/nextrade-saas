@@ -37,6 +37,11 @@ class TradingService {
       ApiClient.instance.post(Endpoints.watchlists, data: data);
   Future<dynamic> addWatchlistSymbol(String id, dynamic data) =>
       ApiClient.instance.post(Endpoints.watchlists + '/$id/symbols', data: data);
+  Future<dynamic> removeWatchlistSymbol(String id) =>
+      ApiClient.instance.delete(Endpoints.watchlists + '/symbols/$id');
+  Future<dynamic> deleteWatchlist(String id) => ApiClient.instance.delete(Endpoints.watchlists + '/$id');
+  Future<dynamic> searchInstruments(String query, {String? exchange}) =>
+      ApiClient.instance.get('/api/v1/market-data/instruments/search', queryParameters: {'q': query, if (exchange != null) 'exchange': exchange});
 
   // Signals
   Future<dynamic> createSignal(dynamic data) =>
