@@ -108,39 +108,48 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     return LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
       final compact = width < 600;
-      final wide = width >= 1120;
+      final desktop = width >= 1280;
+      final tablet = width >= 900 && width < 1280;
       return Column(children: [
         _groupSelector(compact),
         if (!compact) Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
           child: Row(children: [
-            const Text('TRADING TERMINAL', style: TextStyle(fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w900)),
-            const Spacer(),
+            const Text('TRADING TERMINAL', style: TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
+            const SizedBox(width: 12),
             _marketBadge(),
-            const SizedBox(width: 10),
-            Text(selectedSymbol, style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor, fontWeight: FontWeight.w700)),
+            const Spacer(),
+            Text(selectedSymbol, style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor, fontWeight: FontWeight.w800)),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(20)),
+              child: Text(groups.firstWhere((g) => g['id']?.toString() == selectedGroupId, orElse: () => {'name': 'No group'})['name']?.toString() ?? 'No group', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+            ),
           ]),
         ),
         const Divider(height: 1),
-        Expanded(child: wide
-          ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(width: width * .235, child: _watchlist()),
-              const VerticalDivider(width: 1),
-              Expanded(flex: 5, child: _chart()),
-              const VerticalDivider(width: 1),
-              SizedBox(width: width * .285, child: _activity()),
-            ])
-          : width >= 600
-            ? Column(children: [
-                SizedBox(height: 220, child: _watchlist()),
-                const Divider(height: 1),
-                Expanded(child: Row(children: [
-                  Expanded(flex: 6, child: _chart()),
-                  const VerticalDivider(width: 1),
-                  Expanded(flex: 5, child: _activity()),
-                ])),
+        Expanded(
+          child: desktop
+            ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SizedBox(width: width * .235, child: _watchlist()),
+                const VerticalDivider(width: 1),
+                Expanded(flex: 5, child: _chart()),
+                const VerticalDivider(width: 1),
+                SizedBox(width: width * .285, child: _activity()),
               ])
-            : _mobileTerminal()),
+            : tablet
+              ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  SizedBox(width: width * .27, child: _watchlist()),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: Column(children: [
+                    Expanded(flex: 6, child: _chart()),
+                    const Divider(height: 1),
+                    Expanded(flex: 4, child: _activity()),
+                  ])),
+                ])
+              : _mobileTerminal(),
+        ),
       ]);
     });
   }
