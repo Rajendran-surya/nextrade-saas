@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/trading_service.dart';
+import 'broker_login_page.dart';
 
 class BrokerAccountListPage extends ConsumerStatefulWidget {
   const BrokerAccountListPage({super.key});
@@ -124,34 +125,17 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
   }
 
   Future<void> _connect(Map account) async {
-    final otp = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Row(children: [Icon(Icons.verified_user_outlined), SizedBox(width: 10), Text('Secure broker login')]),
-      content: SizedBox(width: 380, child: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('Authenticate ${account['accountName'] ?? 'your Angel One account'} using the current authenticator code.', style: Theme.of(context).textTheme.bodyMedium),
-        const SizedBox(height: 18),
-        TextFormField(
-          controller: otp, autofocus: true, keyboardType: TextInputType.number, maxLength: 6,
-          textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, letterSpacing: 8, fontWeight: FontWeight.w700),
-          decoration: const InputDecoration(labelText: '6-digit TOTP', hintText: '000000', prefixIcon: Icon(Icons.password_outlined)),
-          validator: (v) => (v == null || !RegExp(r'^\d{6}$').hasMatch(v.trim())) ? 'Enter a valid 6-digit code' : null,
-        ),
-        const Align(alignment: Alignment.centerLeft, child: Text('The code is used once to create a broker session and is not stored.', style: TextStyle(fontSize: 11))),
-      ]))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton.icon(onPressed: () { if (formKey.currentState!.validate()) Navigator.pop(ctx, true); }, icon: const Icon(Icons.login), label: const Text('Connect securely')),
-      ],
-    ));
-    if (accepted != true) { otp.dispose(); return; }
-    try {
-      await _service.connectBrokerAccountWithTotp(account['id'].toString(), otp.text.trim());
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Angel One connected successfully')));
+    final connected = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BrokerLoginPage(account: Map<String, dynamic>.from(account)),
+      ),
+    );
+    if (connected == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Angel One connected successfully')),
+      );
       await _load();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
-    } finally { otp.dispose(); }
+    }
   }
 
   Widget _statusChip(bool connected) => Container(
