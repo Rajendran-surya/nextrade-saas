@@ -84,6 +84,30 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
     return quote ? { ...quote, instrument, marketDataStatus: 'LIVE' } : { symbol: instrument.symbol, exchange, instrument, ltp: null, marketDataStatus: 'UNAVAILABLE' };
   }
 
+  async getCandles(symbol: string, exchange: string, interval: string, tenantId: string) {
+    const instrument = await this.prisma.instruments.findFirst({
+      where: { exchange, isActive: true, OR: [{ symbol: { equals: symbol, mode: 'insensitive' } }, { tradingSymbol: { equals: symbol, mode: 'insensitive' } }] },
+    });
+    if (!instrument?.instrumentToken) throw new NotFoundException('Instrument/token not found in imported scrip master');
+    const account = await this.prisma.brokerAccounts.findFirst({
+      where: { tenantId, deletedAt: null, authStatus: 'AUTHENTICATED', connectionStatus: 'CONNECTED', broker: { code: 'ANGELONE' } },
+      orderBy: { lastLoginAt: 'desc' },
+    });
+    if (!account) return { candles: [], marketDataStatus: 'BROKER_NOT_CONNECTED' };
+    const allowed = ['ONE_MINUTE','THREE_MINUTE','FIVE_MINUTE','TEN_MINUTE','FIFTEEN_MINUTE','THIRTY_MINUTE','ONE_HOUR','ONE_DAY'];
+    const selectedInterval = allowed.includes(interval) ? interval : 'FIVE_MINUTE';
+    const days = selectedInterval === 'ONE_MINUTE' ? 1 : selectedInterval === 'FIVE_MINUTE' ? 5 : selectedInterval === 'ONE_DAY' ? 180 : 20;
+    const to = new Date();
+    const from = new Date(to.getTime() - days * 24 * 60 * 60 * 1000);
+    const fmt = (date: Date) => {
+      const d = new Date(date.getTime() + 330 * 60 * 1000);
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`;
+    };
+    const live = await this.brokerAccounts.getLiveSession(account.id, tenantId);
+    const candles = await live.adapter.getCandles(live.session, instrument.instrumentToken, exchange, selectedInterval, fmt(from), fmt(to));
+    return { symbol: instrument.tradingSymbol ?? instrument.symbol, exchange, interval: selectedInterval, candles, marketDataStatus: 'LIVE_HISTORICAL' };
+  }
+
   async getQuotes(symbols: string[], exchange: string, tenantId: string) {
     return Promise.all(symbols.map((symbol) => this.getQuote(symbol.trim(), exchange, tenantId)));
   }
