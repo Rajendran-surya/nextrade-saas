@@ -103,7 +103,7 @@ export class AngelOneAdapter implements BrokerAdapter {
     const d: any = await this.request('/rest/secure/angelbroking/order/v1/placeOrder', session, (session.raw as any).apiKey, 'POST', {
       variety: 'NORMAL', tradingsymbol: order.symbol, symboltoken: (order as any).symbolToken,
       transactiontype: order.transactionType, exchange: order.exchange, ordertype: order.orderType,
-      producttype: order.productType, duration: order.validity ?? 'DAY',
+      producttype: order.productType === 'DELIVERY' ? 'CNC' : order.productType, duration: order.validity ?? 'DAY',
       price: String(order.price ?? 0), triggerprice: String(order.triggerPrice ?? 0),
       quantity: String(order.quantity), squareoff: '0', stoploss: '0',
     });
