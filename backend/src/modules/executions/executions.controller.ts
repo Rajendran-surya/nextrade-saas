@@ -16,6 +16,12 @@ export class ExecutionsController {
     return this.service.findAll(tenantId || user.tenantId);
   }
 
+  @Get('orders')
+  @Permissions('orders:read')
+  orders(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
+    return this.service.getOrders(tenantId || user.tenantId);
+  }
+
   @Get(':id')
   @Permissions('trades:execute')
   get(@Param('id') id: string) {
@@ -28,9 +34,4 @@ export class ExecutionsController {
     return this.service.updateStatus(id, status, {});
   }
 
-  @Get('orders')
-  @Permissions('orders:read')
-  orders(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
-    return this.service.getOrders(tenantId || user.tenantId);
-  }
 }

@@ -34,7 +34,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     'Users': '/api/v1/users',
     'Roles & access': '/api/v1/roles',
     'Tenants': '/api/v1/tenants',
-    'Subscriptions': '/api/v1/subscriptions',
+    'Subscriptions': '/api/v1/subscriptions/plans',
     'Notifications': '/api/v1/notifications',
     'Settings': '/api/v1/settings',
     'Menus & modules': '/api/v1/menus',
@@ -114,20 +114,22 @@ class _AppShellState extends ConsumerState<AppShell> {
 class OverviewPage extends StatefulWidget { const OverviewPage({super.key}); @override State<OverviewPage> createState() => _OverviewPageState(); }
 class _OverviewPageState extends State<OverviewPage> {
   bool _loading = true; String? _error; Map<String, dynamic> _counts = {};
+  Map<String, String> _errors = {};
   @override void initState() { super.initState(); _load(); }
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
       final paths = {'Broker accounts':'/api/v1/broker-accounts','Trading groups':'/api/v1/groups','Watchlists':'/api/v1/watchlists','Signals':'/api/v1/signals','Executions':'/api/v1/executions'};
-      final entries = await Future.wait(paths.entries.map((e) async { try { final r = await ApiClient.instance.get(e.value); return MapEntry(e.key, _listFrom(r.data).length); } catch (_) { return MapEntry(e.key, -1); } }));
-      if (mounted) setState(() { _counts = Map.fromEntries(entries); _loading = false; });
+      final errors = <String, String>{};
+      final entries = await Future.wait(paths.entries.map((e) async { try { final r = await ApiClient.instance.get(e.value); return MapEntry(e.key, _listFrom(r.data).length); } on DioException catch (error) { errors[e.key] = _errorMessage(error); return MapEntry(e.key, -1); } catch (error) { errors[e.key] = error.toString(); return MapEntry(e.key, -1); } }));
+      if (mounted) setState(() { _counts = Map.fromEntries(entries); _errors = errors; _loading = false; });
     } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
   }
   @override Widget build(BuildContext context) => RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(24), children: [
     Row(children: [const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Market overview', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)), SizedBox(height: 5), Text('Your trading infrastructure at a glance', style: TextStyle(color: _muted, fontSize: 12))])), OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: _muted, side: const BorderSide(color: _line))) ]),
     const SizedBox(height: 22),
     if (_loading) const LinearProgressIndicator(minHeight: 2, color: _blue, backgroundColor: _line) else if (_error != null) _errorCard(_error!) else const SizedBox.shrink(),
-    LayoutBuilder(builder: (context, c) { final cols = c.maxWidth > 1050 ? 5 : c.maxWidth > 650 ? 3 : 2; final items = _counts.entries.toList(); return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: items.length, gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 118), itemBuilder: (_, i) { final e = items[i]; return _MetricCard(title: e.key, value: e.value < 0 ? '—' : '${e.value}', icon: _metricIcon(e.key), foot: e.value < 0 ? 'API unavailable / access denied' : 'Live from platform API'); }); }),
+    LayoutBuilder(builder: (context, c) { final cols = c.maxWidth > 1050 ? 5 : c.maxWidth > 650 ? 3 : 2; final items = _counts.entries.toList(); return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: items.length, gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 118), itemBuilder: (_, i) { final e = items[i]; return _MetricCard(title: e.key, value: e.value < 0 ? '—' : '${e.value}', icon: _metricIcon(e.key), foot: e.value < 0 ? (_errors[e.key] ?? 'Request failed') : 'Live from platform API'); }); }),
     const SizedBox(height: 18),
     LayoutBuilder(builder: (context, c) => c.maxWidth > 850 ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Expanded(flex: 3, child: _Panel(title: 'Execution pipeline', child: _Pipeline())), const SizedBox(width: 14), Expanded(flex: 2, child: _Panel(title: 'Platform status', child: _StatusList(counts: _counts)))]) : const Column(children: [ _Panel(title: 'Execution pipeline', child: _Pipeline()) ])),
     const SizedBox(height: 18), const _Panel(title: 'Quick access', child: _QuickAccess()),
@@ -140,7 +142,7 @@ class _ResourcePageState extends State<ResourcePage> {
   bool _loading = true; String? _error; List<dynamic> _items = [];
   @override void initState() { super.initState(); _load(); }
   @override void didUpdateWidget(covariant ResourcePage oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.endpoint != widget.endpoint) _load(); }
-  Future<void> _load() async { setState(() { _loading = true; _error = null; }); try { final res = await ApiClient.instance.get(widget.endpoint); final list = _listFrom(res.data); if (mounted) setState(() { _items = list; _loading = false; }); } on DioException catch (e) { if (mounted) setState(() { _error = e.response?.data is Map ? (e.response?.data['message']?.toString() ?? e.message ?? 'Request failed') : (e.message ?? 'Request failed'); _loading = false; }); } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); } }
+  Future<void> _load() async { setState(() { _loading = true; _error = null; }); try { final res = await ApiClient.instance.get(widget.endpoint); final list = _listFrom(res.data); if (mounted) setState(() { _items = list; _loading = false; }); } on DioException catch (e) { if (mounted) setState(() { _error = _errorMessage(e); _loading = false; }); } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); } }
   @override Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(24), children: [Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.title, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)), const SizedBox(height: 5), Text('Connected resource · ${widget.endpoint}', style: const TextStyle(color: _muted, fontSize: 11))])), OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: _muted, side: const BorderSide(color: _line))) ]), const SizedBox(height: 20), if (_loading) const Center(child: Padding(padding: EdgeInsets.all(50), child: CircularProgressIndicator(color: _blue))) else if (_error != null) _errorCard(_error!) else if (_items.isEmpty) _emptyCard(widget.title) else ..._items.map((item) => _ResourceTile(data: item)),]);
 }
 
@@ -198,4 +200,5 @@ class _ResourceTile extends StatelessWidget { final dynamic data; const _Resourc
 Widget _errorCard(String message) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: _red.withOpacity(.08), borderRadius: BorderRadius.circular(12), border: Border.all(color: _red.withOpacity(.3))), child: Row(children: [const Icon(Icons.error_outline, color: _red), const SizedBox(width: 10), Expanded(child: Text(message, style: const TextStyle(color: Colors.white, fontSize: 11)))]));
 Widget _emptyCard(String title) => Container(padding: const EdgeInsets.all(32), decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: _line)), child: Column(children: [const Icon(Icons.inbox_outlined, color: _muted, size: 30), const SizedBox(height: 10), Text('No $title found', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), const SizedBox(height: 5), const Text('This view is connected to the backend. Create records through the configured API to see them here.', textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 10))]));
 List<dynamic> _listFrom(dynamic response) { dynamic value = response; if (value is Map && value.containsKey('data')) value = value['data']; if (value is Map && value['items'] is List) value = value['items']; if (value is List) return value; if (value is Map) return [value]; return []; }
+String _errorMessage(DioException error) { final body = error.response?.data; if (body is Map) { final nested = body['error']; if (nested is Map && nested['message'] != null) return nested['message'].toString(); if (body['message'] != null) return body['message'].toString(); } return error.message ?? 'Request failed'; }
 IconData _metricIcon(String title) => switch (title) { 'Broker accounts' => Icons.account_balance_rounded, 'Trading groups' => Icons.hub_rounded, 'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, _ => Icons.receipt_long_rounded };

@@ -46,22 +46,19 @@ class TradingService {
       ApiClient.instance.get(Endpoints.orders, queryParameters: query);
 
   // Positions
-  Future<dynamic> getPositions({Map<String, dynamic>? query}) =>
-      ApiClient.instance.get(Endpoints.positions, queryParameters: query);
+  // No positions endpoint is registered by the backend yet.
 
   // Holdings
-  Future<dynamic> getHoldings({Map<String, dynamic>? query}) =>
-      ApiClient.instance.get(Endpoints.holdings, queryParameters: query);
+  // No holdings endpoint is registered by the backend yet.
 
   // P&L
-  Future<dynamic> getPnL({Map<String, dynamic>? query}) =>
-      ApiClient.instance.get(Endpoints.pnl, queryParameters: query);
+  // No P&L endpoint is registered by the backend yet.
 
   // Notifications
   Future<dynamic> getAdminNotifications({Map<String, dynamic>? query}) =>
-      ApiClient.instance.get('/api/v1/admin/notifications', queryParameters: query);
+      ApiClient.instance.get(Endpoints.notifications, queryParameters: query);
 
   // Favorites
   Future<dynamic> getUserFavorites({Map<String, dynamic>? query}) =>
-      ApiClient.instance.get('/api/v1/users/favorites', queryParameters: query);
+      ApiClient.instance.get('/api/v1/favorites', queryParameters: query);
 }

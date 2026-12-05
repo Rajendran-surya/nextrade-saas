@@ -27,7 +27,7 @@ export class BrokerAccountsService {
   findAll(tenantId: string) {
     return this.prisma.brokerAccounts.findMany({
       where: { tenantId, deletedAt: null },
-      include: { broker: true, group: true },
+      include: { broker: true, groupAccounts: { include: { group: true } } },
       orderBy: { createdAt: 'desc' },
     });
   }

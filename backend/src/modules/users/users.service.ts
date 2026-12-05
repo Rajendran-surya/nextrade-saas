@@ -9,14 +9,42 @@ export class UsersService {
   findAll(tenantId: string) {
     return this.prisma.users.findMany({
       where: { tenantId },
-      include: { userRoles: { include: { role: true } } },
+      select: {
+        id: true,
+        tenantId: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        status: true,
+        userRoles: {
+          select: {
+            id: true,
+            tenantId: true,
+            role: { select: { id: true, name: true, code: true } },
+          },
+        },
+      },
     });
   }
 
   findOne(id: string) {
     return this.prisma.users.findUnique({
       where: { id },
-      include: { userRoles: { include: { role: true } } },
+      select: {
+        id: true,
+        tenantId: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        status: true,
+        userRoles: {
+          select: {
+            id: true,
+            tenantId: true,
+            role: { select: { id: true, name: true, code: true } },
+          },
+        },
+      },
     });
   }
 

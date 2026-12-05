@@ -10,9 +10,6 @@ abstract class Endpoints {
   static const watchlists = "/api/v1/watchlists";
   static const signals = "/api/v1/signals";
   static const orders = "/api/v1/executions/orders";
-  static const positions = "/api/v1/positions";
-  static const holdings = "/api/v1/holdings";
-  static const pnl = "/api/v1/pnl";
   static const notifications = "/api/v1/notifications";
   static const settings = "/api/v1/settings";
   static const modules = "/api/v1/modules";

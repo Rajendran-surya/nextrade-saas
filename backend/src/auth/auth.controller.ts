@@ -2,6 +2,7 @@ import {
   Controller, Post, Body, UseGuards, Request, Get, Headers
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { JwtAuthGuard } from './guards/auth.guard';
 import { LocalAuthGuard } from './guards/local-auth.guard';
 import { Public } from './decorators/public.decorator';
 
@@ -39,6 +40,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @UseGuards(JwtAuthGuard)
   me(@Request() req: any) {
     return req.user;
   }
