@@ -54,7 +54,7 @@ export class BrokerAccountsController {
 
   @Post(':id/connect')
   @Permissions('broker-accounts:update')
-  connect(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.service.testConnection(id, user.tenantId);
+  connect(@Param('id') id: string, @Body() body: { totp: string }, @CurrentUser() user: any) {
+    return this.service.testConnection(id, user.tenantId, body?.totp);
   }
 }
