@@ -28,7 +28,7 @@ class _TerminalPageState extends State<TerminalPage> {
           if (isWide) {
             return Row(
               children: [
-                SizedBox(width: 300, child: WatchlistPanel()),
+                SizedBox(width: 300, child: WatchlistPanel(onSymbolSelected: (symbol, exchange) => setState(() { selectedSymbol = symbol; selectedExchange = exchange; }))),
                 Expanded(flex: 2, child: ChartPanel(symbol: selectedSymbol, exchange: selectedExchange)),
                 SizedBox(width: 340, child: ActivityPanel()),
               ],
@@ -36,7 +36,7 @@ class _TerminalPageState extends State<TerminalPage> {
           }
           return Column(
             children: [
-              Expanded(flex: 1, child: WatchlistPanel()),
+              Expanded(flex: 1, child: WatchlistPanel(onSymbolSelected: (symbol, exchange) => setState(() { selectedSymbol = symbol; selectedExchange = exchange; }))),
               Expanded(flex: 2, child: ChartPanel(symbol: selectedSymbol, exchange: selectedExchange)),
               Expanded(flex: 1, child: ActivityPanel()),
             ],
