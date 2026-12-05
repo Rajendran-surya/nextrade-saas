@@ -57,7 +57,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (wide) AnimatedContainer(duration: const Duration(milliseconds: 180), width: _collapsed ? 78 : 252, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
         Expanded(child: Column(children: [
           _topbar(wide, auth.name ?? 'Trader'),
-          Expanded(child: _active == 'Overview' ? const OverviewPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
+          Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
         ])),
       ]),
     );
@@ -117,7 +117,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   ]));
 }
 
-class OverviewPage extends StatefulWidget { const OverviewPage({super.key}); @override State<OverviewPage> createState() => _OverviewPageState(); }
+class OverviewPage extends StatefulWidget { final ValueChanged<String>? onNavigate; const OverviewPage({super.key, this.onNavigate}); @override State<OverviewPage> createState() => _OverviewPageState(); }
 class _OverviewPageState extends State<OverviewPage> {
   bool _loading = true; String? _error; Map<String, dynamic> _counts = {};
   Map<String, String> _errors = {};
@@ -138,7 +138,7 @@ class _OverviewPageState extends State<OverviewPage> {
     LayoutBuilder(builder: (context, c) { final cols = c.maxWidth > 1050 ? 5 : c.maxWidth > 650 ? 3 : 2; final items = _counts.entries.toList(); return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: items.length, gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 118), itemBuilder: (_, i) { final e = items[i]; return _MetricCard(title: e.key, value: e.value < 0 ? '—' : '${e.value}', icon: _metricIcon(e.key), foot: e.value < 0 ? (_errors[e.key] ?? 'Request failed') : 'Live from platform API'); }); }),
     const SizedBox(height: 18),
     LayoutBuilder(builder: (context, c) => c.maxWidth > 850 ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Expanded(flex: 3, child: _Panel(title: 'Execution pipeline', child: _Pipeline())), const SizedBox(width: 14), Expanded(flex: 2, child: _Panel(title: 'Platform status', child: _StatusList(counts: _counts)))]) : const Column(children: [ _Panel(title: 'Execution pipeline', child: _Pipeline()) ])),
-    const SizedBox(height: 18), const _Panel(title: 'Quick access', child: _QuickAccess()),
+    const SizedBox(height: 18), _Panel(title: 'Quick access', child: _QuickAccess(onSelect: widget.onNavigate)),
     const SizedBox(height: 20), const Text('Data shown here is fetched from your connected backend. Live market prices and broker execution require configured provider credentials.', style: TextStyle(color: _muted, fontSize: 10)),
   ]));
 }
@@ -181,7 +181,8 @@ class _StatusList extends StatelessWidget {
 }
 
 class _QuickAccess extends StatelessWidget {
-  const _QuickAccess();
+  final ValueChanged<String>? onSelect;
+  const _QuickAccess({this.onSelect});
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -194,10 +195,7 @@ class _QuickAccess extends StatelessWidget {
           label: Text(item, style: const TextStyle(color: Colors.white, fontSize: 11)),
           backgroundColor: _panel2,
           side: const BorderSide(color: _line),
-          onPressed: () {
-            final shell = context.findAncestorStateOfType<_AppShellState>();
-            shell?.setState(() => shell._active = item);
-          },
+          onPressed: () => onSelect?.call(item),
         ),
     ],
   );
