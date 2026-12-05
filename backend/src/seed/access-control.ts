@@ -39,7 +39,6 @@ const grants: Record<string, string[]> = {
 
 export async function seedAccessControl(prisma: PrismaService, tenantId: string) {
   const roles = await prisma.roles.findMany({ where: { code: { in: ['super_admin', 'saas_admin', 'trader', 'viewer'] } } });
-  await prisma.roles.updateMany({ where: { code: { in: ['saas_admin', 'trader', 'viewer'] } }, data: { tenantId: null } });
   const roleByCode = new Map(roles.map((role) => [role.code, role]));
   const permissions = await Promise.all(definitions.map(([code, name, moduleCode]) =>
     prisma.permissions.upsert({
