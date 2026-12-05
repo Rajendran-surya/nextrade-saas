@@ -44,7 +44,7 @@ export class TenantsController {
     if (!this.isPlatformAdmin(user) && id !== user.tenantId) {
       throw new ForbiddenException('You can only update your own tenant');
     }
-    return this.service.update(id, body);
+    return this.service.update(id, this.isPlatformAdmin(user) ? body : { name: body.name });
   }
 
   @Delete(':id')
