@@ -129,8 +129,18 @@ export class ExecutionsService {
       try {
         if (account.broker.code !== 'ANGELONE') throw new BadRequestException(`Live adapter not enabled for ${account.broker.code}`);
         if (account.accountStatus !== 'ACTIVE' || account.authStatus !== 'AUTHENTICATED' || account.connectionStatus !== 'CONNECTED') throw new BadRequestException('Broker account is not active and authenticated');
-        if (link.riskLimitPerOrder && Number(link.riskLimitPerOrder) > 0 && orderType === 'MARKET' && Number(link.riskLimitPerOrder) < 0) throw new BadRequestException('Per-order risk limit validation failed');
         const live = await this.brokerAccounts.getLiveSession(account.id, tenantId);
+        const quoteRows = await live.adapter.getQuotes(live.session, [`${exchange}|${instrument.tradingSymbol ?? instrument.symbol}|${instrument.instrumentToken}`]);
+        const estimatedPrice = orderType === 'MARKET' ? Number(quoteRows[0]?.ltp ?? 0) : price;
+        if (link.riskLimitPerOrder && Number(link.riskLimitPerOrder) > 0) {
+          if (estimatedPrice <= 0) throw new BadRequestException('Cannot verify per-order risk without a live quote');
+          if (estimatedPrice * accountQuantity > Number(link.riskLimitPerOrder)) throw new BadRequestException('Per-order risk limit exceeded for this child account');
+        }
+        if (side === 'SELL') {
+          const positions = await live.adapter.getPositions(live.session);
+          const position = positions.find((p) => p.symbol === (instrument.tradingSymbol ?? instrument.symbol) && p.exchange === exchange);
+          if (!position || position.quantity < accountQuantity) throw new BadRequestException('Insufficient live broker position to sell this quantity');
+        }
         const ack = await live.adapter.placeOrder(live.session, {
           symbol: instrument.tradingSymbol ?? instrument.symbol, exchange, transactionType: side,
           orderType, productType, quantity: accountQuantity, price: orderType === 'MARKET' ? 0 : price,
