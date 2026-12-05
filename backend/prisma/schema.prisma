@@ -313,6 +313,7 @@ model brokerAccounts {
   encryptedApiSecret    String?
   encryptedAccessToken  String?
   encryptedRefreshToken String?
+  encryptedFeedToken    String?
   staticIp              String?
   lastLoginAt           DateTime?
   createdAt             DateTime              @default(now())
