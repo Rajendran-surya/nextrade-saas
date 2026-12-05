@@ -79,15 +79,25 @@ export class UsersService {
     if (data.status !== undefined) updateData.status = data.status;
     if (data.password) updateData.passwordHash = await bcrypt.hash(data.password, 10);
 
-    await this.prisma.users.update({ where: { id }, data: updateData, select: SAFE_USER_SELECT });
-    if (role) {
-      await this.prisma.userRoles.upsert({
-        where: { userId_roleId: { userId: id, roleId: role.id } },
-        update: {},
-        create: { userId: id, roleId: role.id, tenantId: targetTenantId },
+    return this.prisma.$transaction(async (tx) => {
+      await tx.users.update({ where: { id }, data: updateData, select: SAFE_USER_SELECT });
+
+      // The Users form edits one primary role. Replace the tenant assignment instead
+      // of silently retaining the previous role and its permissions.
+      if (data.roleCode !== undefined) {
+        await tx.userRoles.deleteMany({ where: { userId: id, tenantId: targetTenantId } });
+        if (role) {
+          await tx.userRoles.create({
+            data: { userId: id, roleId: role.id, tenantId: targetTenantId },
+          });
+        }
+      }
+
+      return tx.users.findFirst({
+        where: { id, ...(targetTenantId ? { tenantId: targetTenantId } : {}) },
+        select: SAFE_USER_SELECT,
       });
-    }
-    return this.findOne(id, targetTenantId);
+    });
   }
 
   async remove(id: string, tenantId?: string) {
