@@ -4,6 +4,8 @@ export interface BrokerCredentials {
   accessToken?: string;
   refreshToken?: string;
   clientId?: string;
+  password?: string;
+  totp?: string;
 }
 
 export interface BrokerSession {
