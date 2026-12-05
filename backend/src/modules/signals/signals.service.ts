@@ -58,10 +58,12 @@ export class SignalsService {
     });
   }
 
-  findOne(id: string) {
-    return this.prisma.tradingSignals.findUnique({
-      where: { id },
+  async findOne(id: string, tenantId: string) {
+    const signal = await this.prisma.tradingSignals.findFirst({
+      where: { id, tenantId },
       include: { executionJobs: { include: { orders: true } } },
     });
+    if (!signal) throw new NotFoundException('Signal not found');
+    return signal;
   }
 }
