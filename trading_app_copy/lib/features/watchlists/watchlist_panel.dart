@@ -28,7 +28,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
       final response = await ApiClient.instance.get('/api/v1/watchlists');
       final data = _unwrap(response.data);
       final lists = data is List ? data : <dynamic>[];
-      final selected = lists.whereType<Map>().cast<Map>().firstOrNull;
+      final validLists = lists.whereType<Map>().toList();
+      final selected = validLists.isEmpty ? null : validLists.first;
       final symbols = <Map<String, dynamic>>[];
       if (selected != null) {
         _watchlistName = selected['name']?.toString();
