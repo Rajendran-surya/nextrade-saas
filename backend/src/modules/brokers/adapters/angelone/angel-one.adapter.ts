@@ -50,7 +50,7 @@ export class AngelOneAdapter implements BrokerAdapter {
       refreshToken: data.refreshToken,
       clientId,
       expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000),
-      raw: { feedToken: data.feedToken },
+      raw: { feedToken: data.feedToken, apiKey },
     };
   }
 
