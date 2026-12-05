@@ -4,6 +4,9 @@ import './endpoints.dart';
 
 class TradingService {
   // Broker accounts
+  Future<dynamic> getBrokers() => ApiClient.instance.get(Endpoints.brokerAccounts + '/brokers');
+  Future<dynamic> connectBrokerAccountWithTotp(String id, String totp) =>
+      ApiClient.instance.post(Endpoints.brokerAccounts + '/$id/connect', data: {'totp': totp});
   Future<dynamic> getBrokerAccounts({Map<String, dynamic>? query}) =>
       ApiClient.instance.get(Endpoints.brokerAccounts, queryParameters: query);
   Future<dynamic> createBrokerAccount(dynamic data) =>
