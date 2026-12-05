@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
-import 'widgets/order_popup.dart';
 
 class WatchlistPanel extends StatefulWidget {
   final void Function(String symbol, String exchange)? onSymbolSelected;
@@ -71,17 +70,6 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     return error.message ?? 'Unable to load watchlist';
   }
 
-  Future<void> _openOrder(Map<String, dynamic> item, String side) async {
-    await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => OrderPopup(
-        symbol: item['symbol'].toString(),
-        exchange: item['exchange'].toString(),
-        side: side,
-      ),
-    );
-  }
 
   @override
   void initState() { super.initState(); _load(); }
@@ -133,19 +121,6 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                           subtitle: Text(item['exchange'].toString()),
                           onTap: () => widget.onSymbolSelected?.call(item['symbol'].toString(), item['exchange'].toString()),
                         ),
-                        if (widget.canTrade) Row(children: [
-                          Expanded(child: OutlinedButton(
-                            onPressed: () => _openOrder(item, 'BUY'),
-                            style: OutlinedButton.styleFrom(foregroundColor: Colors.green, padding: const EdgeInsets.symmetric(vertical: 5)),
-                            child: const Text('BUY', style: TextStyle(fontSize: 11)),
-                          )),
-                          const SizedBox(width: 8),
-                          Expanded(child: OutlinedButton(
-                            onPressed: () => _openOrder(item, 'SELL'),
-                            style: OutlinedButton.styleFrom(foregroundColor: Colors.red, padding: const EdgeInsets.symmetric(vertical: 5)),
-                            child: const Text('SELL', style: TextStyle(fontSize: 11)),
-                          )),
-                        ]),
                       ]),
                     );
                   },
