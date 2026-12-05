@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Patch, UseGuards, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Patch, UseGuards, ForbiddenException } from '@nestjs/common';
 import { SubscriptionsService } from './subscriptions.service';
 import { JwtAuthGuard } from '../../auth/guards/auth.guard';
 import { PermissionsGuard } from '../../guards/permissions.guard';
@@ -24,13 +24,15 @@ export class SubscriptionsController {
 
   @Post('plans')
   @Permissions('subscriptions:update')
-  createPlan(@Body() body: any) {
+  createPlan(@Body() body: any, @CurrentUser() user: any) {
+    if (user.role !== 'super_admin') throw new ForbiddenException('Only platform administrators can create subscription plans');
     return this.service.createPlan(body);
   }
 
   @Patch('plans/:id')
   @Permissions('subscriptions:update')
-  updatePlan(@Param('id') id: string, @Body() body: any) {
+  updatePlan(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    if (user.role !== 'super_admin') throw new ForbiddenException('Only platform administrators can update subscription plans');
     return this.service.updatePlan(id, body);
   }
 
