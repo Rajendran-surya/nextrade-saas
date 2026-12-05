@@ -32,6 +32,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     'Watchlists': '/api/v1/watchlists',
     'Signals': '/api/v1/signals',
     'Executions': '/api/v1/executions',
+    'Orders': '/api/v1/executions/orders',
+    'Positions': '/api/v1/executions/positions',
+    'P&L': '/api/v1/executions/pnl',
     'Users': '/api/v1/users',
     'Roles & access': '/api/v1/roles',
     'Tenants': '/api/v1/tenants',
@@ -62,7 +65,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _sidebar(String name, String email, UserRole? role) {
     final groups = <String, List<String>>{
       'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Watchlists'] : ['Overview', 'Trading groups', 'Broker accounts', 'Watchlists'],
-      'EXECUTION': role == UserRole.viewer ? ['Executions'] : ['Signals', 'Executions'],
+      'EXECUTION': role == UserRole.viewer ? ['Executions', 'Orders', 'Positions', 'P&L'] : ['Signals', 'Executions', 'Orders', 'Positions', 'P&L'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': role == UserRole.superAdmin ? ['Users', 'Roles & access', 'Tenants', 'Subscriptions'] : ['Users', 'Tenants', 'Subscriptions'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Notifications', 'Settings', 'Menus & modules', 'Audit trail'],
     };
@@ -91,6 +94,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final icon = switch (label) {
       'Overview' => Icons.grid_view_rounded, 'Trading groups' => Icons.hub_rounded, 'Broker accounts' => Icons.account_balance_rounded,
       'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, 'Executions' => Icons.receipt_long_rounded,
+      'Orders' => Icons.shopping_bag_outlined, 'Positions' => Icons.account_balance_wallet_outlined, 'P&L' => Icons.query_stats_rounded,
       'Users' => Icons.people_alt_rounded, 'Roles & access' => Icons.admin_panel_settings_rounded, 'Tenants' => Icons.domain_rounded,
       'Subscriptions' => Icons.credit_card_rounded, 'Notifications' => Icons.notifications_none_rounded, 'Settings' => Icons.tune_rounded,
       'Menus & modules' => Icons.widgets_rounded, _ => Icons.history_rounded,
