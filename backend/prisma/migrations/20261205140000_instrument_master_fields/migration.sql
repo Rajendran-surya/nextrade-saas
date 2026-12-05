@@ -1,0 +1,15 @@
+ALTER TABLE "instruments"
+  ADD COLUMN IF NOT EXISTS "expiry" TEXT,
+  ADD COLUMN IF NOT EXISTS "strike" DECIMAL(18, 4),
+  ADD COLUMN IF NOT EXISTS "lotSize" INTEGER,
+  ADD COLUMN IF NOT EXISTS "instrumentType" TEXT,
+  ADD COLUMN IF NOT EXISTS "tickSize" DECIMAL(18, 6),
+  ADD COLUMN IF NOT EXISTS "tradingSymbol" TEXT,
+  ADD COLUMN IF NOT EXISTS "source" TEXT DEFAULT 'ANGELONE',
+  ADD COLUMN IF NOT EXISTS "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+ALTER TABLE "brokerAccounts"
+  ADD COLUMN IF NOT EXISTS "encryptedFeedToken" TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS "instruments_exchange_instrumentToken_key"
+  ON "instruments" ("exchange", "instrumentToken");
