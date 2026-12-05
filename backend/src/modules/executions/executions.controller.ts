@@ -22,6 +22,12 @@ export class ExecutionsController {
     return this.service.getOrders(user.tenantId);
   }
 
+  @Get('live-activity')
+  @Permissions('executions:read')
+  liveActivity(@Query('groupId') groupId: string, @CurrentUser() user: any) {
+    return this.service.getLiveGroupActivity(groupId, user.tenantId);
+  }
+
   @Post('live-orders')
   @Permissions('trades:execute')
   placeLiveGroupOrder(@Body() body: any, @CurrentUser() user: any) {
