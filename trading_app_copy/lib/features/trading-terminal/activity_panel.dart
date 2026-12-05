@@ -145,15 +145,27 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     return Column(children: [
-      Row(children: [
-        const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('Group live activity', style: TextStyle(fontWeight: FontWeight.bold))),
-        const Spacer(),
-        IconButton(onPressed: _loading ? null : _load, tooltip: 'Refresh live activity', icon: const Icon(Icons.refresh, size: 18)),
-      ]),
-      TabBar(controller: _tabController, isScrollable: true, tabs: const [
+      Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .35),
+          border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: .55))),
+        ),
+        child: Row(children: [
+          const Icon(Icons.monitor_heart_outlined, size: 17),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('GROUP ACTIVITY', style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w900))),
+          if (_loading) const Padding(padding: EdgeInsets.only(right: 8), child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5))),
+          IconButton(onPressed: _loading ? null : _load, tooltip: 'Refresh live activity', icon: const Icon(Icons.refresh, size: 18)),
+        ]),
+      ),
+      Material(
+        color: Theme.of(context).colorScheme.surface,
+        child: TabBar(controller: _tabController, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [
         Tab(text: 'Orders'), Tab(text: 'Positions'), Tab(text: 'Holdings'),
         Tab(text: 'Trades'), Tab(text: 'P&L'), Tab(text: 'Funds'), Tab(text: 'Execution'),
       ]),
+      ),
       Expanded(child: TabBarView(controller: _tabController, children: [
         _recordList(_orders, 'No live broker orders'),
         _recordList(_positions, 'No live positions'),
