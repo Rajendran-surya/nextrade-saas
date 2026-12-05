@@ -33,7 +33,7 @@ class _TerminalPageState extends State<TerminalPage> {
                   }),
                 ),
               ),
-              Expanded(flex: 2, child: ChartPanel(symbol: selectedSymbol, exchange: selectedExchange)),
+              Expanded(flex: 2, child: ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade)),
               const SizedBox(width: 340, child: ActivityPanel()),
             ],
           );
