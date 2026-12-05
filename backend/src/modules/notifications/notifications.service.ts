@@ -19,20 +19,21 @@ export class NotificationsService {
 
   async upsert(data: any, tenantId: string, userId: string) {
     if (!data.eventType) throw new NotFoundException('Notification event type is required');
+    const enabled = typeof data.isEnabled === 'boolean' ? data.isEnabled : String(data.isEnabled ?? 'true').toLowerCase() !== 'false';
     return this.prisma.notificationPreferences.upsert({
       where: { userId_eventType: { userId, eventType: data.eventType } },
       update: {
         tenantId,
         ...(data.type !== undefined ? { type: data.type } : {}),
         ...(data.channel !== undefined ? { channel: data.channel } : {}),
-        ...(data.isEnabled !== undefined ? { isEnabled: Boolean(data.isEnabled) } : {}),
+        ...(data.isEnabled !== undefined ? { isEnabled: enabled } : {}),
         deletedAt: null,
       },
       create: {
         tenantId, userId, eventType: data.eventType,
         type: data.type ?? data.eventType,
         channel: data.channel ?? 'IN_APP',
-        isEnabled: data.isEnabled ?? true,
+        isEnabled: enabled,
       },
     });
   }
