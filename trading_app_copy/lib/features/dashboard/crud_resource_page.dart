@@ -12,7 +12,8 @@ const _crudRed = Color(0xFFFF6B78);
 class CrudResourcePage extends StatefulWidget {
   final String title;
   final String endpoint;
-  const CrudResourcePage({super.key, required this.title, required this.endpoint});
+  final bool isSuperAdmin;
+  const CrudResourcePage({super.key, required this.title, required this.endpoint, this.isSuperAdmin = false});
 
   @override
   State<CrudResourcePage> createState() => _CrudResourcePageState();
@@ -40,9 +41,9 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
     }
   }
 
-  bool get _canCreate => const {'groups','brokers','watchlists','users','roles','tenants','plans','settings','menus','signals'}.contains(_kind);
-  bool get _canEdit => const {'groups','brokers','watchlists','users','roles','plans','settings','menus'}.contains(_kind);
-  bool get _canDelete => const {'groups','brokers','watchlists','users','roles','menus'}.contains(_kind);
+  bool get _canCreate => const {'groups','brokers','watchlists','users','roles','settings','menus','signals'}.contains(_kind) || (_kind == 'tenants' && widget.isSuperAdmin) || (_kind == 'plans' && widget.isSuperAdmin);
+  bool get _canEdit => const {'groups','brokers','watchlists','users','roles','settings','menus','tenants'}.contains(_kind) || (_kind == 'plans' && widget.isSuperAdmin);
+  bool get _canDelete => const {'groups','brokers','watchlists','users','roles','menus'}.contains(_kind) || (_kind == 'tenants' && widget.isSuperAdmin);
 
   @override
   void initState() { super.initState(); _load(); }
