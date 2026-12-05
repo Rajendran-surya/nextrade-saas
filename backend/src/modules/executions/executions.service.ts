@@ -137,10 +137,13 @@ export class ExecutionsService {
         if (account.broker.code !== 'ANGELONE') throw new BadRequestException(`Live adapter not enabled for ${account.broker.code}`);
         if (account.accountStatus !== 'ACTIVE' || account.authStatus !== 'AUTHENTICATED' || account.connectionStatus !== 'CONNECTED') throw new BadRequestException('Broker account is not active and authenticated');
         const live = await this.brokerAccounts.getLiveSession(account.id, tenantId);
-        const quoteRows = await live.adapter.getQuotes(live.session, [`${exchange}|${instrument.tradingSymbol ?? instrument.symbol}|${instrument.instrumentToken}`]);
-        const estimatedPrice = orderType === 'MARKET' ? Number(quoteRows[0]?.ltp ?? 0) : price;
         if (link.riskLimitPerOrder && Number(link.riskLimitPerOrder) > 0) {
-          if (estimatedPrice <= 0) throw new BadRequestException('Cannot verify per-order risk without a live quote');
+          let estimatedPrice = price;
+          if (orderType === 'MARKET') {
+            const quoteRows = await live.adapter.getQuotes(live.session, [`${exchange}|${instrument.tradingSymbol ?? instrument.symbol}|${instrument.instrumentToken}`]);
+            estimatedPrice = Number(quoteRows[0]?.ltp ?? 0);
+          }
+          if (estimatedPrice <= 0) throw new BadRequestException('Cannot verify per-order risk without a valid price');
           if (estimatedPrice * accountQuantity > Number(link.riskLimitPerOrder)) throw new BadRequestException('Per-order risk limit exceeded for this child account');
         }
         if (side === 'SELL') {
