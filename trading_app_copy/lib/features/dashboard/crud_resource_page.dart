@@ -133,7 +133,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                     focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudBlue)),
                   ),
                   validator: (value) {
-                    final required = const {'name','email','code','slug','brokerId','groupId','symbol','key'}.contains(field['name']);
+                    final required = const {'name','email','code','slug','brokerId','groupId','symbol','key'}.contains(field['name']) || (field['name'] == 'password' && existing == null);
                     if (required && (value == null || value.trim().isEmpty)) return '${_label(field['name']!)} is required';
                     if (field['type'] == 'int' && value != null && value.trim().isNotEmpty && int.tryParse(value.trim()) == null) return 'Enter a whole number';
                     if (field['type'] == 'number' && value != null && value.trim().isNotEmpty && double.tryParse(value.trim()) == null) return 'Enter a valid number';
@@ -206,6 +206,57 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Record deleted'))); await _load(); }
     } on DioException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+    }
+  }
+
+
+  Future<void> _grantRolePermission(String roleId) async {
+    try {
+      final response = await ApiClient.instance.get('/api/v1/roles/permissions');
+      final raw = _unwrap(response.data);
+      final options = (raw is List ? raw : <dynamic>[])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      String? selectedId;
+      final granted = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            backgroundColor: _crudPanel,
+            title: const Text('Grant role permission', style: TextStyle(color: Colors.white)),
+            content: SizedBox(
+              width: 420,
+              child: DropdownButtonFormField<String>(
+                value: selectedId,
+                isExpanded: true,
+                dropdownColor: _crudPanel,
+                decoration: const InputDecoration(labelText: 'Permission'),
+                items: options.map((item) => DropdownMenuItem<String>(
+                  value: item['id'].toString(),
+                  child: Text(item['code']?.toString() ?? item['name']?.toString() ?? 'Permission'),
+                )).toList(),
+                onChanged: (value) => setDialogState(() => selectedId = value),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: selectedId == null ? null : () => Navigator.pop(dialogContext, true),
+                child: const Text('Grant'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (granted != true || selectedId == null) return;
+      await ApiClient.instance.post('/api/v1/roles/$roleId/permissions', data: {'permissionId': selectedId});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Permission granted')));
+        await _load();
+      }
+    } on DioException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error))));
     }
   }
 
@@ -303,9 +354,10 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                       ])),
                       if (_kind == 'watchlists' && row['id'] != null)
                         IconButton(tooltip: 'Add symbol', onPressed: () => _addWatchlistSymbol(row['id'].toString()), icon: const Icon(Icons.add_chart, color: _crudBlue)),
-                      if (_canEdit && row['id'] != null)
+                      if (_kind == 'roles' && row['id'] != null && row['tenantId'] != null) IconButton(tooltip: 'Grant permission', onPressed: () => _grantRolePermission(row['id'].toString()), icon: const Icon(Icons.admin_panel_settings_outlined, color: _crudBlue)),
+                      if (_canEdit && row['id'] != null && !(_kind == 'roles' && row['tenantId'] == null))
                         IconButton(tooltip: 'Edit', onPressed: () => _editor(existing: row), icon: const Icon(Icons.edit_outlined, color: _crudMuted)),
-                      if (_canDelete && row['id'] != null)
+                      if (_canDelete && row['id'] != null && !(_kind == 'roles' && row['tenantId'] == null))
                         IconButton(tooltip: 'Delete', onPressed: () => _delete(row), icon: const Icon(Icons.delete_outline, color: _crudRed)),
                     ]),
                   );
