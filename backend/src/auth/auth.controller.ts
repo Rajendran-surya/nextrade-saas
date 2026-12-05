@@ -1,0 +1,45 @@
+import {
+  Controller, Post, Body, UseGuards, Request, Get, Headers
+} from '@nestjs/common';
+import { AuthService } from './auth.service';
+import { LocalAuthGuard } from './guards/local-auth.guard';
+import { Public } from './decorators/public.decorator';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private auth: AuthService) {}
+
+  @Public()
+  @UseGuards(LocalAuthGuard)
+  @Post('login')
+  login(@Request() req: any, @Body() body: any, @Headers('x-tenant-id') tenantSlug: string) {
+    return this.auth.login(body.email, body.password, tenantSlug);
+  }
+
+  @Public()
+  @Post('register')
+  register(@Body() body: any) {
+    return this.auth.register(body);
+  }
+
+  @Post('signup')
+  signup(@Body() body: any) {
+    return this.auth.register(body);
+  }
+
+  @Public()
+  @Post('refresh')
+  refresh(@Body() body: any) {
+    return this.auth.refresh(body.refreshToken);
+  }
+
+  @Post('logout')
+  logout(@Request() req: any) {
+    return this.auth.logout(req.user.userId);
+  }
+
+  @Get('me')
+  me(@Request() req: any) {
+    return req.user;
+  }
+}

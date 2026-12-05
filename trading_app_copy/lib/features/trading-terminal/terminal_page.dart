@@ -1,0 +1,48 @@
+import 'package:flutter/material.dart';
+import '../watchlists/watchlist_panel.dart';
+import 'chart_panel.dart';
+import 'activity_panel.dart';
+
+class TerminalPage extends StatefulWidget {
+  const TerminalPage({super.key});
+  @override
+  State<TerminalPage> createState() => _TerminalPageState();
+}
+
+class _TerminalPageState extends State<TerminalPage> {
+  String selectedSymbol = 'RELIANCE';
+  String selectedExchange = 'NSE';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Trading Terminal'),
+        actions: [
+          IconButton(icon: const Icon(Icons.logout), onPressed: () {}),
+        ],
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth > 900;
+          if (isWide) {
+            return Row(
+              children: [
+                SizedBox(width: 300, child: WatchlistPanel()),
+                Expanded(flex: 2, child: ChartPanel(symbol: selectedSymbol, exchange: selectedExchange)),
+                SizedBox(width: 340, child: ActivityPanel()),
+              ],
+            );
+          }
+          return Column(
+            children: [
+              Expanded(flex: 1, child: WatchlistPanel()),
+              Expanded(flex: 2, child: ChartPanel(symbol: selectedSymbol, exchange: selectedExchange)),
+              Expanded(flex: 1, child: ActivityPanel()),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

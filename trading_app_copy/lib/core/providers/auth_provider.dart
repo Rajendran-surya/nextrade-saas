@@ -1,0 +1,160 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
+import '../api/api_client.dart';
+import '../api/endpoints.dart';
+import '../services/storage_service.dart';
+
+enum UserRole { superAdmin, saasAdmin, trader, viewer }
+
+extension UserRoleExtension on UserRole {
+  String get displayName {
+    switch (this) {
+      case UserRole.superAdmin: return 'Super Admin';
+      case UserRole.saasAdmin: return 'SaaS Admin';
+      case UserRole.trader: return 'Trader';
+      case UserRole.viewer: return 'Viewer';
+    }
+  }
+}
+
+class AuthState {
+  final bool isAuthenticated;
+  final UserRole? role;
+  final String? name;
+  final String? email;
+  final String? tenantId;
+  final String? accessToken;
+  final String? refreshToken;
+  final String? error;
+  final dynamic user;
+
+  AuthState({
+    this.isAuthenticated = false,
+    this.role,
+    this.name,
+    this.email,
+    this.tenantId,
+    this.accessToken,
+    this.refreshToken,
+    this.error,
+    this.user,
+  });
+
+  AuthState copyWith({
+    bool? isAuthenticated,
+    UserRole? role,
+    String? name,
+    String? email,
+    String? tenantId,
+    String? accessToken,
+    String? refreshToken,
+    String? error,
+    dynamic user,
+  }) => AuthState(
+    isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+    role: role ?? this.role,
+    name: name ?? this.name,
+    email: email ?? this.email,
+    tenantId: tenantId ?? this.tenantId,
+    accessToken: accessToken ?? this.accessToken,
+    refreshToken: refreshToken ?? this.refreshToken,
+    error: error ?? this.error,
+    user: user ?? this.user,
+  );
+}
+
+final authProvider = NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);
+
+class AuthNotifier extends Notifier<AuthState> {
+  @override
+  AuthState build() => AuthState();
+
+  UserRole _parseRole(dynamic value) {
+    final role = (value ?? '').toString().toLowerCase();
+    if (role.contains('super_admin')) return UserRole.superAdmin;
+    if (role.contains('saas_admin')) return UserRole.saasAdmin;
+    if (role.contains('trader')) return UserRole.trader;
+    return UserRole.viewer;
+  }
+
+  Future<bool> login(String email, String password, String tenantSlug) async {
+    try {
+      final res = await ApiClient.instance.post(
+        Endpoints.authLogin,
+        data: {'email': email, 'password': password, 'deviceId': 'flutter-web'},
+        options: Options(headers: {'x-tenant-id': tenantSlug}),
+      );
+      final payload = Map<String, dynamic>.from(res.data['data'] as Map);
+      final user = payload['user'] is Map
+          ? Map<String, dynamic>.from(payload['user'] as Map)
+          : <String, dynamic>{'email': email};
+      final accessToken = payload['accessToken']?.toString();
+      final refreshToken = payload['refreshToken']?.toString();
+      if (accessToken == null || refreshToken == null) {
+        throw Exception('The API did not return valid session tokens');
+      }
+      await StorageService.saveSession(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+        tenantId: user['tenantId']?.toString() ?? tenantSlug,
+        user: user,
+      );
+      state = AuthState(
+        isAuthenticated: true,
+        role: _parseRole(user['role'] ?? (user['roles'] is List && (user['roles'] as List).isNotEmpty ? user['roles'][0] : null)),
+        name: user['name']?.toString() ?? email.split('@').first,
+        email: user['email']?.toString() ?? email,
+        tenantId: user['tenantId']?.toString() ?? tenantSlug,
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+        user: user,
+      );
+      return true;
+    } on DioException catch (e) {
+      state = AuthState(error: e.response?.data is Map
+          ? (e.response?.data['message']?.toString() ?? 'Login failed')
+          : (e.message ?? 'Login failed'));
+      return false;
+    } catch (e) {
+      state = AuthState(error: e.toString());
+      return false;
+    }
+  }
+
+  Future<void> restoreSession() async {
+    final token = await StorageService.getAccessToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      final response = await ApiClient.instance.get(Endpoints.authMe);
+      final raw = response.data is Map ? response.data['data'] : null;
+      final user = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      final roles = user['roles'] is List ? user['roles'] as List : <dynamic>[];
+      state = AuthState(
+        isAuthenticated: true,
+        role: _parseRole(user['role'] ?? (roles.isNotEmpty ? roles.first : null)),
+        name: user['name']?.toString() ?? user['email']?.toString().split('@').first,
+        email: user['email']?.toString(),
+        tenantId: user['tenantId']?.toString() ?? await StorageService.getTenantId(),
+        accessToken: token,
+        user: user,
+      );
+    } catch (_) {
+      await StorageService.clear();
+      state = AuthState();
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      await ApiClient.instance.post(Endpoints.authLogout);
+    } catch (_) {
+      // Clear the local session even if the server is unreachable.
+    }
+    await StorageService.clear();
+    state = AuthState();
+  }
+
+  set isAuthenticated(bool value) {
+    state = state.copyWith(isAuthenticated: value);
+  }
+}

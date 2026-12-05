@@ -1,0 +1,7 @@
+backend/.env
+backend/node_modules/
+backend/dist/
+trading_app_copy/.dart_tool/
+trading_app_copy/build/
+trading_app_copy/.flutter-plugins-dependencies
+.DS_Store

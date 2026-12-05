@@ -1,0 +1,31 @@
+import 'package:flutter/material.dart';
+
+class AppTheme {
+  static const Color background = Color(0xFF080D18);
+  static const Color surface = Color(0xFF111A2B);
+  static const Color accent = Color(0xFF4D8DFF);
+
+  static ThemeData dark(BuildContext context) => ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    scaffoldBackgroundColor: background,
+    colorScheme: const ColorScheme.dark(
+      primary: accent,
+      secondary: Color(0xFFD8B56D),
+      surface: surface,
+      error: Color(0xFFFF6B78),
+    ),
+    fontFamily: 'Inter',
+    cardTheme: CardThemeData(color: surface, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: const Color(0xFF172338),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF24334B))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF24334B))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: accent, width: 1.4)),
+      labelStyle: const TextStyle(color: Color(0xFF91A0B8)),
+    ),
+  );
+
+  static ThemeData light(BuildContext context) => dark(context);
+}

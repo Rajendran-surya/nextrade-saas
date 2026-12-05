@@ -1,0 +1,104 @@
+import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { PrismaService } from '../database/prisma.service';
+import * as bcrypt from 'bcryptjs';
+
+export interface Tokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+@Injectable()
+export class AuthService {
+  constructor(private prisma: PrismaService, private jwt: JwtService) {}
+
+  async validateUser(email: string, password: string) {
+    const user = await this.prisma.users.findUnique({ where: { email } });
+    if (!user || !user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
+      return null;
+    }
+    return user;
+  }
+
+  async login(email: string, password: string, tenantSlug?: string) {
+    const user = await this.validateUser(email, password);
+    if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException('Invalid credentials or inactive account');
+
+    const tenant = tenantSlug
+      ? await this.prisma.tenants.findUnique({ where: { slug: tenantSlug } })
+      : (user.tenantId ? await this.prisma.tenants.findUnique({ where: { id: user.tenantId } }) : null);
+    if (tenantSlug && (!tenant || tenant.status !== 'ACTIVE')) {
+      throw new UnauthorizedException('Workspace not found or inactive');
+    }
+    if (tenant && user.tenantId && user.tenantId !== tenant.id) {
+      throw new UnauthorizedException('This account does not belong to the selected workspace');
+    }
+    const tenantId = tenant?.id ?? user.tenantId ?? undefined;
+    const assignments = await this.prisma.userRoles.findMany({
+      where: { userId: user.id, ...(tenantId ? { tenantId } : {}) },
+      include: { role: true },
+    });
+    const roles = assignments.map((assignment) => assignment.role.code);
+    const sessionUser = {
+      id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName,
+      name: [user.firstName, user.lastName].filter(Boolean).join(' '),
+      tenantId, tenantSlug: tenant?.slug, roles, role: roles[0] ?? 'viewer',
+    };
+    const tokens = await this.issueTokens(user.id, user.email, tenantId, roles, sessionUser);
+    return { ...tokens, user: sessionUser };
+  }
+
+  async register(dto: any) {
+    const existing = await this.prisma.users.findUnique({ where: { email: dto.email } });
+    if (existing) throw new ConflictException('Email already registered');
+
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const user = await this.prisma.users.create({
+      data: {
+        email: dto.email,
+        passwordHash,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+      },
+    });
+
+    return { id: user.id, email: user.email };
+  }
+
+  async refresh(refreshToken: string) {
+    try {
+      const payload = this.jwt.verify(refreshToken) as { sub: string; email?: string; type?: string };
+      if (payload.type !== 'refresh') throw new UnauthorizedException('Invalid refresh token');
+      const user = await this.prisma.users.findUnique({ where: { id: payload.sub } });
+      const session = await this.prisma.userSessions.findFirst({ where: { userId: payload.sub, refreshToken, isActive: true } });
+      if (!user || !session) throw new UnauthorizedException('Invalid refresh token');
+      await this.prisma.userSessions.update({ where: { id: session.id }, data: { isActive: false, revokedAt: new Date() } });
+      const assignments = await this.prisma.userRoles.findMany({ where: { userId: user.id, ...(session.tenantId ? { tenantId: session.tenantId } : {}) }, include: { role: true } });
+      const roles = assignments.map((assignment) => assignment.role.code);
+      const tenant = session.tenantId ? await this.prisma.tenants.findUnique({ where: { id: session.tenantId } }) : null;
+      const sessionUser = { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, name: [user.firstName, user.lastName].filter(Boolean).join(' '), tenantId: session.tenantId ?? undefined, tenantSlug: tenant?.slug, roles, role: roles[0] ?? 'viewer' };
+      const tokens = await this.issueTokens(user.id, user.email, session.tenantId ?? undefined, roles, sessionUser);
+      return { ...tokens, user: sessionUser };
+    } catch {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+  }
+
+  async logout(userId: string) {
+    await this.prisma.userSessions.updateMany({
+      where: { userId, isActive: true },
+      data: { isActive: false, revokedAt: new Date() },
+    });
+    return { loggedOut: true };
+  }
+
+  async issueTokens(userId: string, email: string, tenantId?: string, roles: string[] = [], user?: any) {
+    const payload = { sub: userId, email, tenantId, roles, role: roles[0] ?? 'viewer', name: user?.name };
+    const accessToken = this.jwt.sign(payload, { expiresIn: '15m' });
+    const refreshToken = this.jwt.sign({ sub: userId, tenantId, type: 'refresh' }, { expiresIn: '7d' });
+    await this.prisma.userSessions.create({
+      data: { userId, tenantId, refreshToken, isActive: true },
+    });
+    return { accessToken, refreshToken };
+  }
+}

@@ -1,0 +1,42 @@
+import { Controller, Get, Post, Body, Param, Patch, Delete, UseGuards, Query } from '@nestjs/common';
+import { FormsService } from './forms.service';
+import { JwtAuthGuard } from '../../auth/guards/auth.guard';
+import { PermissionsGuard } from '../../guards/permissions.guard';
+import { Permissions } from '../../guards/permissions.guard';
+import { CurrentUser } from '../../decorators/current-user.decorator';
+
+@Controller('forms')
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+export class FormsController {
+  constructor(private service: FormsService) {}
+
+  @Get()
+  @Permissions('forms:read')
+  list(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
+    return this.service.findAll(tenantId || user.tenantId);
+  }
+
+  @Get(':id')
+  @Permissions('forms:read')
+  get(@Param('id') id: string) {
+    return this.service.findOne(id);
+  }
+
+  @Post()
+  @Permissions('forms:create')
+  create(@Body() body: any, @CurrentUser() user: any) {
+    return this.service.create(body, user.tenantId);
+  }
+
+  @Patch(':id')
+  @Permissions('forms:update')
+  update(@Param('id') id: string, @Body() body: any) {
+    return this.service.update(id, body);
+  }
+
+  @Delete(':id')
+  @Permissions('forms:delete')
+  remove(@Param('id') id: string) {
+    return this.service.remove(id);
+  }
+}

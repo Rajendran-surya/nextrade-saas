@@ -1,0 +1,201 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import '../../core/api/api_client.dart';
+import '../../core/providers/auth_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+const _bg = Color(0xFF080D18);
+const _panel = Color(0xFF111A2B);
+const _panel2 = Color(0xFF172338);
+const _line = Color(0xFF24334B);
+const _blue = Color(0xFF4D8DFF);
+const _gold = Color(0xFFD8B56D);
+const _muted = Color(0xFF91A0B8);
+const _green = Color(0xFF27C99A);
+const _red = Color(0xFFFF6B78);
+
+class AppShell extends ConsumerStatefulWidget {
+  const AppShell({super.key});
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  String _active = 'Overview';
+  bool _collapsed = false;
+  final Map<String, String> _routes = {
+    'Overview': '/api/v1/health',
+    'Trading groups': '/api/v1/groups',
+    'Broker accounts': '/api/v1/broker-accounts',
+    'Watchlists': '/api/v1/watchlists',
+    'Signals': '/api/v1/signals',
+    'Executions': '/api/v1/executions',
+    'Users': '/api/v1/users',
+    'Roles & access': '/api/v1/roles',
+    'Tenants': '/api/v1/tenants',
+    'Subscriptions': '/api/v1/subscriptions',
+    'Notifications': '/api/v1/notifications',
+    'Settings': '/api/v1/settings',
+    'Menus & modules': '/api/v1/menus',
+    'Audit trail': '/api/v1/audit-logs',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authProvider);
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    return Scaffold(
+      backgroundColor: _bg,
+      drawer: wide ? null : Drawer(backgroundColor: _panel, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
+      body: Row(children: [
+        if (wide) AnimatedContainer(duration: const Duration(milliseconds: 180), width: _collapsed ? 78 : 252, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
+        Expanded(child: Column(children: [
+          _topbar(wide, auth.name ?? 'Trader'),
+          Expanded(child: _active == 'Overview' ? const OverviewPage() : ResourcePage(title: _active, endpoint: _routes[_active]!)),
+        ])),
+      ]),
+    );
+  }
+
+  Widget _sidebar(String name, String email, UserRole? role) {
+    final groups = <String, List<String>>{
+      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Watchlists'] : ['Overview', 'Trading groups', 'Broker accounts', 'Watchlists'],
+      'EXECUTION': role == UserRole.viewer ? ['Executions'] : ['Signals', 'Executions'],
+      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': role == UserRole.superAdmin ? ['Users', 'Roles & access', 'Tenants', 'Subscriptions'] : ['Users', 'Tenants', 'Subscriptions'],
+      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Notifications', 'Settings', 'Menus & modules', 'Audit trail'],
+    };
+    return Container(color: _panel, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(padding: const EdgeInsets.fromLTRB(20, 24, 16, 24), child: Row(children: [
+        Container(width: 38, height: 38, decoration: BoxDecoration(gradient: const LinearGradient(colors: [_blue, _gold]), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.candlestick_chart_rounded, color: Colors.white)),
+        if (!_collapsed) ...[const SizedBox(width: 12), const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('NEXTRADE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.5)), Text('ALGO PLATFORM', style: TextStyle(color: _muted, fontSize: 9, letterSpacing: 1.7))]))],
+      ])),
+      const Divider(color: _line, height: 1),
+      Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(12, 18, 12, 12), children: [
+        for (final entry in groups.entries) ...[
+          if (!_collapsed) Padding(padding: const EdgeInsets.fromLTRB(12, 16, 8, 8), child: Text(entry.key, style: const TextStyle(color: _muted, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.5))),
+          for (final item in entry.value) _navItem(item),
+        ],
+      ])),
+      const Divider(color: _line, height: 1),
+      Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+        CircleAvatar(radius: 17, backgroundColor: _panel2, child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: const TextStyle(color: _gold, fontWeight: FontWeight.bold))),
+        if (!_collapsed) ...[const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)), Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10))])), IconButton(tooltip: 'Sign out', onPressed: () async { await ref.read(authProvider.notifier).logout(); if (mounted) context.go('/login'); }, icon: const Icon(Icons.logout_rounded, color: _muted, size: 18))]
+      ])),
+    ]));
+  }
+
+  Widget _navItem(String label) {
+    final selected = _active == label;
+    final icon = switch (label) {
+      'Overview' => Icons.grid_view_rounded, 'Trading groups' => Icons.hub_rounded, 'Broker accounts' => Icons.account_balance_rounded,
+      'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, 'Executions' => Icons.receipt_long_rounded,
+      'Users' => Icons.people_alt_rounded, 'Roles & access' => Icons.admin_panel_settings_rounded, 'Tenants' => Icons.domain_rounded,
+      'Subscriptions' => Icons.credit_card_rounded, 'Notifications' => Icons.notifications_none_rounded, 'Settings' => Icons.tune_rounded,
+      'Menus & modules' => Icons.widgets_rounded, _ => Icons.history_rounded,
+    };
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Tooltip(message: _collapsed ? label : '', child: InkWell(
+      borderRadius: BorderRadius.circular(10), onTap: () => setState(() => _active = label),
+      child: AnimatedContainer(duration: const Duration(milliseconds: 150), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), decoration: BoxDecoration(color: selected ? _blue.withOpacity(.15) : Colors.transparent, borderRadius: BorderRadius.circular(10), border: Border.all(color: selected ? _blue.withOpacity(.3) : Colors.transparent)),
+        child: Row(children: [Icon(icon, size: 18, color: selected ? _blue : _muted), if (!_collapsed) ...[const SizedBox(width: 12), Expanded(child: Text(label, style: TextStyle(color: selected ? Colors.white : _muted, fontSize: 12, fontWeight: selected ? FontWeight.w700 : FontWeight.w500))), if (selected) Container(width: 5, height: 5, decoration: const BoxDecoration(color: _blue, shape: BoxShape.circle))]]),
+      ),
+    )));
+  }
+
+  Widget _topbar(bool wide, String name) => Container(height: 72, padding: const EdgeInsets.symmetric(horizontal: 24), decoration: const BoxDecoration(color: _bg, border: Border(bottom: BorderSide(color: _line))), child: Row(children: [
+    if (!wide) Builder(builder: (context) => IconButton(onPressed: () => Scaffold.of(context).openDrawer(), icon: const Icon(Icons.menu, color: Colors.white))) else IconButton(onPressed: () => setState(() => _collapsed = !_collapsed), icon: const Icon(Icons.menu_open_rounded, color: _muted)),
+    const SizedBox(width: 8), Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_active, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)), const Text('ALGORITHMIC TRADING WORKSPACE', style: TextStyle(color: _muted, fontSize: 9, letterSpacing: 1.3))])),
+    Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: _green.withOpacity(.1), borderRadius: BorderRadius.circular(20), border: Border.all(color: _green.withOpacity(.25))), child: const Row(children: [Icon(Icons.circle, color: _green, size: 7), SizedBox(width: 7), Text('TRADING WORKSPACE', style: TextStyle(color: _green, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .8))])),
+    const SizedBox(width: 14), IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded, color: _muted)),
+    const SizedBox(width: 8), CircleAvatar(radius: 16, backgroundColor: _panel2, child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: const TextStyle(color: _gold, fontSize: 12))),
+  ]));
+}
+
+class OverviewPage extends StatefulWidget { const OverviewPage({super.key}); @override State<OverviewPage> createState() => _OverviewPageState(); }
+class _OverviewPageState extends State<OverviewPage> {
+  bool _loading = true; String? _error; Map<String, dynamic> _counts = {};
+  @override void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final paths = {'Broker accounts':'/api/v1/broker-accounts','Trading groups':'/api/v1/groups','Watchlists':'/api/v1/watchlists','Signals':'/api/v1/signals','Executions':'/api/v1/executions'};
+      final entries = await Future.wait(paths.entries.map((e) async { try { final r = await ApiClient.instance.get(e.value); return MapEntry(e.key, _listFrom(r.data).length); } catch (_) { return MapEntry(e.key, -1); } }));
+      if (mounted) setState(() { _counts = Map.fromEntries(entries); _loading = false; });
+    } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
+  }
+  @override Widget build(BuildContext context) => RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(24), children: [
+    Row(children: [const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Market overview', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)), SizedBox(height: 5), Text('Your trading infrastructure at a glance', style: TextStyle(color: _muted, fontSize: 12))])), OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: _muted, side: const BorderSide(color: _line))) ]),
+    const SizedBox(height: 22),
+    if (_loading) const LinearProgressIndicator(minHeight: 2, color: _blue, backgroundColor: _line) else if (_error != null) _errorCard(_error!) else const SizedBox.shrink(),
+    LayoutBuilder(builder: (context, c) { final cols = c.maxWidth > 1050 ? 5 : c.maxWidth > 650 ? 3 : 2; final items = _counts.entries.toList(); return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: items.length, gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 118), itemBuilder: (_, i) { final e = items[i]; return _MetricCard(title: e.key, value: e.value < 0 ? '—' : '${e.value}', icon: _metricIcon(e.key), foot: e.value < 0 ? 'API unavailable / access denied' : 'Live from platform API'); }); }),
+    const SizedBox(height: 18),
+    LayoutBuilder(builder: (context, c) => c.maxWidth > 850 ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Expanded(flex: 3, child: _Panel(title: 'Execution pipeline', child: _Pipeline())), const SizedBox(width: 14), Expanded(flex: 2, child: _Panel(title: 'Platform status', child: _StatusList(counts: _counts)))]) : const Column(children: [ _Panel(title: 'Execution pipeline', child: _Pipeline()) ])),
+    const SizedBox(height: 18), const _Panel(title: 'Quick access', child: _QuickAccess()),
+    const SizedBox(height: 20), const Text('Data shown here is fetched from your connected backend. Live market prices and broker execution require configured provider credentials.', style: TextStyle(color: _muted, fontSize: 10)),
+  ]));
+}
+
+class ResourcePage extends StatefulWidget { final String title; final String endpoint; const ResourcePage({super.key, required this.title, required this.endpoint}); @override State<ResourcePage> createState() => _ResourcePageState(); }
+class _ResourcePageState extends State<ResourcePage> {
+  bool _loading = true; String? _error; List<dynamic> _items = [];
+  @override void initState() { super.initState(); _load(); }
+  @override void didUpdateWidget(covariant ResourcePage oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.endpoint != widget.endpoint) _load(); }
+  Future<void> _load() async { setState(() { _loading = true; _error = null; }); try { final res = await ApiClient.instance.get(widget.endpoint); final list = _listFrom(res.data); if (mounted) setState(() { _items = list; _loading = false; }); } on DioException catch (e) { if (mounted) setState(() { _error = e.response?.data is Map ? (e.response?.data['message']?.toString() ?? e.message ?? 'Request failed') : (e.message ?? 'Request failed'); _loading = false; }); } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); } }
+  @override Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(24), children: [Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.title, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)), const SizedBox(height: 5), Text('Connected resource · ${widget.endpoint}', style: const TextStyle(color: _muted, fontSize: 11))])), OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: _muted, side: const BorderSide(color: _line))) ]), const SizedBox(height: 20), if (_loading) const Center(child: Padding(padding: EdgeInsets.all(50), child: CircularProgressIndicator(color: _blue))) else if (_error != null) _errorCard(_error!) else if (_items.isEmpty) _emptyCard(widget.title) else ..._items.map((item) => _ResourceTile(data: item)),]);
+}
+
+class _MetricCard extends StatelessWidget { final String title, value, foot; final IconData icon; const _MetricCard({required this.title, required this.value, required this.icon, required this.foot}); @override Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: _line)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Icon(icon, color: _blue, size: 17), const Spacer(), const Icon(Icons.north_east, color: _muted, size: 13)]), const Spacer(), Text(value, style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900)), Text(title, style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w600)), const SizedBox(height: 4), Text(foot, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 8))])); }
+class _Panel extends StatelessWidget { final String title; final Widget child; const _Panel({required this.title, required this.child}); @override Widget build(BuildContext context) => Container(width: double.infinity, padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: _line)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)), const SizedBox(height: 16), child])); }
+class _Pipeline extends StatelessWidget { const _Pipeline(); @override Widget build(BuildContext context) { final steps = ['Master account', 'Signal validation', 'Risk checks', 'Child accounts', 'Broker acknowledgement']; return Wrap(spacing: 8, runSpacing: 10, children: [for (var i=0;i<steps.length;i++) Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10), decoration: BoxDecoration(color: _panel2, borderRadius: BorderRadius.circular(9), border: Border.all(color: _line)), child: Row(mainAxisSize: MainAxisSize.min, children: [Text('${i+1}'.padLeft(2,'0'), style: const TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900)), const SizedBox(width: 7), Text(steps[i], style: const TextStyle(color: Colors.white, fontSize: 10))]))]); } }
+class _StatusList extends StatelessWidget {
+  final Map<String, dynamic> counts;
+  const _StatusList({required this.counts});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: counts.entries.map((entry) {
+        final failed = entry.value < 0;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(
+            children: [
+              Expanded(child: Text(entry.key, style: const TextStyle(color: _muted, fontSize: 11))),
+              Icon(failed ? Icons.warning_amber_rounded : Icons.check_circle, color: failed ? _gold : _green, size: 14),
+              const SizedBox(width: 6),
+              Text(failed ? 'Check API' : 'Connected', style: TextStyle(color: failed ? _gold : _green, fontSize: 10)),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+
+class _QuickAccess extends StatelessWidget {
+  const _QuickAccess();
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 10,
+    runSpacing: 10,
+    children: [
+      for (final item in ['Trading groups', 'Broker accounts', 'Watchlists', 'Signals', 'Executions'])
+        ActionChip(
+          avatar: const Icon(Icons.arrow_outward, size: 14, color: _blue),
+          label: Text(item, style: const TextStyle(color: Colors.white, fontSize: 11)),
+          backgroundColor: _panel2,
+          side: const BorderSide(color: _line),
+          onPressed: () {
+            final shell = context.findAncestorStateOfType<_AppShellState>();
+            shell?.setState(() => shell._active = item);
+          },
+        ),
+    ],
+  );
+}
+class _ResourceTile extends StatelessWidget { final dynamic data; const _ResourceTile({required this.data}); @override Widget build(BuildContext context) { final map = data is Map ? Map<String,dynamic>.from(data) : {'value': data}; final title = (map['name'] ?? map['symbol'] ?? map['email'] ?? map['code'] ?? map['id'] ?? 'Record').toString(); final subtitle = map.entries.where((e) => e.key != 'id' && e.value != null && e.value is! Map && e.value is! List).take(3).map((e) => '${e.key}: ${e.value}').join('   ·   '); return Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(11), border: Border.all(color: _line)), child: Row(children: [Container(width: 34, height: 34, decoration: BoxDecoration(color: _blue.withOpacity(.12), borderRadius: BorderRadius.circular(9)), child: const Icon(Icons.data_object, color: _blue, size: 17)), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)), if (subtitle.isNotEmpty) Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10))])), const Icon(Icons.chevron_right, color: _muted)])); } }
+Widget _errorCard(String message) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: _red.withOpacity(.08), borderRadius: BorderRadius.circular(12), border: Border.all(color: _red.withOpacity(.3))), child: Row(children: [const Icon(Icons.error_outline, color: _red), const SizedBox(width: 10), Expanded(child: Text(message, style: const TextStyle(color: Colors.white, fontSize: 11)))]));
+Widget _emptyCard(String title) => Container(padding: const EdgeInsets.all(32), decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: _line)), child: Column(children: [const Icon(Icons.inbox_outlined, color: _muted, size: 30), const SizedBox(height: 10), Text('No $title found', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), const SizedBox(height: 5), const Text('This view is connected to the backend. Create records through the configured API to see them here.', textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 10))]));
+List<dynamic> _listFrom(dynamic response) { dynamic value = response; if (value is Map && value.containsKey('data')) value = value['data']; if (value is Map && value['items'] is List) value = value['items']; if (value is List) return value; if (value is Map) return [value]; return []; }
+IconData _metricIcon(String title) => switch (title) { 'Broker accounts' => Icons.account_balance_rounded, 'Trading groups' => Icons.hub_rounded, 'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, _ => Icons.receipt_long_rounded };

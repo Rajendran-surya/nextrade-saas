@@ -1,0 +1,505 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model tenants {
+  id             String           @id @default(uuid())
+  name           String
+  slug           String           @unique
+  status         String           @default("ACTIVE")
+  users          users[]
+  roles          roles[]
+  userRoles      userRoles[]
+  permissions    permissions[]
+  appModules     appModules[]
+  tradingGroups  tradingGroups[]
+  brokerAccounts brokerAccounts[]
+  brokers        brokers[]
+
+  @@map("tenants")
+}
+
+model users {
+  id           String            @id @default(uuid())
+  tenantId     String?           @map("tenant_id")
+  tenant       tenants?          @relation(fields: [tenantId], references: [id])
+  email        String            @unique
+  passwordHash String?
+  firstName    String?
+  lastName     String?
+  status       String            @default("ACTIVE")
+  userRoles    userRoles[]
+  sessions     userSessions[]
+  permissions  userPermissions[]
+  favorites    userFavorites[]
+
+  @@map("users")
+}
+
+model roles {
+  id              String            @id @default(uuid())
+  tenantId        String?           @map("tenant_id")
+  tenant          tenants?          @relation(fields: [tenantId], references: [id])
+  name            String
+  code            String            @unique
+  userRoles       userRoles[]
+  rolePermissions rolePermissions[]
+
+  @@map("roles")
+}
+
+model permissions {
+  id              String            @id @default(uuid())
+  tenantId        String?           @map("tenant_id")
+  tenant          tenants?          @relation(fields: [tenantId], references: [id])
+  name            String
+  code            String            @unique
+  moduleCode      String?
+  description     String?
+  createdAt       DateTime          @default(now())
+  userPermissions userPermissions[]
+  rolePermissions rolePermissions[]
+
+  @@map("permissions")
+}
+
+model userRoles {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  roleId     String   @map("role_id")
+  tenantId   String?  @map("tenant_id")
+  tenant     tenants? @relation(fields: [tenantId], references: [id])
+  user       users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       roles    @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+model userPermissions {
+  id           String      @id @default(uuid())
+  userId       String
+  permissionId String
+  tenantId     String?
+  granted      Boolean     @default(true)
+  user         users       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   permissions @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+}
+
+model rolePermissions {
+  id           String      @id @default(uuid())
+  roleId       String
+  permissionId String
+  role         roles       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   permissions @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+}
+
+model userSessions {
+  id           Int       @id @default(autoincrement())
+  userId       String?   @map("user_id")
+  tenantId     String?   @map("tenant_id")
+  user         users?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  revokedAt    DateTime?
+  refreshToken String?
+
+  @@map("user_sessions")
+}
+
+model appModules {
+  id          String     @id @default(uuid())
+  tenantId    String?    @map("tenant_id")
+  tenant      tenants?   @relation(fields: [tenantId], references: [id])
+  name        String
+  code        String
+  description String?
+  route       String?
+  icon        String?
+  isEnabled   Boolean    @default(true)
+  sortOrder   Int        @default(0)
+  deletedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  menus       appMenus[]
+  pages       appPages[]
+
+  @@unique([tenantId, code])
+  @@map("app_modules")
+}
+
+model appMenus {
+  id        String      @id @default(uuid())
+  tenantId  String?
+  name      String
+  code      String
+  parentId  String?
+  moduleId  String?
+  module    appModules? @relation(fields: [moduleId], references: [id])
+  order     Int         @default(0)
+  route     String?
+  icon      String?
+  isEnabled Boolean     @default(true)
+  isVisible Boolean     @default(true)
+  sortOrder Int         @default(0)
+  deletedAt DateTime?
+}
+
+model appPages {
+  id         String          @id @default(uuid())
+  tenantId   String?
+  moduleId   String?
+  module     appModules?     @relation(fields: [moduleId], references: [id])
+  name       String
+  code       String
+  route      String?
+  isEnabled  Boolean         @default(true)
+  deletedAt  DateTime?
+  components appComponents[]
+  forms      appForms[]
+}
+
+model appComponents {
+  id     String   @id @default(uuid())
+  pageId String
+  page   appPages @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  name   String?
+  type   String?
+  props  Json?
+}
+
+model appForms {
+  id        String           @id @default(uuid())
+  tenantId  String?
+  pageId    String?
+  page      appPages?        @relation(fields: [pageId], references: [id])
+  name      String
+  code      String
+  fields    appFormFields[]
+  actions   appFormActions[]
+  isEnabled Boolean          @default(true)
+  deletedAt DateTime?
+}
+
+model appFormFields {
+  id       String   @id @default(uuid())
+  formId   String
+  form     appForms @relation(fields: [formId], references: [id], onDelete: Cascade)
+  name     String
+  code     String
+  type     String?
+  required Boolean  @default(false)
+  options  Json?
+}
+
+model appFormActions {
+  id     String   @id @default(uuid())
+  formId String
+  form   appForms @relation(fields: [formId], references: [id], onDelete: Cascade)
+  name   String
+  type   String?
+  config Json?
+}
+
+model platformSettings {
+  id          String    @id @default(uuid())
+  tenantId    String?
+  category    String?
+  key         String
+  value       String?
+  isEncrypted Boolean   @default(false)
+  deletedAt   DateTime?
+
+  @@unique([tenantId, key])
+}
+
+model auditLogs {
+  id         String   @id @default(uuid())
+  tenantId   String?
+  userId     String?
+  action     String
+  entityType String?
+  entityId   String?
+  ipAddress  String?
+  userAgent  String?
+  data       Json?
+  createdAt  DateTime @default(now())
+}
+
+model subscriptionPlans {
+  id                  String                @id @default(uuid())
+  name                String
+  code                String?               @unique
+  price               Decimal?
+  currency            String                @default("INR")
+  interval            String                @default("monthly")
+  isActive            Boolean               @default(true)
+  isEnabled           Boolean               @default(true)
+  monthlyPrice        Decimal               @default(0)
+  limits              Json?
+  tenantSubscriptions tenantSubscriptions[]
+}
+
+model tenantSubscriptions {
+  id        String                 @id @default(uuid())
+  tenantId  String
+  planId    String
+  plan      subscriptionPlans      @relation(fields: [planId], references: [id])
+  status    String                 @default("ACTIVE")
+  startDate DateTime               @default(now())
+  endDate   DateTime?
+  invoices  subscriptionInvoices[]
+
+  @@unique([tenantId])
+}
+
+model subscriptionInvoices {
+  id                   String              @id @default(uuid())
+  tenantSubscriptionId String
+  subscription         tenantSubscriptions @relation(fields: [tenantSubscriptionId], references: [id])
+  amount               Decimal
+  status               String              @default("PENDING")
+  dueDate              DateTime?
+  paidAt               DateTime?
+}
+
+model brokerMaster {
+  id          String  @id @default(uuid())
+  code        String  @unique
+  name        String
+  displayName String?
+  authType    String  @default("oauth")
+  isEnabled   Boolean @default(true)
+}
+
+model groupExecutionConfigs {
+  id                String  @id @default(uuid())
+  groupId           String  @unique
+  parallelExecution Boolean @default(true)
+  executeOnMaster   Boolean @default(false)
+}
+
+model brokers {
+  id          String           @id @default(uuid())
+  tenantId    String?
+  tenant      tenants?         @relation(fields: [tenantId], references: [id])
+  code        String           @unique
+  name        String
+  displayName String?
+  authType    String           @default("oauth")
+  isEnabled   Boolean          @default(true)
+  accounts    brokerAccounts[]
+}
+
+model brokerAccounts {
+  id                    String                @id @default(uuid())
+  tenantId              String
+  tenant                tenants               @relation(fields: [tenantId], references: [id])
+  brokerId              String
+  broker                brokers               @relation(fields: [brokerId], references: [id])
+  accountName           String?
+  clientId              String?
+  accountStatus         String                @default("ACTIVE")
+  authStatus            String                @default("PENDING")
+  connectionStatus      String                @default("DISCONNECTED")
+  encryptedApiKey       String?
+  encryptedApiSecret    String?
+  encryptedAccessToken  String?
+  encryptedRefreshToken String?
+  staticIp              String?
+  lastLoginAt           DateTime?
+  createdAt             DateTime              @default(now())
+  deletedAt             DateTime?
+  masterGroups          tradingGroups[]       @relation("MasterAccount")
+  groupAccounts         groupAccounts[]
+  orders                orders[]
+  executionJobs         signalExecutionJobs[]
+}
+
+model tradingGroups {
+  id               String           @id @default(uuid())
+  tenantId         String           @map("tenant_id")
+  tenant           tenants          @relation(fields: [tenantId], references: [id])
+  name             String
+  groupCode        String?          @map("group_code")
+  description      String?
+  status           String           @default("ACTIVE")
+  isKillSwitched   Boolean          @default(false)
+  masterAccountId  String?
+  masterAccount    brokerAccounts?  @relation("MasterAccount", fields: [masterAccountId], references: [id])
+  maxChildAccounts Int              @default(50)
+  createdBy        String?
+  createdAt        DateTime         @default(now())
+  deletedAt        DateTime?
+  groupAccounts    groupAccounts[]
+  signals          tradingSignals[]
+
+  @@map("trading_groups")
+}
+
+model groupAccounts {
+  id                 String         @id @default(uuid())
+  tenantId           String
+  groupId            String
+  group              tradingGroups  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  brokerAccountId    String
+  brokerAccount      brokerAccounts @relation(fields: [brokerAccountId], references: [id], onDelete: Cascade)
+  isMaster           Boolean        @default(false)
+  isEnabled          Boolean        @default(true)
+  isKillSwitched     Boolean        @default(false)
+  quantityMultiplier Float          @default(1)
+  fixedQuantity      Int?
+  productType        String?
+  orderType          String?
+  riskLimitPerOrder  Decimal?
+  riskLimitDaily     Decimal?
+  addedBy            String?
+}
+
+model watchlists {
+  id        String             @id @default(uuid())
+  tenantId  String?
+  userId    String?
+  name      String
+  isDefault Boolean            @default(false)
+  order     Int                @default(0)
+  deletedAt DateTime?
+  symbols   watchlistSymbols[]
+  createdAt DateTime           @default(now())
+}
+
+model watchlistSymbols {
+  id              String       @id @default(uuid())
+  watchlistId     String
+  watchlist       watchlists   @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  instrumentId    String?
+  instrument      instruments? @relation(fields: [instrumentId], references: [id])
+  tenantId        String?
+  order           Int          @default(0)
+  symbol          String?
+  exchange        String?
+  instrumentToken String?
+}
+
+model instruments {
+  id               String             @id @default(uuid())
+  symbol           String
+  exchange         String
+  name             String?
+  instrumentToken  String?
+  isActive         Boolean            @default(true)
+  watchlistSymbols watchlistSymbols[]
+}
+
+model tradingSignals {
+  id              String                @id @default(uuid())
+  tenantId        String?
+  tradingGroupId  String?
+  groupId         String?
+  group           tradingGroups?        @relation(fields: [groupId], references: [id])
+  createdById     String?
+  signalCode      String?
+  symbol          String
+  exchange        String?
+  side            String?
+  entryPrice      Decimal?
+  price           Decimal?
+  quantity        Int?
+  transactionType String?
+  orderType       String?
+  productType     String?
+  idempotencyKey  String?
+  totalAccounts   Int?
+  status          String                @default("ACTIVE")
+  createdBy       String?
+  payload         Json?
+  createdAt       DateTime              @default(now())
+  executionJobs   signalExecutionJobs[]
+}
+
+model signalExecutionJobs {
+  id              String          @id @default(uuid())
+  tenantId        String?
+  signalId        String?
+  signal          tradingSignals? @relation(fields: [signalId], references: [id])
+  groupId         String?
+  brokerAccountId String?
+  brokerAccount   brokerAccounts? @relation(fields: [brokerAccountId], references: [id])
+  isMaster        Boolean         @default(false)
+  quantity        Int?
+  idempotencyKey  String?
+  status          String          @default("PENDING")
+  payload         Json?
+  createdAt       DateTime        @default(now())
+  executionLogs   executionLogs[]
+  orders          orders[]
+}
+
+model executionLogs {
+  id             String               @id @default(uuid())
+  jobId          String?
+  job            signalExecutionJobs? @relation(fields: [jobId], references: [id])
+  level          String               @default("INFO")
+  message        String?
+  data           Json?
+  tenantId       String?
+  signalId       String?
+  executionJobId String?
+  details        Json?
+  createdAt      DateTime             @default(now())
+}
+
+model orders {
+  id              String               @id @default(uuid())
+  tenantId        String?
+  userId          String?
+  brokerAccountId String?
+  brokerAccount   brokerAccounts?      @relation(fields: [brokerAccountId], references: [id])
+  jobId           String?
+  job             signalExecutionJobs? @relation(fields: [jobId], references: [id])
+  symbol          String
+  exchange        String?
+  side            String
+  quantity        Int
+  price           Decimal?
+  status          String               @default("PENDING")
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+}
+
+model notificationPreferences {
+  id        String    @id @default(uuid())
+  tenantId  String?
+  userId    String?
+  type      String?
+  channel   String?
+  isEnabled Boolean   @default(true)
+  eventType String?
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([tenantId, userId, type, channel])
+  @@unique([userId, eventType])
+}
+
+model userFavorites {
+  id            String   @id @default(uuid())
+  userId        String
+  user          users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityType    String?
+  entityId      String?
+  tenantId      String?
+  referenceType String?
+  referenceId   String?
+  createdAt     DateTime @default(now())
+
+  @@unique([userId, entityType, entityId])
+  @@unique([userId, referenceType, referenceId])
+}
