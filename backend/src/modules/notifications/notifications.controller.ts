@@ -12,14 +12,14 @@ export class NotificationsController {
 
   @Get()
   @Permissions('notifications:read')
-  list(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
-    return this.service.findAll(tenantId || user.tenantId);
+  list(@CurrentUser() user: any) {
+    return this.service.findAll(user.tenantId);
   }
 
   @Get('preferences')
   @Permissions('notifications:read')
-  preferences(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
-    return this.service.findAll(tenantId || user.tenantId, user.userId);
+  preferences(@CurrentUser() user: any) {
+    return this.service.findAll(user.tenantId, user.userId);
   }
 
   @Post('preferences')
