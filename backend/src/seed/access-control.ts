@@ -22,7 +22,7 @@ const grants: Record<string, string[]> = {
     'broker-accounts:read','broker-accounts:create','broker-accounts:update','broker-accounts:delete',
     'watchlists:read','watchlists:create','watchlists:update','watchlists:delete',
     'trades:execute','orders:read','positions:read','pnl:read',
-    'users:read','users:create','users:update','users:delete','roles:read',
+    'users:read','users:create','users:update','users:delete','roles:read','roles:create','roles:update',
     'tenants:read','tenants:update','menus:read','menus:create','menus:update','menus:delete',
     'modules:read','settings:read','settings:update','settings:delete',
     'subscriptions:read','subscriptions:update','notifications:read','notifications:update','audit:read',
