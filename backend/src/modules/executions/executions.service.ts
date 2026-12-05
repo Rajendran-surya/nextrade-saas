@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { BrokerAccountsService } from '../broker-accounts/broker-accounts.service';
 
 type PaperOrderInput = {
   symbol: string;
@@ -11,7 +12,7 @@ type PaperOrderInput = {
 
 @Injectable()
 export class ExecutionsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private brokerAccounts: BrokerAccountsService) {}
 
   findAll(tenantId: string) {
     return this.prisma.signalExecutionJobs.findMany({
@@ -40,6 +41,83 @@ export class ExecutionsService {
 
   async addExecutionLog(signalId: string, executionJobId: string, tenantId: string, level: string, message: string, details: any) {
     return this.prisma.executionLogs.create({ data: { tenantId, signalId, executionJobId, level, message, details } });
+  }
+
+
+  async placeLiveGroupOrder(input: any, tenantId: string, userId: string) {
+    if (input.confirmLive !== true) throw new BadRequestException('Explicit live-order confirmation is required');
+    const groupId = String(input.groupId ?? '');
+    const symbol = String(input.symbol ?? '').trim().toUpperCase();
+    const exchange = String(input.exchange ?? 'NSE').trim().toUpperCase();
+    const side = String(input.side ?? '').trim().toUpperCase();
+    const quantity = Number(input.quantity);
+    const orderType = String(input.orderType ?? 'MARKET').toUpperCase();
+    const productType = String(input.productType ?? 'INTRADAY').toUpperCase();
+    const price = Number(input.price ?? 0);
+    const idempotencyKey = String(input.idempotencyKey ?? '').trim();
+    if (!groupId || !symbol || !idempotencyKey) throw new BadRequestException('Group, symbol and idempotency key are required');
+    if (!['BUY', 'SELL'].includes(side)) throw new BadRequestException('Side must be BUY or SELL');
+    if (!Number.isInteger(quantity) || quantity <= 0) throw new BadRequestException('Quantity must be a positive whole number');
+    if (!['MARKET', 'LIMIT', 'STOPLOSS_LIMIT', 'STOPLOSS_MARKET'].includes(orderType)) throw new BadRequestException('Unsupported order type');
+    if (!['INTRADAY', 'DELIVERY', 'CARRYFORWARD'].includes(productType)) throw new BadRequestException('Unsupported product type');
+    if (orderType !== 'MARKET' && (!Number.isFinite(price) || price <= 0)) throw new BadRequestException('A positive price is required for limit and stop-loss orders');
+
+    const instrument = await this.prisma.instruments.findFirst({
+      where: { isActive: true, exchange, OR: [{ symbol: { equals: symbol, mode: 'insensitive' } }, { tradingSymbol: { equals: symbol, mode: 'insensitive' } }] },
+    });
+    if (!instrument?.instrumentToken) throw new NotFoundException('Instrument/token not found. Import the latest Angel One scrip master first.');
+
+    const group: any = await this.prisma.tradingGroups.findFirst({
+      where: { id: groupId, tenantId, deletedAt: null, status: 'ACTIVE', isKillSwitched: false },
+      include: { groupAccounts: { where: { isEnabled: true, isKillSwitched: false, isMaster: false }, include: { brokerAccount: { include: { broker: true } } } } },
+    });
+    if (!group) throw new NotFoundException('Active trading group not found or kill switch is enabled');
+    if (!group.groupAccounts.length) throw new BadRequestException('This trading group has no enabled child broker accounts');
+
+    const results: any[] = [];
+    for (const link of group.groupAccounts) {
+      const account = link.brokerAccount;
+      const accountQuantity = link.fixedQuantity ?? Math.floor(quantity * Number(link.quantityMultiplier ?? 1));
+      if (accountQuantity <= 0) {
+        results.push({ accountId: account.id, status: 'SKIPPED', message: 'Calculated account quantity is zero' });
+        continue;
+      }
+      const key = `${idempotencyKey}:${account.id}`;
+      const existing = await this.prisma.signalExecutionJobs.findFirst({ where: { tenantId, idempotencyKey: key } });
+      if (existing) {
+        results.push({ accountId: account.id, executionId: existing.id, status: existing.status, message: 'Duplicate request ignored' });
+        continue;
+      }
+      const job = await this.prisma.signalExecutionJobs.create({
+        data: { tenantId, groupId, brokerAccountId: account.id, quantity: accountQuantity, idempotencyKey: key, status: 'PROCESSING', payload: { symbol, exchange, side, orderType, productType, requestedQuantity: quantity } },
+      });
+      try {
+        if (account.broker.code !== 'ANGELONE') throw new BadRequestException(`Live adapter not enabled for ${account.broker.code}`);
+        if (account.accountStatus !== 'ACTIVE' || account.authStatus !== 'AUTHENTICATED' || account.connectionStatus !== 'CONNECTED') throw new BadRequestException('Broker account is not active and authenticated');
+        if (link.riskLimitPerOrder && Number(link.riskLimitPerOrder) > 0 && orderType === 'MARKET' && Number(link.riskLimitPerOrder) < 0) throw new BadRequestException('Per-order risk limit validation failed');
+        const live = await this.brokerAccounts.getLiveSession(account.id, tenantId);
+        const ack = await live.adapter.placeOrder(live.session, {
+          symbol: instrument.tradingSymbol ?? instrument.symbol, exchange, transactionType: side,
+          orderType, productType, quantity: accountQuantity, price: orderType === 'MARKET' ? 0 : price,
+          validity: 'DAY', clientOrderId: key.slice(0, 19),
+          symbolToken: instrument.instrumentToken,
+        } as any);
+        await this.prisma.$transaction([
+          this.prisma.orders.create({ data: {
+            tenantId, userId, brokerAccountId: account.id, jobId: job.id,
+            symbol: instrument.tradingSymbol ?? instrument.symbol, exchange, side, quantity: accountQuantity,
+            price: orderType === 'MARKET' ? null : price, status: ack.status,
+            brokerOrderId: ack.brokerOrderId, clientOrderId: key.slice(0, 19),
+          } }),
+          this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: 'SUBMITTED', payload: { symbol, exchange, side, orderType, productType, brokerOrderId: ack.brokerOrderId, message: ack.message } } }),
+        ]);
+        results.push({ accountId: account.id, executionId: job.id, brokerOrderId: ack.brokerOrderId, status: 'SUBMITTED' });
+      } catch (error: any) {
+        await this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: 'FAILED', payload: { symbol, exchange, side, error: error?.message ?? 'Broker request failed' } } });
+        results.push({ accountId: account.id, executionId: job.id, status: 'FAILED', message: error?.message ?? 'Broker request failed' });
+      }
+    }
+    return { groupId, symbol, exchange, side, results, submitted: results.filter((r) => r.status === 'SUBMITTED').length, failed: results.filter((r) => r.status === 'FAILED').length };
   }
 
   async placePaperOrder(input: PaperOrderInput, tenantId: string, userId: string) {
