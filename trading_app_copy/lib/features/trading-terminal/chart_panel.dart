@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
@@ -7,13 +8,15 @@ class ChartPanel extends StatefulWidget {
   final String symbol;
   final String exchange;
   final bool canTrade;
-  const ChartPanel({super.key, required this.symbol, required this.exchange, this.canTrade = false});
+  final String? groupId;
+  const ChartPanel({super.key, required this.symbol, required this.exchange, this.canTrade = false, this.groupId});
 
   @override
   State<ChartPanel> createState() => _ChartPanelState();
 }
 
 class _ChartPanelState extends State<ChartPanel> {
+  Timer? _quoteTimer;
   bool _loading = true;
   String? _error;
   Map<String, dynamic> _quote = {};
@@ -22,6 +25,7 @@ class _ChartPanelState extends State<ChartPanel> {
   void initState() {
     super.initState();
     _loadQuote();
+    _quoteTimer = Timer.periodic(const Duration(seconds: 5), (_) => _loadQuote(silent: true));
   }
 
   @override
@@ -35,8 +39,8 @@ class _ChartPanelState extends State<ChartPanel> {
     return value;
   }
 
-  Future<void> _loadQuote() async {
-    setState(() { _loading = true; _error = null; });
+  Future<void> _loadQuote({bool silent = false}) async {
+    if (!silent) setState(() { _loading = true; _error = null; });
     try {
       final response = await ApiClient.instance.get(
         '/api/v1/market-data/quote',
@@ -46,17 +50,25 @@ class _ChartPanelState extends State<ChartPanel> {
       if (mounted) setState(() {
         _quote = data is Map ? Map<String, dynamic>.from(data) : {};
         _loading = false;
+        _error = null;
       });
     } on DioException catch (error) {
       if (mounted) setState(() { _error = error.message ?? 'Quote request failed'; _loading = false; });
     }
   }
 
+  @override
+  void dispose() { _quoteTimer?.cancel(); super.dispose(); }
+
   void _openOrderPopup(String side) {
+    if (widget.groupId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select a trading group before placing a live order')));
+      return;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (_) => OrderPopup(symbol: widget.symbol, exchange: widget.exchange, side: side),
+      builder: (_) => OrderPopup(symbol: widget.symbol, exchange: widget.exchange, side: side, groupId: widget.groupId!),
     );
   }
 
@@ -88,7 +100,7 @@ class _ChartPanelState extends State<ChartPanel> {
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(ltp == null ? 'Live price unavailable' : '₹${ltp.toString()}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
-                  Text(ltp == null ? 'No market-data provider is connected. No sample price is displayed.' : 'Quote supplied by configured market-data provider.', style: TextStyle(color: Colors.grey.shade600, fontSize: 10)),
+                  Text(ltp == null ? 'Connect an Angel One account and import the scrip master.' : 'Angel One live quote · auto-refresh 5 sec', style: TextStyle(color: Colors.grey.shade600, fontSize: 10)),
                 ]),
         ),
         Expanded(
@@ -113,14 +125,14 @@ class _ChartPanelState extends State<ChartPanel> {
               Expanded(child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
                 icon: const Icon(Icons.arrow_upward),
-                label: const Text('PAPER BUY'),
+                label: const Text('LIVE BUY'),
                 onPressed: () => _openOrderPopup('BUY'),
               )),
               const SizedBox(width: 8),
               Expanded(child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
                 icon: const Icon(Icons.arrow_downward),
-                label: const Text('PAPER SELL'),
+                label: const Text('LIVE SELL'),
                 onPressed: () => _openOrderPopup('SELL'),
               )),
             ]),
