@@ -197,9 +197,10 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                           focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudBlue)),
                         ),
                         validator: (value) {
-                          final required = const {'name','email','code','slug','groupId','symbol','key'}.contains(field['name']) || (field['name'] == 'password' && existing == null);
+                          final required = const {'name','email','code','slug','groupId','symbol','quantity','key'}.contains(field['name']) || (field['name'] == 'password' && existing == null);
                           if (required && (value == null || value.trim().isEmpty)) return '${_label(field['name']!)} is required';
                           if (field['type'] == 'int' && value != null && value.trim().isNotEmpty && int.tryParse(value.trim()) == null) return 'Enter a whole number';
+                          if (field['name'] == 'quantity' && value != null && value.trim().isNotEmpty && (int.tryParse(value.trim()) ?? 0) <= 0) return 'Quantity must be greater than zero';
                           if (field['type'] == 'number' && value != null && value.trim().isNotEmpty && double.tryParse(value.trim()) == null) return 'Enter a valid number';
                           return null;
                         },
