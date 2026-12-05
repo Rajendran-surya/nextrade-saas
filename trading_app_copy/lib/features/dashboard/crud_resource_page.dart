@@ -83,7 +83,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       },
       'watchlists': {'name':'text'},
       'users': {
-        'email':'text','password':'password','firstName':'text','lastName':'text',
+        'email':'text','password':'password','firstName':'text','lastName':'text','roleCode':'text',
       },
       'roles': {'name':'text','code':'text'},
       'tenants': {'name':'text','slug':'text'},
@@ -127,7 +127,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                   decoration: InputDecoration(
                     labelText: _label(field['name']!),
                     labelStyle: const TextStyle(color: _crudMuted),
-                    hintText: field['name'] == 'brokerId' ? 'Broker master ID' : field['name'] == 'masterAccountId' ? 'Optional broker account ID' : null,
+                    hintText: field['name'] == 'brokerId' ? 'Broker record ID (from broker catalog)' : field['name'] == 'masterAccountId' ? 'Optional broker account ID' : field['name'] == 'roleCode' ? 'super_admin, saas_admin, trader or viewer' : null,
                     hintStyle: const TextStyle(color: _crudMuted, fontSize: 11),
                     enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudLine)),
                     focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudBlue)),
