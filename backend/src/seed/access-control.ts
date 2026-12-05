@@ -15,6 +15,8 @@ const definitions: Array<[string, string, string]> = [
   ['notifications:read','Notifications','notifications'],
   ['notifications:update','Notifications','notifications'],
   ['audit:read','Audit logs','audit'],
+  ['instruments:read','Instrument master','instruments'],
+  ['instruments:manage','Manage instrument master','instruments'],
 ];
 
 const grants: Record<string, string[]> = {
@@ -26,14 +28,14 @@ const grants: Record<string, string[]> = {
     'users:read','users:create','users:update','users:delete','roles:read','roles:create','roles:update',
     'tenants:read','tenants:update','menus:read','menus:create','menus:update','menus:delete',
     'modules:read','settings:read','settings:update','settings:delete',
-    'subscriptions:read','subscriptions:update','notifications:read','notifications:update','audit:read',
+    'subscriptions:read','subscriptions:update','notifications:read','notifications:update','audit:read','instruments:read','instruments:manage',
   ],
   trader: [
     'groups:read','broker-accounts:read','watchlists:read','watchlists:create','watchlists:update','watchlists:delete',
-    'trades:execute','executions:read','orders:read','positions:read','pnl:read','notifications:read','notifications:update',
+    'trades:execute','executions:read','orders:read','positions:read','pnl:read','notifications:read','notifications:update','instruments:read',
   ],
   viewer: [
-    'groups:read','broker-accounts:read','watchlists:read','executions:read','orders:read','positions:read','pnl:read','notifications:read','notifications:update',
+    'groups:read','broker-accounts:read','watchlists:read','executions:read','orders:read','positions:read','pnl:read','notifications:read','notifications:update','instruments:read',
   ],
 };
 
