@@ -50,6 +50,8 @@ class TradingService {
 
   Future<dynamic> placePaperOrder(dynamic data) =>
       ApiClient.instance.post(Endpoints.orders, data: data);
+  Future<dynamic> placeLiveGroupOrder(dynamic data) =>
+      ApiClient.instance.post('/api/v1/executions/live-orders', data: data);
   Future<dynamic> getPositions({Map<String, dynamic>? query}) =>
       ApiClient.instance.get(Endpoints.positions, queryParameters: query);
   Future<dynamic> getPnl({Map<String, dynamic>? query}) =>
