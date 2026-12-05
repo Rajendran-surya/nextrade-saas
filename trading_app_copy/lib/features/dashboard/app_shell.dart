@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
+import 'crud_resource_page.dart';
 import '../../core/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -52,7 +53,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (wide) AnimatedContainer(duration: const Duration(milliseconds: 180), width: _collapsed ? 78 : 252, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
         Expanded(child: Column(children: [
           _topbar(wide, auth.name ?? 'Trader'),
-          Expanded(child: _active == 'Overview' ? const OverviewPage() : ResourcePage(title: _active, endpoint: _routes[_active]!)),
+          Expanded(child: _active == 'Overview' ? const OverviewPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!)),
         ])),
       ]),
     );
