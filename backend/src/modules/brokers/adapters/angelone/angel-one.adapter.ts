@@ -1,110 +1,145 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { Injectable, BadRequestException, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
 import {
-  BrokerAdapter,
-  BrokerCredentials,
-  BrokerSession,
-  BrokerProfile,
-  BrokerFunds,
-  BrokerPosition,
-  BrokerHolding,
-  BrokerOrder,
-  BrokerTrade,
-  BrokerQuote,
-  BrokerOrderAck,
-  BrokerOrderStatus,
-  NormalizedOrderRequest,
-  OrderStatus,
+  BrokerAdapter, BrokerCredentials, BrokerSession, BrokerProfile, BrokerFunds,
+  BrokerPosition, BrokerHolding, BrokerOrder, BrokerTrade, BrokerQuote,
+  BrokerOrderAck, BrokerOrderStatus, NormalizedOrderRequest, OrderStatus,
 } from '../broker-adapter.interface';
+
+const BASE = 'https://apiconnect.angelone.in';
 
 @Injectable()
 export class AngelOneAdapter implements BrokerAdapter {
   readonly brokerCode = 'ANGELONE';
-  private readonly logger = new Logger(AngelOneAdapter.name);
 
-  // Official docs: https://smartapi.angelone.in/docs
+  private async request(path: string, session: BrokerSession | null, apiKey: string, method = 'GET', body?: unknown) {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json', Accept: 'application/json',
+      'X-UserType': 'USER', 'X-SourceID': 'WEB',
+      'X-ClientLocalIP': process.env.ANGELONE_CLIENT_LOCAL_IP ?? '127.0.0.1',
+      'X-ClientPublicIP': process.env.ANGELONE_CLIENT_PUBLIC_IP ?? '127.0.0.1',
+      'X-MACAddress': process.env.ANGELONE_MAC_ADDRESS ?? '00:00:00:00:00:00',
+      'X-PrivateKey': apiKey,
+    };
+    if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
+    const response = await fetch(BASE + path, {
+      method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const payload: any = await response.json().catch(() => ({}));
+    if (!response.ok || payload.status === false) {
+      const message = payload.message || payload.errorcode || `Angel One API returned HTTP ${response.status}`;
+      if (response.status === 401 || response.status === 403) throw new UnauthorizedException(message);
+      throw new ServiceUnavailableException(message);
+    }
+    return payload.data;
+  }
+
   async authenticate(credentials: BrokerCredentials): Promise<BrokerSession> {
-    // Angel One uses SmartAPI OAuth / API key + TOTP authentication per their docs.
-    // Implement the exact auth flow from https://smartapi.angelone.in/docs
-    throw new UnauthorizedException('Angel One authentication not yet wired to live credentials');
+    const clientId = credentials.clientId?.trim();
+    const apiKey = credentials.apiKey?.trim();
+    const pin = (credentials as any).password;
+    const totp = (credentials as any).totp;
+    if (!clientId || !apiKey || !pin || !totp) {
+      throw new BadRequestException('Angel One requires client ID, API key, PIN and current authenticator TOTP');
+    }
+    const data: any = await this.request('/rest/auth/angelbroking/user/v1/loginByPassword', null, apiKey, 'POST', {
+      clientcode: clientId, password: pin, totp,
+    });
+    if (!data?.jwtToken || !data?.feedToken) throw new UnauthorizedException('Angel One login did not return a valid trading session');
+    return {
+      accessToken: data.jwtToken,
+      refreshToken: data.refreshToken,
+      clientId,
+      expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000),
+      raw: { feedToken: data.feedToken },
+    };
   }
 
   async refreshSession(session: BrokerSession): Promise<BrokerSession> {
-    throw new UnauthorizedException('Angel One refresh not yet wired');
+    const apiKey = (session.raw as any)?.apiKey;
+    if (!apiKey || !session.refreshToken) throw new UnauthorizedException('Angel One refresh credentials are unavailable; reconnect the account');
+    const data: any = await this.request('/rest/auth/angelbroking/jwt/v1/generateTokens', null, apiKey, 'POST', { refreshToken: session.refreshToken });
+    return { ...session, accessToken: data.jwtToken, refreshToken: data.refreshToken, raw: { ...session.raw, feedToken: data.feedToken } };
   }
 
   async getProfile(session: BrokerSession): Promise<BrokerProfile> {
-    throw new UnauthorizedException('Angel One profile not yet wired');
+    const d: any = await this.request('/rest/secure/angelbroking/user/v1/getProfile', session, (session.raw as any).apiKey);
+    return { clientId: d.clientcode, name: d.name, email: d.email, brokerCode: this.brokerCode, raw: d };
   }
-
   async getFunds(session: BrokerSession): Promise<BrokerFunds> {
-    throw new UnauthorizedException('Angel One funds not yet wired');
+    const d: any = await this.request('/rest/secure/angelbroking/user/v1/getRMS', session, (session.raw as any).apiKey);
+    const availableCash = Number(d.availablecash ?? d.net ?? 0);
+    return { availableCash, marginUsed: Number(d.utiliseddebits ?? 0), marginAvailable: availableCash, raw: d };
   }
-
   async getPositions(session: BrokerSession): Promise<BrokerPosition[]> {
-    return [];
+    const d: any = await this.request('/rest/secure/angelbroking/order/v1/getPosition', session, (session.raw as any).apiKey);
+    return (d ?? []).map((x: any) => ({ symbol: x.tradingsymbol, exchange: x.exchange, productType: x.producttype, quantity: Number(x.netqty ?? 0), averagePrice: Number(x.netprice ?? x.netavgprice ?? 0), ltp: Number(x.ltp ?? 0), unrealizedPnl: Number(x.pnl ?? 0), raw: x }));
   }
-
   async getHoldings(session: BrokerSession): Promise<BrokerHolding[]> {
-    return [];
+    const d: any = await this.request('/rest/secure/angelbroking/portfolio/v1/getHolding', session, (session.raw as any).apiKey);
+    return (d ?? []).map((x: any) => ({ symbol: x.tradingsymbol, exchange: x.exchange ?? 'NSE', quantity: Number(x.quantity ?? 0), averagePrice: Number(x.averageprice ?? 0), ltp: Number(x.ltp ?? 0), pnl: Number(x.pnl ?? 0), raw: x }));
   }
-
   async getOrders(session: BrokerSession): Promise<BrokerOrder[]> {
-    return [];
+    const d: any = await this.request('/rest/secure/angelbroking/order/v1/getOrderBook', session, (session.raw as any).apiKey);
+    return (d ?? []).map((x: any) => this.mapOrder(x));
   }
-
   async getTrades(session: BrokerSession): Promise<BrokerTrade[]> {
-    return [];
+    const d: any = await this.request('/rest/secure/angelbroking/order/v1/getTradeBook', session, (session.raw as any).apiKey);
+    return (d ?? []).map((x: any) => ({ brokerTradeId: String(x.tradeid), orderId: String(x.orderid), symbol: x.tradingsymbol, exchange: x.exchange, transactionType: x.transactiontype, quantity: Number(x.quantity), price: Number(x.price), tradedAt: new Date(x.filltime ?? Date.now()), raw: x }));
   }
-
   async getQuotes(session: BrokerSession, symbols: string[]): Promise<BrokerQuote[]> {
-    return [];
+    const tokens = symbols.map((v) => v.split('|')).filter((v) => v.length >= 3);
+    const output: BrokerQuote[] = [];
+    for (const [exchange, symbol, token] of tokens) {
+      const d: any = await this.request('/rest/secure/angelbroking/order/v1/getLtpData', session, (session.raw as any).apiKey, 'POST', { exchange, tradingsymbol: symbol, symboltoken: token });
+      if (d) output.push({ symbol, exchange, ltp: Number(d.ltp), bid: 0, ask: 0, change: 0, changePercent: 0, timestamp: new Date(), raw: d });
+    }
+    return output;
   }
-
-  async subscribeMarketData(
-    session: BrokerSession,
-    symbols: string[],
-    onTick: (quote: BrokerQuote) => void,
-  ): Promise<void> {
-    // Angel One WebSocket per https://smartapi.angelone.in/docs
-    this.logger.log(`Angel One subscribe market data: ${symbols.join(',')}`);
+  async subscribeMarketData(_session: BrokerSession, _symbols: string[], _onTick: (quote: BrokerQuote) => void): Promise<void> {
+    throw new ServiceUnavailableException('Use the Angel One SmartAPI WebSocket stream service; REST quote polling is available until stream is established.');
   }
-
   async placeOrder(session: BrokerSession, order: NormalizedOrderRequest): Promise<BrokerOrderAck> {
-    // Angel One order placement per https://smartapi.angelone.in/docs
-    throw new UnauthorizedException('Angel One placeOrder not yet wired to live credentials');
+    if (!(order as any).symbolToken) throw new BadRequestException('A valid instrument token from the daily scrip master is required');
+    const d: any = await this.request('/rest/secure/angelbroking/order/v1/placeOrder', session, (session.raw as any).apiKey, 'POST', {
+      variety: 'NORMAL', tradingsymbol: order.symbol, symboltoken: (order as any).symbolToken,
+      transactiontype: order.transactionType, exchange: order.exchange, ordertype: order.orderType,
+      producttype: order.productType, duration: order.validity ?? 'DAY',
+      price: String(order.price ?? 0), triggerprice: String(order.triggerPrice ?? 0),
+      quantity: String(order.quantity), squareoff: '0', stoploss: '0',
+    });
+    return { brokerOrderId: String(d.orderid ?? d), clientOrderId: order.clientOrderId, status: 'SUBMITTED', message: 'Order accepted by Angel One; confirm final status in order book.', raw: d };
   }
-
   async modifyOrder(session: BrokerSession, orderId: string, changes: any): Promise<BrokerOrderAck> {
-    throw new UnauthorizedException('Angel One modifyOrder not yet wired');
+    const d = await this.request('/rest/secure/angelbroking/order/v1/modifyOrder', session, (session.raw as any).apiKey, 'POST', { orderid: orderId, ...changes });
+    return { brokerOrderId: orderId, status: 'MODIFIED', raw: d };
   }
-
   async cancelOrder(session: BrokerSession, orderId: string): Promise<BrokerOrderAck> {
-    throw new UnauthorizedException('Angel One cancelOrder not yet wired');
+    const d = await this.request('/rest/secure/angelbroking/order/v1/cancelOrder', session, (session.raw as any).apiKey, 'POST', { variety: 'NORMAL', orderid: orderId });
+    return { brokerOrderId: orderId, status: 'CANCEL_REQUESTED', raw: d };
   }
-
   async getOrderStatus(session: BrokerSession, orderId: string): Promise<BrokerOrderStatus> {
-    throw new UnauthorizedException('Angel One getOrderStatus not yet wired');
+    const orders = await this.getOrders(session);
+    const order = orders.find((x) => x.brokerOrderId === orderId);
+    if (!order) throw new BadRequestException('Order not found in Angel One order book');
+    return { brokerOrderId: orderId, status: order.status, brokerStatus: order.brokerStatus, filledQuantity: order.filledQuantity, averagePrice: order.averagePrice, raw: order.raw };
   }
-
   async disconnect(session: BrokerSession): Promise<void> {
-    this.logger.log('Angel One disconnect');
+    const clientId = session.clientId;
+    if (clientId) await this.request('/rest/secure/angelbroking/user/v1/logout', session, (session.raw as any).apiKey, 'POST', { clientcode: clientId });
   }
-
-  normalizeOrderStatus(brokerStatus: string): OrderStatus {
-    const map: Record<string, OrderStatus> = {
-      PENDING: OrderStatus.PENDING,
-      OPEN: OrderStatus.OPEN,
-      COMPLETE: OrderStatus.COMPLETED,
-      COMPLETED: OrderStatus.COMPLETED,
-      PARTIAL: OrderStatus.PARTIAL,
-      REJECTED: OrderStatus.REJECTED,
-      CANCELLED: OrderStatus.CANCELLED,
-      ERROR: OrderStatus.ERROR,
-    };
-    return map[brokerStatus.toUpperCase()] ?? OrderStatus.ERROR;
+  normalizeOrderStatus(status: string): OrderStatus {
+    const value = status.toUpperCase();
+    if (['COMPLETE', 'COMPLETED'].includes(value)) return OrderStatus.COMPLETED;
+    if (['OPEN', 'TRIGGER PENDING'].includes(value)) return OrderStatus.OPEN;
+    if (['PARTIALLY EXECUTED', 'PARTIAL'].includes(value)) return OrderStatus.PARTIAL;
+    if (value === 'CANCELLED') return OrderStatus.CANCELLED;
+    if (value === 'REJECTED') return OrderStatus.REJECTED;
+    if (['PENDING', 'AMO REQ RECEIVED'].includes(value)) return OrderStatus.PENDING;
+    return OrderStatus.ERROR;
   }
+  getWebsocketUrl(): string { return 'wss://smartapisocket.angelone.in/smart-stream'; }
 
-  getWebsocketUrl(): string {
-    return 'wss://smartapisocket.angelone.in/';
+  private mapOrder(x: any): BrokerOrder {
+    return { brokerOrderId: String(x.orderid), clientOrderId: x.ordertag, symbol: x.tradingsymbol, exchange: x.exchange, transactionType: x.transactiontype, orderType: x.ordertype, productType: x.producttype, quantity: Number(x.quantity ?? 0), price: Number(x.price ?? 0), triggerPrice: Number(x.triggerprice ?? 0), filledQuantity: Number(x.filledshares ?? 0), averagePrice: Number(x.averageprice ?? 0), status: this.normalizeOrderStatus(x.orderstatus).toString(), brokerStatus: x.orderstatus, placedAt: x.updatetime ? new Date(x.updatetime) : undefined, raw: x };
   }
 }
