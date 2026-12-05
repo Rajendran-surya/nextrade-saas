@@ -36,8 +36,8 @@ export class AngelOneAdapter implements BrokerAdapter {
   async authenticate(credentials: BrokerCredentials): Promise<BrokerSession> {
     const clientId = credentials.clientId?.trim();
     const apiKey = credentials.apiKey?.trim();
-    const pin = (credentials as any).password;
-    const totp = (credentials as any).totp;
+    const pin = credentials.password;
+    const totp = credentials.totp;
     if (!clientId || !apiKey || !pin || !totp) {
       throw new BadRequestException('Angel One requires client ID, API key, PIN and current authenticator TOTP');
     }
