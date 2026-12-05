@@ -42,7 +42,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     try {
       final results = await Future.wait([
         ApiClient.instance.get('/api/v1/executions/live-activity', queryParameters: {'groupId': widget.groupId}),
-        ApiClient.instance.get('/api/v1/executions'),
+        ApiClient.instance.get('/api/v1/executions', queryParameters: {'groupId': widget.groupId}),
       ]);
       final live = _unwrap(results[0].data);
       final execs = _unwrap(results[1].data);
