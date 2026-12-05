@@ -3,7 +3,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { BrokerAccountsService } from '../broker-accounts/broker-accounts.service';
 
 const SCRIP_MASTER_URL = 'https://margincalculator.angelone.in/OpenAPI_File/files/OpenAPIScripMaster.json';
-const EXCHANGE_MAP: Record<string, string> = { nse_cm: 'NSE', bse_cm: 'BSE', nse_fo: 'NFO', bse_fo: 'BFO', mcx_fo: 'MCX', cds_fo: 'CDS', ncd_fo: 'NCD' };
+const EXCHANGE_MAP: Record<string, string> = { nse_cm: 'NSE', nse: 'NSE', bse_cm: 'BSE', bse: 'BSE', nse_fo: 'NFO', nfo: 'NFO', bse_fo: 'BFO', bfo: 'BFO', mcx_fo: 'MCX', mcx: 'MCX', cds_fo: 'CDS', cds: 'CDS', ncd_fo: 'NCD', ncd: 'NCD', ncdex: 'NCDEX' };
 
 @Injectable()
 export class MarketDataService implements OnModuleInit, OnModuleDestroy {
