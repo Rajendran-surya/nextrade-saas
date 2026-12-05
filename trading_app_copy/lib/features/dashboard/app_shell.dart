@@ -42,6 +42,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     'Notifications': '/api/v1/notifications',
     'Settings': '/api/v1/settings',
     'Menus & modules': '/api/v1/menus',
+    'Modules': '/api/v1/modules',
     'Audit trail': '/api/v1/audit-logs',
   };
 
@@ -67,7 +68,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Watchlists'] : ['Overview', 'Trading groups', 'Broker accounts', 'Watchlists'],
       'EXECUTION': role == UserRole.viewer ? ['Executions', 'Orders', 'Positions', 'P&L'] : ['Signals', 'Executions', 'Orders', 'Positions', 'P&L'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': role == UserRole.superAdmin ? ['Users', 'Roles & access', 'Tenants', 'Subscriptions'] : ['Users', 'Tenants', 'Subscriptions'],
-      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Notifications', 'Settings', 'Menus & modules', 'Audit trail'],
+      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Notifications', 'Settings', 'Menus & modules', 'Modules', 'Audit trail'],
     };
     return Container(color: _panel, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 24, 16, 24), child: Row(children: [
@@ -97,7 +98,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       'Orders' => Icons.shopping_bag_outlined, 'Positions' => Icons.account_balance_wallet_outlined, 'P&L' => Icons.query_stats_rounded,
       'Users' => Icons.people_alt_rounded, 'Roles & access' => Icons.admin_panel_settings_rounded, 'Tenants' => Icons.domain_rounded,
       'Subscriptions' => Icons.credit_card_rounded, 'Notifications' => Icons.notifications_none_rounded, 'Settings' => Icons.tune_rounded,
-      'Menus & modules' => Icons.widgets_rounded, _ => Icons.history_rounded,
+      'Menus & modules' => Icons.widgets_rounded, 'Modules' => Icons.extension_rounded, _ => Icons.history_rounded,
     };
     return Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Tooltip(message: _collapsed ? label : '', child: InkWell(
       borderRadius: BorderRadius.circular(10), onTap: () => setState(() => _active = label),
