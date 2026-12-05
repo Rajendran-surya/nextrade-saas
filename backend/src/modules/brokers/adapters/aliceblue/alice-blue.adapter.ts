@@ -60,6 +60,10 @@ export class AliceBlueAdapter implements BrokerAdapter {
     return [];
   }
 
+  async getCandles(_session: BrokerSession, _symbolToken: string, _exchange: string, _interval: string, _fromDate: string, _toDate: string): Promise<BrokerCandle[]> {
+    throw new UnauthorizedException('Historical candles are not enabled for this broker adapter yet');
+  }
+
   async subscribeMarketData(
     session: BrokerSession,
     symbols: string[],
