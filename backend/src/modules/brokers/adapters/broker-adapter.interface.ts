@@ -81,6 +81,8 @@ export interface BrokerTrade {
   raw: any;
 }
 
+export interface BrokerCandle { timestamp: string; open: number; high: number; low: number; close: number; volume: number; }
+
 export interface BrokerQuote {
   symbol: string;
   exchange: string;
@@ -145,6 +147,7 @@ export interface BrokerAdapter {
   getOrders(session: BrokerSession): Promise<BrokerOrder[]>;
   getTrades(session: BrokerSession): Promise<BrokerTrade[]>;
   getQuotes(session: BrokerSession, symbols: string[]): Promise<BrokerQuote[]>;
+  getCandles(session: BrokerSession, symbolToken: string, exchange: string, interval: string, fromDate: string, toDate: string): Promise<BrokerCandle[]>;
   subscribeMarketData(
     session: BrokerSession,
     symbols: string[],
