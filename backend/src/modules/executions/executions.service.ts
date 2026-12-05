@@ -56,13 +56,20 @@ export class ExecutionsService {
     const results = await Promise.all(active.map(async (account: any) => {
       try {
         const live = await this.brokerAccounts.getLiveSession(account.id, tenantId);
-        const [orders, positions, holdings, trades, funds] = await Promise.all([
+        const responses = await Promise.allSettled([
           live.adapter.getOrders(live.session), live.adapter.getPositions(live.session),
           live.adapter.getHoldings(live.session), live.adapter.getTrades(live.session),
           live.adapter.getFunds(live.session),
         ]);
+        const value = (index: number): any => responses[index].status === 'fulfilled' ? (responses[index] as PromiseFulfilledResult<any>).value : [];
+        const orders = value(0) as any[];
+        const positions = value(1) as any[];
+        const holdings = value(2) as any[];
+        const trades = value(3) as any[];
+        const funds = responses[4].status === 'fulfilled' ? (responses[4] as PromiseFulfilledResult<any>).value : null;
         const annotate = (rows: any[]) => rows.map((row) => ({ ...row, accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code }));
-        return { accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code, connected: true, orders: annotate(orders), positions: annotate(positions), holdings: annotate(holdings), trades: annotate(trades), funds };
+        const apiErrors = responses.flatMap((response, index) => response.status === 'rejected' ? [{ api: ['orders','positions','holdings','trades','funds'][index], message: String(response.reason?.message ?? 'Broker API failed') }] : []);
+        return { accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code, connected: true, orders: annotate(orders), positions: annotate(positions), holdings: annotate(holdings), trades: annotate(trades), funds, apiErrors };
       } catch (error: any) {
         return { accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code, connected: false, error: error?.message ?? 'Broker request failed', orders: [], positions: [], holdings: [], trades: [], funds: null };
       }
