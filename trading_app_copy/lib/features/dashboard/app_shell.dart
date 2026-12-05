@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
 import 'crud_resource_page.dart';
+import '../trading-terminal/terminal_page.dart';
 import '../../core/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -57,7 +58,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (wide) AnimatedContainer(duration: const Duration(milliseconds: 180), width: _collapsed ? 78 : 252, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
         Expanded(child: Column(children: [
           _topbar(wide, auth.name ?? 'Trader'),
-          Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
+          Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
         ])),
       ]),
     );
@@ -65,7 +66,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   Widget _sidebar(String name, String email, UserRole? role) {
     final groups = <String, List<String>>{
-      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Watchlists', 'Notifications'] : ['Overview', 'Trading groups', 'Broker accounts', 'Watchlists', 'Notifications'],
+      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Trading terminal', 'Watchlists', 'Notifications'] : ['Overview', 'Trading terminal', 'Trading groups', 'Broker accounts', 'Watchlists', 'Notifications'],
       'EXECUTION': role == UserRole.viewer ? ['Executions', 'Orders', 'Positions', 'P&L'] : ['Signals', 'Executions', 'Orders', 'Positions', 'P&L'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': role == UserRole.superAdmin ? ['Users', 'Roles & access', 'Tenants', 'Subscriptions'] : ['Users', 'Tenants', 'Subscriptions'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Settings', 'Menus & modules', 'Modules', 'Audit trail'],
@@ -93,7 +94,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _navItem(String label) {
     final selected = _active == label;
     final icon = switch (label) {
-      'Overview' => Icons.grid_view_rounded, 'Trading groups' => Icons.hub_rounded, 'Broker accounts' => Icons.account_balance_rounded,
+      'Overview' => Icons.grid_view_rounded, 'Trading terminal' => Icons.candlestick_chart_rounded, 'Trading groups' => Icons.hub_rounded, 'Broker accounts' => Icons.account_balance_rounded,
       'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, 'Executions' => Icons.receipt_long_rounded,
       'Orders' => Icons.shopping_bag_outlined, 'Positions' => Icons.account_balance_wallet_outlined, 'P&L' => Icons.query_stats_rounded,
       'Users' => Icons.people_alt_rounded, 'Roles & access' => Icons.admin_panel_settings_rounded, 'Tenants' => Icons.domain_rounded,
@@ -189,7 +190,7 @@ class _QuickAccess extends StatelessWidget {
     spacing: 10,
     runSpacing: 10,
     children: [
-      for (final item in ['Trading groups', 'Broker accounts', 'Watchlists', 'Signals', 'Executions'])
+      for (final item in ['Trading terminal', 'Trading groups', 'Broker accounts', 'Watchlists', 'Signals', 'Executions'])
         ActionChip(
           avatar: const Icon(Icons.arrow_outward, size: 14, color: _blue),
           label: Text(item, style: const TextStyle(color: Colors.white, fontSize: 11)),
