@@ -570,7 +570,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       (row['name'] ?? row['accountName'] ?? row['symbol'] ?? row['email'] ?? row['key'] ?? row['code'] ?? row['id'] ?? 'Record').toString();
 
   String _subtitle(Map<String, dynamic> row) => row.entries
-      .where((entry) => entry.key != 'id' && entry.value != null && entry.value is! Map && entry.value is! List && entry.key != 'passwordHash')
+      .where((entry) => (entry.key != 'id' || (_kind == 'tenants' && widget.isSuperAdmin)) && entry.value != null && entry.value is! Map && entry.value is! List && entry.key != 'passwordHash')
       .take(4)
       .map((entry) => '${entry.key}: ${entry.value}')
       .join('   ·   ');
@@ -626,7 +626,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                       const SizedBox(width: 12),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(_title(row), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-                        if (_subtitle(row).isNotEmpty) Text(_subtitle(row), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _crudMuted, fontSize: 10)),
+                        if (_subtitle(row).isNotEmpty) SelectableText(_subtitle(row), maxLines: 2, style: const TextStyle(color: _crudMuted, fontSize: 10)),
                       ])),
                       if (_kind == 'groups' && widget.isTenantAdmin && row['id'] != null)
                         IconButton(tooltip: 'Manage child accounts', onPressed: () => _manageGroupChildren(row['id'].toString(), row), icon: const Icon(Icons.group_add_outlined, color: _crudBlue)),
