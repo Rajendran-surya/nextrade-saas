@@ -105,7 +105,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
 
 
   @override
-  void initState() { super.initState(); _load(); _quoteTimer = Timer.periodic(const Duration(seconds: 10), (_) => _refreshQuotes()); }
+  void initState() { super.initState(); _load(); _quoteTimer = Timer.periodic(const Duration(seconds: 30), (_) => _refreshQuotes()); }
 
   @override
   void dispose() { _quoteTimer?.cancel(); super.dispose(); }
