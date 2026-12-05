@@ -355,23 +355,108 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
   }
 
   Future<void> _addWatchlistSymbol(String id) async {
-    final controller = TextEditingController();
+    final searchController = TextEditingController();
+    List<Map<String, dynamic>> results = [];
+    String? selectedId;
+    bool searching = false;
+    String? searchError;
     final instrumentId = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: _crudPanel,
-        title: const Text('Add instrument', style: TextStyle(color: Colors.white)),
-        content: TextField(controller: controller, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Instrument ID', labelStyle: TextStyle(color: _crudMuted))),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Add'))],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _crudPanel,
+          title: const Text('Find instrument', style: TextStyle(color: Colors.white)),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(children: [
+                  Expanded(child: TextField(
+                    controller: searchController,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: const InputDecoration(labelText: 'Symbol or company name', labelStyle: TextStyle(color: _crudMuted)),
+                    onSubmitted: (_) async {
+                      final query = searchController.text.trim();
+                      if (query.isEmpty) return;
+                      setDialogState(() { searching = true; searchError = null; });
+                      try {
+                        final response = await ApiClient.instance.get('/api/v1/market-data/instruments/search', queryParameters: {'q': query});
+                        final raw = _unwrap(response.data);
+                        final rows = raw is List ? raw : <dynamic>[];
+                        setDialogState(() {
+                          results = rows.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+                          searching = false;
+                        });
+                      } on DioException catch (error) {
+                        setDialogState(() { searchError = _message(error); searching = false; });
+                      }
+                    },
+                  )),
+                  IconButton(
+                    tooltip: 'Search',
+                    onPressed: searching ? null : () async {
+                      final query = searchController.text.trim();
+                      if (query.isEmpty) return;
+                      setDialogState(() { searching = true; searchError = null; });
+                      try {
+                        final response = await ApiClient.instance.get('/api/v1/market-data/instruments/search', queryParameters: {'q': query});
+                        final raw = _unwrap(response.data);
+                        final rows = raw is List ? raw : <dynamic>[];
+                        setDialogState(() {
+                          results = rows.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+                          searching = false;
+                        });
+                      } on DioException catch (error) {
+                        setDialogState(() { searchError = _message(error); searching = false; });
+                      }
+                    },
+                    icon: const Icon(Icons.search, color: _crudBlue),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                if (searching) const LinearProgressIndicator(minHeight: 2),
+                if (searchError != null) Text(searchError!, style: const TextStyle(color: _crudRed, fontSize: 11)),
+                if (!searching && results.isEmpty && searchError == null)
+                  const Text('Search the instrument catalog to choose a symbol.', style: TextStyle(color: _crudMuted, fontSize: 11)),
+                if (results.isNotEmpty)
+                  SizedBox(
+                    height: 260,
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: results.map((item) {
+                        final itemId = item['id']?.toString() ?? '';
+                        final symbol = item['symbol']?.toString() ?? 'Instrument';
+                        final exchange = item['exchange']?.toString() ?? '';
+                        final name = item['name']?.toString() ?? '';
+                        return RadioListTile<String>(
+                          dense: true,
+                          value: itemId,
+                          groupValue: selectedId,
+                          onChanged: (value) => setDialogState(() => selectedId = value),
+                          title: Text('$symbol · $exchange', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                          subtitle: Text(name, style: const TextStyle(color: _crudMuted, fontSize: 10)),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            FilledButton(onPressed: selectedId == null ? null : () => Navigator.pop(dialogContext, selectedId), child: const Text('Add to watchlist')),
+          ],
+        ),
       ),
     );
-    controller.dispose();
+    searchController.dispose();
     if (instrumentId == null || instrumentId.isEmpty) return;
     try {
       await ApiClient.instance.post('${widget.endpoint}/$id/symbols', data: {'instrumentId': instrumentId});
       await _load();
-    } on DioException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+    } on DioException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error))));
     }
   }
 
