@@ -13,7 +13,10 @@ class CrudResourcePage extends StatefulWidget {
   final String title;
   final String endpoint;
   final bool isSuperAdmin;
-  const CrudResourcePage({super.key, required this.title, required this.endpoint, this.isSuperAdmin = false});
+  final bool isTenantAdmin;
+  final bool canTrade;
+  final bool canManageWatchlists;
+  const CrudResourcePage({super.key, required this.title, required this.endpoint, this.isSuperAdmin = false, this.isTenantAdmin = false, this.canTrade = false, this.canManageWatchlists = false});
 
   @override
   State<CrudResourcePage> createState() => _CrudResourcePageState();
@@ -41,9 +44,20 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
     }
   }
 
-  bool get _canCreate => const {'groups','brokers','watchlists','users','roles','settings','menus','signals'}.contains(_kind) || (_kind == 'tenants' && widget.isSuperAdmin) || (_kind == 'plans' && widget.isSuperAdmin);
-  bool get _canEdit => const {'groups','brokers','watchlists','users','roles','settings','menus','tenants'}.contains(_kind) || (_kind == 'plans' && widget.isSuperAdmin);
-  bool get _canDelete => const {'groups','brokers','watchlists','users','roles','menus'}.contains(_kind) || (_kind == 'tenants' && widget.isSuperAdmin);
+  bool get _canCreate =>
+      (const {'groups','brokers','users','roles','settings','menus'}.contains(_kind) && widget.isTenantAdmin) ||
+      (_kind == 'watchlists' && widget.canManageWatchlists) ||
+      (_kind == 'signals' && widget.canTrade) ||
+      (_kind == 'tenants' && widget.isSuperAdmin) ||
+      (_kind == 'plans' && widget.isSuperAdmin);
+  bool get _canEdit =>
+      (const {'groups','brokers','users','roles','settings','menus','tenants'}.contains(_kind) && widget.isTenantAdmin) ||
+      (_kind == 'watchlists' && widget.canManageWatchlists) ||
+      (_kind == 'plans' && widget.isSuperAdmin);
+  bool get _canDelete =>
+      (const {'groups','brokers','users','roles','menus'}.contains(_kind) && widget.isTenantAdmin) ||
+      (_kind == 'watchlists' && widget.canManageWatchlists) ||
+      (_kind == 'tenants' && widget.isSuperAdmin);
 
   @override
   void initState() { super.initState(); _load(); }
