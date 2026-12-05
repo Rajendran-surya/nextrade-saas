@@ -136,7 +136,13 @@ class _ChartPanelState extends State<ChartPanel> {
         ),
         const SizedBox(height: 12),
         Row(children: [
-          const Expanded(child: Text('PRICE CHART', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: .9))),
+          const Expanded(child: Text('PRICE ACTION', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 1.1))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(color: cs.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(20)),
+            child: Text('${_candles.length} BARS', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .6, color: cs.primary)),
+          ),
+          const SizedBox(width: 8),
           DropdownButtonHideUnderline(child: DropdownButton<String>(
             value: _interval,
             borderRadius: BorderRadius.circular(12),
@@ -154,7 +160,7 @@ class _ChartPanelState extends State<ChartPanel> {
         Expanded(child: Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest.withValues(alpha: .42),
+            color: const Color(0xFF0B1322),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .55)),
           ),
@@ -207,7 +213,7 @@ class _CandlestickPainter extends CustomPainter {
     const left = 8.0, right = 8.0, top = 12.0, bottom = 12.0;
     final plotWidth = size.width - left - right;
     final plotHeight = size.height - top - bottom;
-    final grid = Paint()..color = Colors.grey.withValues(alpha: .25)..strokeWidth = 1;
+    final grid = Paint()..color = const Color(0xFF26344A).withValues(alpha: .72)..strokeWidth = 1;
     for (var i = 0; i <= 4; i++) {
       final y = top + plotHeight * i / 4;
       canvas.drawLine(Offset(left, y), Offset(size.width - right, y), grid);
@@ -223,7 +229,7 @@ class _CandlestickPainter extends CustomPainter {
       double y(double price) => top + (maxPrice - price) / range * plotHeight;
       final x = left + step * (i + .5);
       final rising = close >= open;
-      final color = rising ? Colors.green : Colors.red;
+      final color = rising ? const Color(0xFF25C58A) : const Color(0xFFFF647C);
       final wick = Paint()..color = color..strokeWidth = 1;
       canvas.drawLine(Offset(x, y(high)), Offset(x, y(low)), wick);
       final body = Paint()..color = color;
