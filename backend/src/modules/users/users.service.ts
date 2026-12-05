@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import * as bcrypt from 'bcryptjs';
 
@@ -43,6 +43,11 @@ export class UsersService {
     const existing = await this.prisma.users.findUnique({ where: { email: data.email } });
     if (existing) throw new ConflictException('Email already exists');
 
+    const role = data.roleCode
+      ? await this.prisma.roles.findFirst({ where: { code: data.roleCode, tenantId } })
+      : null;
+    if (data.roleCode && !role) throw new BadRequestException('Role code is not available in this tenant');
+
     const passwordHash = data.password ? await bcrypt.hash(data.password, 10) : undefined;
     const user = await this.prisma.users.create({
       data: {
@@ -53,13 +58,23 @@ export class UsersService {
         status: data.status || 'ACTIVE',
         tenantId,
       },
-      select: SAFE_USER_SELECT,
     });
-    return user;
+
+    if (role) {
+      await this.prisma.userRoles.create({
+        data: { userId: user.id, roleId: role.id, tenantId },
+      });
+    }
+    return this.findOne(user.id, tenantId);
   }
 
   async update(id: string, data: any, tenantId: string) {
     await this.findOne(id, tenantId);
+    const role = data.roleCode
+      ? await this.prisma.roles.findFirst({ where: { code: data.roleCode, tenantId } })
+      : null;
+    if (data.roleCode && !role) throw new BadRequestException('Role code is not available in this tenant');
+
     const updateData: any = {};
     if (data.email !== undefined) updateData.email = data.email;
     if (data.firstName !== undefined) updateData.firstName = data.firstName;
@@ -67,11 +82,15 @@ export class UsersService {
     if (data.status !== undefined) updateData.status = data.status;
     if (data.password) updateData.passwordHash = await bcrypt.hash(data.password, 10);
 
-    return this.prisma.users.update({
-      where: { id },
-      data: updateData,
-      select: SAFE_USER_SELECT,
-    });
+    await this.prisma.users.update({ where: { id }, data: updateData, select: SAFE_USER_SELECT });
+    if (role) {
+      await this.prisma.userRoles.upsert({
+        where: { userId_roleId: { userId: id, roleId: role.id } },
+        update: {},
+        create: { userId: id, roleId: role.id, tenantId },
+      });
+    }
+    return this.findOne(id, tenantId);
   }
 
   async remove(id: string, tenantId: string) {
