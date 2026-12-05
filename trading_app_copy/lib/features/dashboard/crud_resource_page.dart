@@ -41,6 +41,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       case 'Menus & modules': return 'menus';
       case 'Modules': return 'modules';
       case 'Signals': return 'signals';
+      case 'Notifications': return 'notifications';
       default: return 'readonly';
     }
   }
@@ -49,6 +50,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       (const {'groups','brokers','users','roles','settings','menus','modules'}.contains(_kind) && widget.isTenantAdmin) ||
       (_kind == 'watchlists' && widget.canManageWatchlists) ||
       (_kind == 'signals' && widget.canTrade) ||
+      _kind == 'notifications' ||
       (_kind == 'tenants' && widget.isSuperAdmin) ||
       (_kind == 'plans' && widget.isSuperAdmin);
   bool get _canEdit =>
@@ -108,12 +110,13 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       'menus': {'name':'text','code':'text','route':'text','icon':'text'},
       'modules': {'name':'text','code':'text','description':'text','route':'text','icon':'text'},
       'signals': {'groupId':'text','symbol':'text','exchange':'text','side':'text','quantity':'int','orderType':'text','productType':'text','price':'number'},
+      'notifications': {'eventType':'text','type':'text','channel':'text','isEnabled':'text'},
     };
     final spec = values[_kind] ?? {};
     return spec.entries.map((entry) => {
       'name': entry.key,
       'type': entry.value,
-      'initial': existing?[entry.key]?.toString() ?? (entry.key == 'exchange' ? 'NSE' : entry.key == 'orderType' ? 'MARKET' : ''),
+      'initial': existing?[entry.key]?.toString() ?? (entry.key == 'exchange' ? 'NSE' : entry.key == 'orderType' ? 'MARKET' : entry.key == 'channel' ? 'IN_APP' : entry.key == 'isEnabled' ? 'true' : ''),
     }).toList();
   }
 
