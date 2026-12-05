@@ -82,7 +82,7 @@ class _TerminalPageState extends State<TerminalPage> {
             Expanded(flex: 2, child: ChartPanel(
               symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId,
             )),
-            const SizedBox(width: 340, child: ActivityPanel()),
+            SizedBox(width: 340, child: ActivityPanel(groupId: selectedGroupId)),
           ]);
         }
         return Column(children: [
@@ -93,7 +93,7 @@ class _TerminalPageState extends State<TerminalPage> {
           Expanded(flex: 2, child: ChartPanel(
             symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId,
           )),
-          const Expanded(child: ActivityPanel()),
+          Expanded(child: ActivityPanel(groupId: selectedGroupId)),
         ]);
       })),
     ]);
