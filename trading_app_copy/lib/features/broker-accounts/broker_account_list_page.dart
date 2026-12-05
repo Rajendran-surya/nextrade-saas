@@ -16,7 +16,10 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
   bool loading = true;
   String? error;
 
-  dynamic _data(dynamic response) {\n    final raw = response is Response ? response.data : response;\n    return raw is Map && raw.containsKey('data') ? raw['data'] : raw;\n  }
+  dynamic _data(dynamic response) {
+    final raw = response is Response ? response.data : response;
+    return raw is Map && raw.containsKey('data') ? raw['data'] : raw;
+  }
   String _message(Object e) {
     if (e is DioException) {
       final body = e.response?.data;
