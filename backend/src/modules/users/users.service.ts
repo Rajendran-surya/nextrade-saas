@@ -2,6 +2,22 @@ import { Injectable, NotFoundException, ConflictException } from '@nestjs/common
 import { PrismaService } from '../../database/prisma.service';
 import * as bcrypt from 'bcryptjs';
 
+const SAFE_USER_SELECT = {
+  id: true,
+  tenantId: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  status: true,
+  userRoles: {
+    select: {
+      id: true,
+      tenantId: true,
+      role: { select: { id: true, name: true, code: true } },
+    },
+  },
+} as const;
+
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
@@ -9,43 +25,18 @@ export class UsersService {
   findAll(tenantId: string) {
     return this.prisma.users.findMany({
       where: { tenantId },
-      select: {
-        id: true,
-        tenantId: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        status: true,
-        userRoles: {
-          select: {
-            id: true,
-            tenantId: true,
-            role: { select: { id: true, name: true, code: true } },
-          },
-        },
-      },
+      select: SAFE_USER_SELECT,
+      orderBy: { email: 'asc' },
     });
   }
 
-  findOne(id: string) {
-    return this.prisma.users.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        tenantId: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        status: true,
-        userRoles: {
-          select: {
-            id: true,
-            tenantId: true,
-            role: { select: { id: true, name: true, code: true } },
-          },
-        },
-      },
+  async findOne(id: string, tenantId: string) {
+    const user = await this.prisma.users.findFirst({
+      where: { id, tenantId },
+      select: SAFE_USER_SELECT,
     });
+    if (!user) throw new NotFoundException('User not found');
+    return user;
   }
 
   async create(data: any, tenantId: string) {
@@ -53,48 +44,83 @@ export class UsersService {
     if (existing) throw new ConflictException('Email already exists');
 
     const passwordHash = data.password ? await bcrypt.hash(data.password, 10) : undefined;
-    return this.prisma.users.create({
+    const user = await this.prisma.users.create({
       data: {
         email: data.email,
         ...(passwordHash ? { passwordHash } : {}),
         firstName: data.firstName,
         lastName: data.lastName,
-                status: data.status || 'ACTIVE',
+        status: data.status || 'ACTIVE',
         tenantId,
       },
+      select: SAFE_USER_SELECT,
+    });
+    return user;
+  }
+
+  async update(id: string, data: any, tenantId: string) {
+    await this.findOne(id, tenantId);
+    const updateData: any = {};
+    if (data.email !== undefined) updateData.email = data.email;
+    if (data.firstName !== undefined) updateData.firstName = data.firstName;
+    if (data.lastName !== undefined) updateData.lastName = data.lastName;
+    if (data.status !== undefined) updateData.status = data.status;
+    if (data.password) updateData.passwordHash = await bcrypt.hash(data.password, 10);
+
+    return this.prisma.users.update({
+      where: { id },
+      data: updateData,
+      select: SAFE_USER_SELECT,
     });
   }
 
-  async update(id: string, data: any) {
-    const updateData: any = { ...data };
-    if (data.password) {
-      updateData.passwordHash = await bcrypt.hash(data.password, 10);
-      delete updateData.password;
-    }
-    return this.prisma.users.update({ where: { id }, data: updateData });
-  }
-
-  remove(id: string) {
-    return this.prisma.users.update({ where: { id }, data: { status: 'INACTIVE' } });
+  async remove(id: string, tenantId: string) {
+    await this.findOne(id, tenantId);
+    return this.prisma.users.update({
+      where: { id },
+      data: { status: 'INACTIVE' },
+      select: SAFE_USER_SELECT,
+    });
   }
 
   async assignRole(userId: string, roleId: string, tenantId: string) {
-    const user = await this.prisma.users.findUnique({ where: { id: userId } });
-    if (!user || user.tenantId !== tenantId) throw new NotFoundException('User not found in tenant');
-    return this.prisma.userRoles.create({
-      data: { userId, roleId, tenantId },
+    const user = await this.prisma.users.findFirst({ where: { id: userId, tenantId } });
+    if (!user) throw new NotFoundException('User not found in tenant');
+    const role = await this.prisma.roles.findFirst({ where: { id: roleId, tenantId } });
+    if (!role) throw new NotFoundException('Role not found in tenant');
+    return this.prisma.userRoles.upsert({
+      where: { userId_roleId: { userId, roleId } },
+      update: {},
+      create: { userId, roleId, tenantId },
     });
   }
 
-  async removeRole(userId: string, roleId: string) {
-    return this.prisma.userRoles.delete({ where: { userId_roleId: { userId, roleId } } });
+  async removeRole(userId: string, roleId: string, tenantId: string) {
+    const user = await this.prisma.users.findFirst({ where: { id: userId, tenantId } });
+    if (!user) throw new NotFoundException('User not found in tenant');
+    return this.prisma.userRoles.delete({
+      where: { userId_roleId: { userId, roleId } },
+    });
   }
 
-  async getSessions(userId: string) {
-    return this.prisma.userSessions.findMany({ where: { userId, isActive: true }, orderBy: { createdAt: 'desc' } });
+  async getSessions(userId: string, tenantId: string) {
+    await this.findOne(userId, tenantId);
+    return this.prisma.userSessions.findMany({
+      where: { userId, tenantId, isActive: true },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, userId: true, tenantId: true, isActive: true, createdAt: true, revokedAt: true },
+    });
   }
 
-  async revokeSession(sessionId: string) {
-    return this.prisma.userSessions.update({ where: { id: parseInt(sessionId, 10) }, data: { isActive: false, revokedAt: new Date() } });
+  async revokeSession(sessionId: string, tenantId: string) {
+    const id = Number.parseInt(sessionId, 10);
+    if (!Number.isInteger(id)) throw new NotFoundException('Session not found');
+    const session = await this.prisma.userSessions.findFirst({ where: { id, tenantId, isActive: true } });
+    if (!session) throw new NotFoundException('Session not found');
+    return this.prisma.userSessions.update({
+      where: { id },
+      data: { isActive: false, revokedAt: new Date() },
+      select: { id: true, userId: true, tenantId: true, isActive: true, createdAt: true, revokedAt: true },
+    });
   }
 }
