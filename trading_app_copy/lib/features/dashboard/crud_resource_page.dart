@@ -54,8 +54,9 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       (_kind == 'tenants' && widget.isSuperAdmin) ||
       (_kind == 'plans' && widget.isSuperAdmin);
   bool get _canEdit =>
-      (const {'groups','brokers','users','roles','menus','modules','tenants'}.contains(_kind) && widget.isTenantAdmin) ||
+      (const {'groups','brokers','users','roles','settings','menus','modules','tenants'}.contains(_kind) && widget.isTenantAdmin) ||
       (_kind == 'watchlists' && widget.canManageWatchlists) ||
+      (_kind == 'notifications') ||
       (_kind == 'plans' && widget.isSuperAdmin);
   bool get _canDelete =>
       (const {'groups','brokers','users','roles','settings','menus','modules'}.contains(_kind) && widget.isTenantAdmin) ||
@@ -226,7 +227,10 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
     if (payload == null || !mounted) return;
     setState(() => _saving = true);
     try {
-      if (existing == null) {
+      if (_kind == 'settings' || _kind == 'notifications') {
+        // These resources expose an upsert endpoint, not PATCH /:id.
+        await ApiClient.instance.post(widget.endpoint, data: payload);
+      } else if (existing == null) {
         await ApiClient.instance.post(widget.endpoint, data: payload);
       } else {
         await ApiClient.instance.patch('${widget.endpoint}/$id', data: payload);
