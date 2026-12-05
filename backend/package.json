@@ -10,7 +10,7 @@
     "build": "tsc",
     "start": "node dist/main.js",
     "dev": "ts-node src/main.ts",
-    "seed": "ts-node src/seed/seed.ts",
+    "seed": "ts-node src/seed/seed.ts && ts-node src/seed/seed-access-control.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",

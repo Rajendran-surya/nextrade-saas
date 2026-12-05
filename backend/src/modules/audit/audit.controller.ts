@@ -13,6 +13,6 @@ export class AuditController {
   @Get()
   @Permissions('audit:read')
   list(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
-    return this.service.findAll(tenantId || user.tenantId);
+    return this.service.findAll(user.role === 'super_admin' ? tenantId : user.tenantId);
   }
 }

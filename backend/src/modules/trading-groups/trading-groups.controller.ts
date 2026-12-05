@@ -12,14 +12,14 @@ export class TradingGroupsController {
 
   @Get()
   @Permissions('groups:read')
-  list(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
-    return this.service.findAll(tenantId || user.tenantId);
+  list(@CurrentUser() user: any) {
+    return this.service.findAll(user.tenantId);
   }
 
   @Get(':id')
   @Permissions('groups:read')
-  get(@Param('id') id: string) {
-    return this.service.findOne(id);
+  get(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.findOne(id, user.tenantId);
   }
 
   @Post()
@@ -30,14 +30,14 @@ export class TradingGroupsController {
 
   @Patch(':id')
   @Permissions('groups:update')
-  update(@Param('id') id: string, @Body() body: any) {
-    return this.service.update(id, body);
+  update(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    return this.service.update(id, body, user.tenantId);
   }
 
   @Delete(':id')
   @Permissions('groups:delete')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.remove(id, user.tenantId);
   }
 
   @Post(':id/children')

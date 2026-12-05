@@ -12,14 +12,14 @@ export class WatchlistsController {
 
   @Get()
   @Permissions('watchlists:read')
-  list(@CurrentUser() user: any, @Query('tenantId') tenantId?: string, @Query('userId') userId?: string) {
-    return this.service.findAll(tenantId || user.tenantId, userId);
+  list(@CurrentUser() user: any, @Query('userId') userId?: string) {
+    return this.service.findAll(user.tenantId, userId || user.userId);
   }
 
   @Get(':id')
   @Permissions('watchlists:read')
-  get(@Param('id') id: string) {
-    return this.service.findOne(id);
+  get(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.findOne(id, user.tenantId);
   }
 
   @Post()
@@ -30,14 +30,14 @@ export class WatchlistsController {
 
   @Patch(':id')
   @Permissions('watchlists:update')
-  update(@Param('id') id: string, @Body() body: any) {
-    return this.service.update(id, body);
+  update(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    return this.service.update(id, body, user.tenantId);
   }
 
   @Delete(':id')
   @Permissions('watchlists:delete')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.remove(id, user.tenantId);
   }
 
   @Post(':id/symbols')

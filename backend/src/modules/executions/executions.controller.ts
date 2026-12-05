@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Patch, UseGuards, Query } from '@nestjs/common';
+import { Controller, Get, Param, Patch, Post, Body, UseGuards, Query } from '@nestjs/common';
 import { ExecutionsService } from './executions.service';
 import { JwtAuthGuard } from '../../auth/guards/auth.guard';
 import { PermissionsGuard } from '../../guards/permissions.guard';
@@ -11,27 +11,44 @@ export class ExecutionsController {
   constructor(private service: ExecutionsService) {}
 
   @Get()
-  @Permissions('trades:execute')
-  list(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
-    return this.service.findAll(tenantId || user.tenantId);
+  @Permissions('executions:read')
+  list(@CurrentUser() user: any) {
+    return this.service.findAll(user.tenantId);
   }
 
   @Get('orders')
   @Permissions('orders:read')
-  orders(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
-    return this.service.getOrders(tenantId || user.tenantId);
+  orders(@CurrentUser() user: any) {
+    return this.service.getOrders(user.tenantId);
+  }
+
+  @Post('orders')
+  @Permissions('trades:execute')
+  placePaperOrder(@Body() body: any, @CurrentUser() user: any) {
+    return this.service.placePaperOrder(body, user.tenantId, user.userId);
+  }
+
+  @Get('positions')
+  @Permissions('positions:read')
+  positions(@CurrentUser() user: any) {
+    return this.service.getPositions(user.tenantId);
+  }
+
+  @Get('pnl')
+  @Permissions('pnl:read')
+  pnl(@CurrentUser() user: any) {
+    return this.service.getPnl(user.tenantId);
   }
 
   @Get(':id')
-  @Permissions('trades:execute')
-  get(@Param('id') id: string) {
-    return this.service.findOne(id);
+  @Permissions('executions:read')
+  get(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.findOne(id, user.tenantId);
   }
 
   @Patch(':id/status')
   @Permissions('trades:execute')
-  status(@Param('id') id: string, @Query('status') status: string) {
-    return this.service.updateStatus(id, status, {});
+  status(@Param('id') id: string, @Query('status') status: string, @CurrentUser() user: any) {
+    return this.service.updateStatus(id, status, user.tenantId);
   }
-
 }

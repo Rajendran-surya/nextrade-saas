@@ -29,7 +29,20 @@ export class SubscriptionsService {
 
   async assignPlan(tenantId: string, planId: string) {
     const existing = await this.prisma.tenantSubscriptions.findUnique({ where: { tenantId } });
-    if (existing) throw new ConflictException('Tenant already has a subscription');
+    if (existing) throw new ConflictException('Tenant already has a subscription; use the change-plan action');
+    const plan = await this.prisma.subscriptionPlans.findFirst({ where: { id: planId, isEnabled: true } });
+    if (!plan) throw new NotFoundException('Active subscription plan not found');
     return this.prisma.tenantSubscriptions.create({ data: { tenantId, planId } });
+  }
+
+  async setTenantPlan(tenantId: string, planId: string) {
+    const plan = await this.prisma.subscriptionPlans.findFirst({ where: { id: planId, isEnabled: true } });
+    if (!plan) throw new NotFoundException('Active subscription plan not found');
+    return this.prisma.tenantSubscriptions.upsert({
+      where: { tenantId },
+      update: { planId, status: 'ACTIVE', startDate: new Date(), endDate: null },
+      create: { tenantId, planId, status: 'ACTIVE' },
+      include: { plan: true },
+    });
   }
 }

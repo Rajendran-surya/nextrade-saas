@@ -4,7 +4,9 @@ import 'chart_panel.dart';
 import 'activity_panel.dart';
 
 class TerminalPage extends StatefulWidget {
-  const TerminalPage({super.key});
+  final bool canTrade;
+  const TerminalPage({super.key, this.canTrade = false});
+
   @override
   State<TerminalPage> createState() => _TerminalPageState();
 }
@@ -15,34 +17,44 @@ class _TerminalPageState extends State<TerminalPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Trading Terminal'),
-        actions: [
-          IconButton(icon: const Icon(Icons.logout), onPressed: () {}),
-        ],
-      ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth > 900;
-          if (isWide) {
-            return Row(
-              children: [
-                SizedBox(width: 300, child: WatchlistPanel()),
-                Expanded(flex: 2, child: ChartPanel(symbol: selectedSymbol, exchange: selectedExchange)),
-                SizedBox(width: 340, child: ActivityPanel()),
-              ],
-            );
-          }
-          return Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth > 900;
+        if (isWide) {
+          return Row(
             children: [
-              Expanded(flex: 1, child: WatchlistPanel()),
-              Expanded(flex: 2, child: ChartPanel(symbol: selectedSymbol, exchange: selectedExchange)),
-              Expanded(flex: 1, child: ActivityPanel()),
+              SizedBox(
+                width: 300,
+                child: WatchlistPanel(
+                  canTrade: widget.canTrade,
+                  onSymbolSelected: (symbol, exchange) => setState(() {
+                    selectedSymbol = symbol;
+                    selectedExchange = exchange;
+                  }),
+                ),
+              ),
+              Expanded(flex: 2, child: ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade)),
+              const SizedBox(width: 340, child: ActivityPanel()),
             ],
           );
-        },
-      ),
+        }
+        return Column(
+          children: [
+            Expanded(
+              flex: 1,
+              child: WatchlistPanel(
+                canTrade: widget.canTrade,
+                onSymbolSelected: (symbol, exchange) => setState(() {
+                  selectedSymbol = symbol;
+                  selectedExchange = exchange;
+                }),
+              ),
+            ),
+            Expanded(flex: 2, child: ChartPanel(symbol: selectedSymbol, exchange: selectedExchange)),
+            const Expanded(flex: 1, child: ActivityPanel()),
+          ],
+        );
+      },
     );
   }
 }

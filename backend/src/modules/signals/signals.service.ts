@@ -1,53 +1,98 @@
-import { Injectable, NotFoundException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { ExecutionEngineService } from '../execution-engine/execution-engine.service';
 import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class SignalsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private executionEngine: ExecutionEngineService,
+  ) {}
 
   async createSignal(data: any, tenantId: string, userId: string) {
+    const groupId = String(data.groupId ?? '').trim();
+    const symbol = String(data.symbol ?? '').trim().toUpperCase();
+    const transactionType = String(data.transactionType ?? '').trim().toUpperCase();
+    const quantity = Number(data.quantity);
+    const orderType = String(data.orderType ?? 'MARKET').trim().toUpperCase();
+    const price = data.price === undefined || data.price === null || data.price === ''
+      ? undefined
+      : Number(data.price);
+
+    if (!groupId) throw new BadRequestException('Trading group is required');
+    if (!symbol) throw new BadRequestException('Symbol is required');
+    if (!['BUY', 'SELL'].includes(transactionType)) {
+      throw new BadRequestException('Transaction type must be BUY or SELL');
+    }
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      throw new BadRequestException('Quantity must be a positive whole number');
+    }
+    if (!['MARKET', 'LIMIT'].includes(orderType)) {
+      throw new BadRequestException('Order type must be MARKET or LIMIT');
+    }
+    if (price !== undefined && (!Number.isFinite(price) || price <= 0)) {
+      throw new BadRequestException('Price must be a positive number');
+    }
+    if (orderType === 'LIMIT' && price === undefined) {
+      throw new BadRequestException('A limit price is required for LIMIT orders');
+    }
+
     const group = await this.prisma.tradingGroups.findUnique({
-      where: { id: data.groupId },
+      where: { id: groupId },
       include: { groupAccounts: { include: { brokerAccount: true } } },
     });
     if (!group || group.tenantId !== tenantId) throw new NotFoundException('Group not found');
     if (group.status !== 'ACTIVE') throw new ForbiddenException('Group not active');
     if (group.isKillSwitched) throw new ForbiddenException('Group is kill-switched');
 
-    const idempotencyKey = uuidv4();
-    const eligibleAccounts = group.groupAccounts.filter((ga) => ga.isEnabled && !ga.isKillSwitched);
+    const execConfig = await this.prisma.groupExecutionConfigs.findUnique({
+      where: { groupId },
+    });
+    const executeOnMaster = execConfig?.executeOnMaster ?? false;
+    const eligibleAccounts = group.groupAccounts.filter(
+      (account) => account.isEnabled && !account.isKillSwitched &&
+        (executeOnMaster || !account.isMaster),
+    );
+    if (eligibleAccounts.length === 0) {
+      throw new BadRequestException('This group has no eligible child accounts for execution');
+    }
 
     const signal = await this.prisma.tradingSignals.create({
       data: {
         tenantId,
-        groupId: data.groupId,
+        groupId,
         createdById: userId,
         signalCode: `SIG-${Date.now()}`,
-        symbol: data.symbol,
-        exchange: data.exchange || 'NSE',
-        transactionType: data.transactionType,
-        quantity: data.quantity,
-        price: data.price,
-        orderType: data.orderType || 'MARKET',
+        symbol,
+        exchange: String(data.exchange ?? 'NSE').trim().toUpperCase(),
+        transactionType,
+        quantity,
+        ...(price !== undefined ? { price } : {}),
+        orderType,
         productType: data.productType,
         status: 'PENDING',
-        idempotencyKey,
+        idempotencyKey: uuidv4(),
         totalAccounts: eligibleAccounts.length,
       },
     });
 
-    // Publish to Redis Stream for distribution
     try {
-      const { Redis } = require('ioredis');
-      const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379');
-      await redis.xadd('signals:stream', '*', 'signalId', signal.id, 'groupId', group.id, 'symbol', data.symbol, 'side', data.transactionType);
-      redis.disconnect();
-    } catch (e) {
-      // Redis not available in test; signal still persisted
+      const distribution = await this.executionEngine.distributeSignal(signal.id);
+      return this.prisma.tradingSignals.update({
+        where: { id: signal.id },
+        data: {
+          status: distribution.jobsCreated > 0 ? 'QUEUED' : 'PENDING',
+          totalAccounts: distribution.jobsCreated,
+        },
+      });
+    } catch (error) {
+      await this.prisma.tradingSignals.update({
+        where: { id: signal.id },
+        data: { status: 'FAILED' },
+      });
+      throw error;
     }
-
-    return signal;
   }
 
   findAll(tenantId: string) {
@@ -58,10 +103,12 @@ export class SignalsService {
     });
   }
 
-  findOne(id: string) {
-    return this.prisma.tradingSignals.findUnique({
-      where: { id },
+  async findOne(id: string, tenantId: string) {
+    const signal = await this.prisma.tradingSignals.findFirst({
+      where: { id, tenantId },
       include: { executionJobs: { include: { orders: true } } },
     });
+    if (!signal) throw new NotFoundException('Signal not found');
+    return signal;
   }
 }

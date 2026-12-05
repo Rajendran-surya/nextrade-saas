@@ -19,12 +19,12 @@ export class SignalsController {
   @Get()
   @Permissions('trades:execute')
   list(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
-    return this.service.findAll(tenantId || user.tenantId);
+    return this.service.findAll(user.tenantId);
   }
 
   @Get(':id')
   @Permissions('trades:execute')
-  get(@Param('id') id: string) {
-    return this.service.findOne(id);
+  get(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.findOne(id, user.tenantId);
   }
 }

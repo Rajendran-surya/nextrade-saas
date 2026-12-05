@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
+import 'crud_resource_page.dart';
+import '../trading-terminal/terminal_page.dart';
 import '../../core/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -31,13 +33,17 @@ class _AppShellState extends ConsumerState<AppShell> {
     'Watchlists': '/api/v1/watchlists',
     'Signals': '/api/v1/signals',
     'Executions': '/api/v1/executions',
+    'Orders': '/api/v1/executions/orders',
+    'Positions': '/api/v1/executions/positions',
+    'P&L': '/api/v1/executions/pnl',
     'Users': '/api/v1/users',
     'Roles & access': '/api/v1/roles',
     'Tenants': '/api/v1/tenants',
     'Subscriptions': '/api/v1/subscriptions/plans',
-    'Notifications': '/api/v1/notifications',
+    'Notifications': '/api/v1/notifications/preferences',
     'Settings': '/api/v1/settings',
     'Menus & modules': '/api/v1/menus',
+    'Modules': '/api/v1/modules',
     'Audit trail': '/api/v1/audit-logs',
   };
 
@@ -52,7 +58,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (wide) AnimatedContainer(duration: const Duration(milliseconds: 180), width: _collapsed ? 78 : 252, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
         Expanded(child: Column(children: [
           _topbar(wide, auth.name ?? 'Trader'),
-          Expanded(child: _active == 'Overview' ? const OverviewPage() : ResourcePage(title: _active, endpoint: _routes[_active]!)),
+          Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
         ])),
       ]),
     );
@@ -60,10 +66,10 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   Widget _sidebar(String name, String email, UserRole? role) {
     final groups = <String, List<String>>{
-      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Watchlists'] : ['Overview', 'Trading groups', 'Broker accounts', 'Watchlists'],
-      'EXECUTION': role == UserRole.viewer ? ['Executions'] : ['Signals', 'Executions'],
-      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': role == UserRole.superAdmin ? ['Users', 'Roles & access', 'Tenants', 'Subscriptions'] : ['Users', 'Tenants', 'Subscriptions'],
-      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Notifications', 'Settings', 'Menus & modules', 'Audit trail'],
+      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Trading terminal', 'Watchlists', 'Notifications'] : ['Overview', 'Trading terminal', 'Trading groups', 'Broker accounts', 'Watchlists', 'Notifications'],
+      'EXECUTION': role == UserRole.viewer ? ['Executions', 'Orders', 'Positions', 'P&L'] : ['Signals', 'Executions', 'Orders', 'Positions', 'P&L'],
+      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': role == UserRole.superAdmin ? ['Users', 'Roles & access', 'Tenants', 'Subscriptions'] : ['Users', 'Roles & access', 'Tenants', 'Subscriptions'],
+      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Settings', 'Menus & modules', 'Modules', 'Audit trail'],
     };
     return Container(color: _panel, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 24, 16, 24), child: Row(children: [
@@ -88,11 +94,12 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _navItem(String label) {
     final selected = _active == label;
     final icon = switch (label) {
-      'Overview' => Icons.grid_view_rounded, 'Trading groups' => Icons.hub_rounded, 'Broker accounts' => Icons.account_balance_rounded,
+      'Overview' => Icons.grid_view_rounded, 'Trading terminal' => Icons.candlestick_chart_rounded, 'Trading groups' => Icons.hub_rounded, 'Broker accounts' => Icons.account_balance_rounded,
       'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, 'Executions' => Icons.receipt_long_rounded,
+      'Orders' => Icons.shopping_bag_outlined, 'Positions' => Icons.account_balance_wallet_outlined, 'P&L' => Icons.query_stats_rounded,
       'Users' => Icons.people_alt_rounded, 'Roles & access' => Icons.admin_panel_settings_rounded, 'Tenants' => Icons.domain_rounded,
       'Subscriptions' => Icons.credit_card_rounded, 'Notifications' => Icons.notifications_none_rounded, 'Settings' => Icons.tune_rounded,
-      'Menus & modules' => Icons.widgets_rounded, _ => Icons.history_rounded,
+      'Menus & modules' => Icons.widgets_rounded, 'Modules' => Icons.extension_rounded, _ => Icons.history_rounded,
     };
     return Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Tooltip(message: _collapsed ? label : '', child: InkWell(
       borderRadius: BorderRadius.circular(10), onTap: () => setState(() => _active = label),
@@ -111,7 +118,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   ]));
 }
 
-class OverviewPage extends StatefulWidget { const OverviewPage({super.key}); @override State<OverviewPage> createState() => _OverviewPageState(); }
+class OverviewPage extends StatefulWidget { final ValueChanged<String>? onNavigate; const OverviewPage({super.key, this.onNavigate}); @override State<OverviewPage> createState() => _OverviewPageState(); }
 class _OverviewPageState extends State<OverviewPage> {
   bool _loading = true; String? _error; Map<String, dynamic> _counts = {};
   Map<String, String> _errors = {};
@@ -132,7 +139,7 @@ class _OverviewPageState extends State<OverviewPage> {
     LayoutBuilder(builder: (context, c) { final cols = c.maxWidth > 1050 ? 5 : c.maxWidth > 650 ? 3 : 2; final items = _counts.entries.toList(); return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: items.length, gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 118), itemBuilder: (_, i) { final e = items[i]; return _MetricCard(title: e.key, value: e.value < 0 ? '—' : '${e.value}', icon: _metricIcon(e.key), foot: e.value < 0 ? (_errors[e.key] ?? 'Request failed') : 'Live from platform API'); }); }),
     const SizedBox(height: 18),
     LayoutBuilder(builder: (context, c) => c.maxWidth > 850 ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Expanded(flex: 3, child: _Panel(title: 'Execution pipeline', child: _Pipeline())), const SizedBox(width: 14), Expanded(flex: 2, child: _Panel(title: 'Platform status', child: _StatusList(counts: _counts)))]) : const Column(children: [ _Panel(title: 'Execution pipeline', child: _Pipeline()) ])),
-    const SizedBox(height: 18), const _Panel(title: 'Quick access', child: _QuickAccess()),
+    const SizedBox(height: 18), _Panel(title: 'Quick access', child: _QuickAccess(onSelect: widget.onNavigate)),
     const SizedBox(height: 20), const Text('Data shown here is fetched from your connected backend. Live market prices and broker execution require configured provider credentials.', style: TextStyle(color: _muted, fontSize: 10)),
   ]));
 }
@@ -175,23 +182,21 @@ class _StatusList extends StatelessWidget {
 }
 
 class _QuickAccess extends StatelessWidget {
-  const _QuickAccess();
+  final ValueChanged<String>? onSelect;
+  const _QuickAccess({this.onSelect});
 
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: 10,
     runSpacing: 10,
     children: [
-      for (final item in ['Trading groups', 'Broker accounts', 'Watchlists', 'Signals', 'Executions'])
+      for (final item in ['Trading terminal', 'Trading groups', 'Broker accounts', 'Watchlists', 'Signals', 'Executions'])
         ActionChip(
           avatar: const Icon(Icons.arrow_outward, size: 14, color: _blue),
           label: Text(item, style: const TextStyle(color: Colors.white, fontSize: 11)),
           backgroundColor: _panel2,
           side: const BorderSide(color: _line),
-          onPressed: () {
-            final shell = context.findAncestorStateOfType<_AppShellState>();
-            shell?.setState(() => shell._active = item);
-          },
+          onPressed: () => onSelect?.call(item),
         ),
     ],
   );
