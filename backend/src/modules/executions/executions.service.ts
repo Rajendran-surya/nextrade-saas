@@ -44,6 +44,41 @@ export class ExecutionsService {
   }
 
 
+
+  async getLiveGroupActivity(groupId: string, tenantId: string) {
+    const group: any = await this.prisma.tradingGroups.findFirst({
+      where: { id: groupId, tenantId, deletedAt: null },
+      include: { groupAccounts: { where: { isEnabled: true, isMaster: false }, include: { brokerAccount: { include: { broker: true } } } } },
+    });
+    if (!group) throw new NotFoundException('Trading group not found');
+    const accounts = group.groupAccounts.map((link: any) => link.brokerAccount);
+    const active = accounts.filter((account: any) => account.authStatus === 'AUTHENTICATED' && account.connectionStatus === 'CONNECTED' && account.accountStatus === 'ACTIVE');
+    const results = await Promise.all(active.map(async (account: any) => {
+      try {
+        const live = await this.brokerAccounts.getLiveSession(account.id, tenantId);
+        const [orders, positions, holdings, trades, funds] = await Promise.all([
+          live.adapter.getOrders(live.session), live.adapter.getPositions(live.session),
+          live.adapter.getHoldings(live.session), live.adapter.getTrades(live.session),
+          live.adapter.getFunds(live.session),
+        ]);
+        const annotate = (rows: any[]) => rows.map((row) => ({ ...row, accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code }));
+        return { accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code, connected: true, orders: annotate(orders), positions: annotate(positions), holdings: annotate(holdings), trades: annotate(trades), funds };
+      } catch (error: any) {
+        return { accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code, connected: false, error: error?.message ?? 'Broker request failed', orders: [], positions: [], holdings: [], trades: [], funds: null };
+      }
+    }));
+    return {
+      groupId, mode: 'LIVE',
+      accounts: results,
+      disconnectedAccounts: accounts.filter((account: any) => !active.some((item: any) => item.id === account.id)).map((account: any) => ({ id: account.id, accountName: account.accountName, status: account.connectionStatus })),
+      orders: results.flatMap((r: any) => r.orders),
+      positions: results.flatMap((r: any) => r.positions),
+      holdings: results.flatMap((r: any) => r.holdings),
+      trades: results.flatMap((r: any) => r.trades),
+      funds: results.filter((r: any) => r.funds).map((r: any) => ({ accountId: r.accountId, accountName: r.accountName, ...r.funds })),
+    };
+  }
+
   async placeLiveGroupOrder(input: any, tenantId: string, userId: string) {
     if (input.confirmLive !== true) throw new BadRequestException('Explicit live-order confirmation is required');
     const groupId = String(input.groupId ?? '');
