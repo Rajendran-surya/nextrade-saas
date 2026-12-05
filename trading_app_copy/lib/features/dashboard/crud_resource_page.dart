@@ -307,6 +307,98 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
   }
 
 
+  Future<void> _manageGroupChildren(String groupId, Map<String, dynamic> row) async {
+    try {
+      final response = await ApiClient.instance.get('/api/v1/broker-accounts');
+      final raw = _unwrap(response.data);
+      final accounts = (raw is List ? raw : <dynamic>[])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      final children = ((row['groupAccounts'] as List?) ?? [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      String? selectedAccountId;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            final linkedIds = children.map((item) => item['brokerAccountId']?.toString()).toSet();
+            final available = accounts.where((item) => !linkedIds.contains(item['id']?.toString())).toList();
+            return AlertDialog(
+              backgroundColor: _crudPanel,
+              title: const Text('Group child accounts', style: TextStyle(color: Colors.white)),
+              content: SizedBox(
+                width: 520,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (available.isNotEmpty)
+                    Row(children: [
+                      Expanded(child: DropdownButtonFormField<String>(
+                        value: selectedAccountId,
+                        isExpanded: true,
+                        dropdownColor: _crudPanel,
+                        decoration: const InputDecoration(labelText: 'Broker account'),
+                        items: available.map((item) => DropdownMenuItem<String>(
+                          value: item['id'].toString(),
+                          child: Text((item['accountName'] ?? item['clientId'] ?? item['id']).toString(), overflow: TextOverflow.ellipsis),
+                        )).toList(),
+                        onChanged: (value) => setDialogState(() => selectedAccountId = value),
+                      )),
+                      IconButton(
+                        tooltip: 'Add child account',
+                        onPressed: selectedAccountId == null ? null : () async {
+                          try {
+                            final result = await ApiClient.instance.post('/api/v1/groups/$groupId/children', data: {'brokerAccountId': selectedAccountId, 'config': {}});
+                            final added = _unwrap(result.data);
+                            if (added is Map) children.add(Map<String, dynamic>.from(added));
+                            setDialogState(() => selectedAccountId = null);
+                          } on DioException catch (error) {
+                            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error))));
+                          }
+                        },
+                        icon: const Icon(Icons.add_circle, color: _crudBlue),
+                      ),
+                    ])
+                  else
+                    const Text('No unlinked broker accounts available.', style: TextStyle(color: _crudMuted)),
+                  const SizedBox(height: 10),
+                  Flexible(child: ListView(
+                    shrinkWrap: true,
+                    children: children.map((child) {
+                      final account = child['brokerAccount'] is Map ? Map<String, dynamic>.from(child['brokerAccount']) : <String, dynamic>{};
+                      return ListTile(
+                        dense: true,
+                        title: Text((account['accountName'] ?? account['clientId'] ?? child['brokerAccountId'] ?? 'Broker account').toString(), style: const TextStyle(color: Colors.white, fontSize: 12)),
+                        subtitle: Text('Multiplier: ${child['quantityMultiplier'] ?? 1}', style: const TextStyle(color: _crudMuted, fontSize: 10)),
+                        trailing: IconButton(
+                          tooltip: 'Remove child',
+                          icon: const Icon(Icons.link_off, color: _crudRed),
+                          onPressed: () async {
+                            try {
+                              await ApiClient.instance.delete('/api/v1/groups/children/${child['id']}');
+                              setDialogState(() => children.remove(child));
+                            } on DioException catch (error) {
+                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error))));
+                            }
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  )),
+                ]),
+              ),
+              actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+            );
+          },
+        ),
+      );
+      if (mounted) await _load();
+    } on DioException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error))));
+    }
+  }
+
   Future<void> _grantRolePermission(String roleId) async {
     try {
       final response = await ApiClient.instance.get('/api/v1/roles/permissions');
@@ -535,7 +627,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                         Text(_title(row), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                         if (_subtitle(row).isNotEmpty) Text(_subtitle(row), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _crudMuted, fontSize: 10)),
                       ])),
-                      if (_kind == 'watchlists' && row['id'] != null)
+                      if (_kind == 'groups' && row['id'] != null)\n                        IconButton(tooltip: 'Manage child accounts', onPressed: () => _manageGroupChildren(row['id'].toString(), row), icon: const Icon(Icons.group_add_outlined, color: _crudBlue)),\n                      if (_kind == 'watchlists' && row['id'] != null)
                         IconButton(tooltip: 'Add symbol', onPressed: () => _addWatchlistSymbol(row['id'].toString()), icon: const Icon(Icons.add_chart, color: _crudBlue)),
                       if (_kind == 'roles' && row['id'] != null && row['tenantId'] != null) IconButton(tooltip: 'Grant permission', onPressed: () => _grantRolePermission(row['id'].toString()), icon: const Icon(Icons.admin_panel_settings_outlined, color: _crudBlue)),
                       if (_canEdit && row['id'] != null && !(_kind == 'roles' && row['tenantId'] == null))
