@@ -132,7 +132,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
             ])
           : width >= 600
             ? Column(children: [
-                SizedBox(height: constraints.maxHeight * .38, child: _watchlist()),
+                SizedBox(height: 220, child: _watchlist()),
                 const Divider(height: 1),
                 Expanded(child: Row(children: [
                   Expanded(flex: 6, child: _chart()),
