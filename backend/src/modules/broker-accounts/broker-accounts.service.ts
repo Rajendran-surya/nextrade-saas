@@ -1,11 +1,18 @@
 import { Injectable, NotFoundException, ConflictException, NotImplementedException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import * as crypto from 'crypto';
+import { BrokerAdapterFactory } from '../brokers/adapters/broker-adapter.factory';
 
 const configuredKey = process.env.ENCRYPTION_KEY ?? 'nextrade-local-development-key-change-before-production';
 const ENCRYPTION_KEY = /^[0-9a-fA-F]{64}$/.test(configuredKey)
   ? Buffer.from(configuredKey, 'hex')
   : crypto.createHash('sha256').update(configuredKey).digest();
+
+function decrypt(value: string): string {
+  const [ivHex, encrypted] = value.split(':');
+  const decipher = crypto.createDecipheriv('aes-256-cbc', ENCRYPTION_KEY, Buffer.from(ivHex, 'hex'));
+  return decipher.update(encrypted, 'hex', 'utf8') + decipher.final('utf8');
+}
 
 function encrypt(text: string): string {
   const iv = crypto.randomBytes(16);
@@ -17,7 +24,7 @@ function encrypt(text: string): string {
 
 @Injectable()
 export class BrokerAccountsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private adapters: BrokerAdapterFactory) {}
 
   private readonly safeSelect = {
     id: true, tenantId: true, brokerId: true, accountName: true, clientId: true,
@@ -69,7 +76,7 @@ export class BrokerAccountsService {
         clientId: data.clientId,
         staticIp: data.staticIp,
         encryptedApiKey: data.apiKey ? encrypt(data.apiKey) : null,
-        encryptedApiSecret: data.apiSecret ? encrypt(data.apiSecret) : null,
+        encryptedApiSecret: (data.pin || data.apiSecret) ? encrypt(data.pin || data.apiSecret) : null,
         encryptedAccessToken: data.accessToken ? encrypt(data.accessToken) : null,
         encryptedRefreshToken: data.refreshToken ? encrypt(data.refreshToken) : null,
       },
@@ -115,9 +122,31 @@ export class BrokerAccountsService {
     };
   }
 
-  async testConnection(id: string, tenantId: string) {
-    await this.findOne(id, tenantId);
-    // Do not report a successful connection until a real broker adapter handshake exists.
-    throw new NotImplementedException('Broker adapter authentication is not configured yet. Account credentials are saved securely; connection status remains unchanged.');
+  async testConnection(id: string, tenantId: string, totp: string) {
+    const account: any = await this.prisma.brokerAccounts.findFirst({ where: { id, tenantId, deletedAt: null }, include: { broker: true } });
+    if (!account) throw new NotFoundException('Broker account not found');
+    if (account.broker.code !== 'ANGELONE') throw new NotImplementedException('Live connection is currently enabled for Angel One only');
+    if (!account.encryptedApiKey || !account.encryptedApiSecret) throw new ConflictException('Save the Angel One API key and PIN before connecting');
+    if (!/^\d{6}$/.test(String(totp ?? ''))) throw new ConflictException('Enter the current 6-digit authenticator TOTP');
+    const adapter = this.adapters.getAdapter(account.broker.code);
+    const session = await adapter.authenticate({ clientId: account.clientId, apiKey: decrypt(account.encryptedApiKey), password: decrypt(account.encryptedApiSecret), totp } as any);
+    const profile = await adapter.getProfile(session);
+    await this.prisma.brokerAccounts.update({ where: { id }, data: {
+      encryptedAccessToken: encrypt(session.accessToken),
+      encryptedRefreshToken: session.refreshToken ? encrypt(session.refreshToken) : null,
+      encryptedFeedToken: (session.raw as any)?.feedToken ? encrypt((session.raw as any).feedToken) : null,
+      authStatus: 'AUTHENTICATED', connectionStatus: 'CONNECTED', lastLoginAt: new Date(), accountStatus: 'ACTIVE',
+    } });
+    return { connected: true, profile, message: 'Angel One SmartAPI authenticated successfully' };
+  }
+
+  async getLiveSession(id: string, tenantId: string) {
+    const account: any = await this.prisma.brokerAccounts.findFirst({ where: { id, tenantId, deletedAt: null }, include: { broker: true } });
+    if (!account) throw new NotFoundException('Broker account not found');
+    if (account.authStatus !== 'AUTHENTICATED' || !account.encryptedAccessToken || !account.encryptedApiKey) throw new ConflictException('Connect this broker account before using live APIs');
+    return { account, adapter: this.adapters.getAdapter(account.broker.code), session: {
+      accessToken: decrypt(account.encryptedAccessToken), refreshToken: account.encryptedRefreshToken ? decrypt(account.encryptedRefreshToken) : undefined,
+      clientId: account.clientId, raw: { apiKey: decrypt(account.encryptedApiKey), feedToken: account.encryptedFeedToken ? decrypt(account.encryptedFeedToken) : undefined },
+    } };
   }
 }
