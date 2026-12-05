@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/trading_service.dart';
@@ -9,45 +10,131 @@ class WatchlistListPage extends ConsumerStatefulWidget {
 }
 
 class _WatchlistListPageState extends ConsumerState<WatchlistListPage> {
+  final _service = TradingService();
   List<dynamic> watchlists = [];
   bool loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
+  String? error;
+  dynamic _unwrap(dynamic value) => value is Map && value.containsKey('data') ? _unwrap(value['data']) : value;
+  String _message(Object e) {
+    if (e is DioException) {
+      final body = e.response?.data;
+      if (body is Map && body['error'] is Map) return body['error']['message']?.toString() ?? e.message ?? 'Request failed';
+      return e.message ?? 'Request failed';
+    }
+    return e.toString();
   }
 
+  @override
+  void initState() { super.initState(); _load(); }
   Future<void> _load() async {
-    final res = await TradingService().getWatchlists();
-    setState(() {
-      watchlists = (res['data'] ?? []) as List;
-      loading = false;
-    });
+    if (mounted) setState(() { loading = true; error = null; });
+    try {
+      final response = await _service.getWatchlists();
+      if (mounted) setState(() { watchlists = (_unwrap(response) as List?) ?? []; loading = false; });
+    } catch (e) { if (mounted) setState(() { error = _message(e); loading = false; }); }
+  }
+
+  Future<void> _createWatchlist() async {
+    final controller = TextEditingController();
+    final key = GlobalKey<FormState>();
+    final create = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Create watchlist'),
+      content: Form(key: key, child: TextFormField(controller: controller, autofocus: true, decoration: const InputDecoration(labelText: 'Watchlist name'), validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Create')),
+      ],
+    ));
+    if (create == true) {
+      try { await _service.createWatchlist({'name': controller.text.trim()}); await _load(); }
+      catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e)))); }
+    }
+    controller.dispose();
+  }
+
+  Future<void> _addSymbol(Map<String, dynamic> watchlist) async {
+    final query = TextEditingController();
+    List<dynamic> results = [];
+    bool searching = false;
+    String? searchError;
+    await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        title: Text('Add symbol · ${watchlist['name'] ?? ''}'),
+        content: SizedBox(width: 520, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Expanded(child: TextField(controller: query, autofocus: true, decoration: const InputDecoration(labelText: 'Search symbol or company name'), onSubmitted: (_) async {
+              setDialogState(() { searching = true; searchError = null; });
+              try { final r = await _service.searchInstruments(query.text.trim()); setDialogState(() { results = (_unwrap(r) as List?) ?? []; searching = false; }); }
+              catch (e) { setDialogState(() { searchError = _message(e); searching = false; }); }
+            })),
+            IconButton(onPressed: searching ? null : () async {
+              setDialogState(() { searching = true; searchError = null; });
+              try { final r = await _service.searchInstruments(query.text.trim()); setDialogState(() { results = (_unwrap(r) as List?) ?? []; searching = false; }); }
+              catch (e) { setDialogState(() { searchError = _message(e); searching = false; }); }
+            }, icon: const Icon(Icons.search)),
+          ]),
+          if (searching) const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()),
+          if (searchError != null) Text(searchError!, style: const TextStyle(color: Colors.red)),
+          if (!searching && results.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Search the imported Angel One instrument master.')),
+          Flexible(child: ListView.builder(
+            shrinkWrap: true, itemCount: results.length, itemBuilder: (_, i) {
+              final item = Map<String, dynamic>.from(results[i]);
+              return ListTile(
+                dense: true,
+                title: Text(item['tradingSymbol']?.toString() ?? item['symbol']?.toString() ?? ''),
+                subtitle: Text('${item['exchange'] ?? ''} · ${item['name'] ?? ''} · Token ${item['instrumentToken'] ?? ''}'),
+                trailing: IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: () async {
+                  try {
+                    await _service.addWatchlistSymbol(watchlist['id'].toString(), {'instrumentId': item['id']});
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                    await _load();
+                  } catch (e) { if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text(_message(e)))); }
+                }),
+              );
+            },
+          )),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+      ),
+    ));
+    query.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Watchlists')),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView.builder(
-              itemCount: watchlists.length,
-              itemBuilder: (_, i) {
-                final w = watchlists[i];
-                final syms = (w['symbols'] ?? []) as List;
-                return ListTile(
-                  title: Text(w['name'] ?? ''),
-                  subtitle: Text('${syms.length} symbols  •  ${w['code']}'),
-                  trailing: const Icon(Icons.chevron_right),
-                );
-              },
-            ),
-      floatingActionButton: FloatingActionButton(
-        child: const Icon(Icons.add),
-        onPressed: () {},
-      ),
+      appBar: AppBar(title: const Text('Watchlists'), actions: [IconButton(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh))]),
+      body: loading ? const Center(child: CircularProgressIndicator())
+        : error != null ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!), TextButton(onPressed: _load, child: const Text('Retry'))]))
+        : watchlists.isEmpty ? const Center(child: Text('No watchlists created yet.'))
+        : ListView.builder(
+          itemCount: watchlists.length,
+          itemBuilder: (_, i) {
+            final w = Map<String, dynamic>.from(watchlists[i]);
+            final syms = (w['symbols'] ?? []) as List;
+            return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: ExpansionTile(
+              title: Text(w['name']?.toString() ?? ''),
+              subtitle: Text('${syms.length} symbols'),
+              children: [
+                Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => _addSymbol(w), icon: const Icon(Icons.add), label: const Text('Add symbol'))),
+                ...syms.map((raw) {
+                  final row = Map<String, dynamic>.from(raw);
+                  final instrument = row['instrument'] is Map ? Map<String, dynamic>.from(row['instrument']) : <String, dynamic>{};
+                  return ListTile(
+                    dense: true,
+                    title: Text(instrument['tradingSymbol']?.toString() ?? row['symbol']?.toString() ?? instrument['symbol']?.toString() ?? ''),
+                    subtitle: Text('${instrument['exchange'] ?? row['exchange'] ?? ''} · ${instrument['name'] ?? ''}'),
+                    trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () async {
+                      try { await _service.removeWatchlistSymbol(row['id'].toString()); await _load(); }
+                      catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e)))); }
+                    }),
+                  );
+                }),
+              ],
+            ));
+          },
+        ),
+      floatingActionButton: FloatingActionButton.extended(onPressed: _createWatchlist, icon: const Icon(Icons.add), label: const Text('Create watchlist')),
     );
   }
 }
