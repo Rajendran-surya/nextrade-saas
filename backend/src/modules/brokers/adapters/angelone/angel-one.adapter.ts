@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
+import { isIP } from 'node:net';
 import {
   BrokerAdapter, BrokerCredentials, BrokerSession, BrokerProfile, BrokerFunds,
   BrokerPosition, BrokerHolding, BrokerOrder, BrokerTrade, BrokerQuote,
@@ -12,12 +13,18 @@ export class AngelOneAdapter implements BrokerAdapter {
   readonly brokerCode = 'ANGELONE';
 
   private async request(path: string, session: BrokerSession | null, apiKey: string, method = 'GET', body?: unknown) {
+    const localIp = process.env.ANGELONE_CLIENT_LOCAL_IP ?? '';
+    const publicIp = process.env.ANGELONE_CLIENT_PUBLIC_IP ?? '';
+    const macAddress = process.env.ANGELONE_MAC_ADDRESS ?? '';
+    if (isIP(localIp) === 0 || isIP(publicIp) === 0 || !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(macAddress)) {
+      throw new BadRequestException('Configure valid ANGELONE_CLIENT_LOCAL_IP, ANGELONE_CLIENT_PUBLIC_IP (registered static IP), and ANGELONE_MAC_ADDRESS in backend/.env');
+    }
     const headers: Record<string, string> = {
       'Content-Type': 'application/json', Accept: 'application/json',
       'X-UserType': 'USER', 'X-SourceID': 'WEB',
-      'X-ClientLocalIP': process.env.ANGELONE_CLIENT_LOCAL_IP ?? '127.0.0.1',
-      'X-ClientPublicIP': process.env.ANGELONE_CLIENT_PUBLIC_IP ?? '127.0.0.1',
-      'X-MACAddress': process.env.ANGELONE_MAC_ADDRESS ?? '00:00:00:00:00:00',
+      'X-ClientLocalIP': localIp,
+      'X-ClientPublicIP': publicIp,
+      'X-MACAddress': macAddress,
       'X-PrivateKey': apiKey,
     };
     if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
