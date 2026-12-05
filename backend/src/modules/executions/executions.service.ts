@@ -16,7 +16,7 @@ export class ExecutionsService {
   findAll(tenantId: string) {
     return this.prisma.signalExecutionJobs.findMany({
       where: { tenantId },
-      include: { signal: true, brokerAccount: { include: { broker: true } } },
+      include: { signal: true, brokerAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, authStatus: true, connectionStatus: true, broker: { select: { id: true, code: true, name: true, displayName: true } } } } },
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
@@ -25,7 +25,7 @@ export class ExecutionsService {
   async findOne(id: string, tenantId: string) {
     const job = await this.prisma.signalExecutionJobs.findFirst({
       where: { id, tenantId },
-      include: { signal: true, brokerAccount: { include: { broker: true } }, executionLogs: true },
+      include: { signal: true, brokerAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, authStatus: true, connectionStatus: true, broker: { select: { id: true, code: true, name: true, displayName: true } } } }, executionLogs: true },
     });
     if (!job) throw new NotFoundException('Execution not found');
     return job;
@@ -77,7 +77,7 @@ export class ExecutionsService {
   async getOrders(tenantId: string) {
     return this.prisma.orders.findMany({
       where: { tenantId },
-      include: { brokerAccount: { include: { broker: true } } },
+      include: { brokerAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, authStatus: true, connectionStatus: true, broker: { select: { id: true, code: true, name: true, displayName: true } } } } },
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
