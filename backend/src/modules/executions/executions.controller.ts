@@ -22,6 +22,12 @@ export class ExecutionsController {
     return this.service.getOrders(user.tenantId);
   }
 
+  @Post('live-orders')
+  @Permissions('trades:execute')
+  placeLiveGroupOrder(@Body() body: any, @CurrentUser() user: any) {
+    return this.service.placeLiveGroupOrder(body, user.tenantId, user.userId);
+  }
+
   @Post('orders')
   @Permissions('trades:execute')
   placePaperOrder(@Body() body: any, @CurrentUser() user: any) {
