@@ -7,24 +7,37 @@ export class SettingsService {
 
   findAll(tenantId?: string) {
     return this.prisma.platformSettings.findMany({
-      where: tenantId ? { tenantId } : { tenantId: null },
+      where: { tenantId: tenantId ?? null, deletedAt: null },
       orderBy: { key: 'asc' },
     });
   }
 
-  findOne(id: string) {
-    return this.prisma.platformSettings.findUnique({ where: { id } });
+  async findOne(id: string, tenantId?: string) {
+    const setting = await this.prisma.platformSettings.findFirst({
+      where: { id, tenantId: tenantId ?? null, deletedAt: null },
+    });
+    if (!setting) throw new NotFoundException('Setting not found');
+    return setting;
   }
 
   async upsert(tenantId: string | undefined, key: string, value: any) {
+    if (!key?.trim()) throw new Error('Setting key is required');
     return this.prisma.platformSettings.upsert({
-      where: { tenantId_key: { tenantId: tenantId ?? null, key } },
-      update: { value, version: { increment: 1 } },
-      create: { tenantId, key, value },
+      where: { tenantId_key: { tenantId: tenantId ?? null, key: key.trim() } },
+      update: { value: typeof value === 'string' ? value : JSON.stringify(value), deletedAt: null },
+      create: {
+        tenantId: tenantId ?? null,
+        key: key.trim(),
+        value: typeof value === 'string' ? value : JSON.stringify(value),
+      },
     });
   }
 
-  remove(id: string) {
-    return this.prisma.platformSettings.delete({ where: { id } });
+  async remove(id: string, tenantId?: string) {
+    await this.findOne(id, tenantId);
+    return this.prisma.platformSettings.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
   }
 }
