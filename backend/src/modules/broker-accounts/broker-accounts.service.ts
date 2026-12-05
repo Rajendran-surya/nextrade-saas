@@ -2,12 +2,9 @@ import { Injectable, NotFoundException, ConflictException, NotImplementedExcepti
 import { PrismaService } from '../../database/prisma.service';
 import * as crypto from 'crypto';
 
-const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY
-  ? Buffer.from(process.env.ENCRYPTION_KEY, 'hex')
-  : crypto.createHash('sha256').update('nextrade-local-development-key-change-before-production').digest();
-if (ENCRYPTION_KEY.length !== 32) {
-  throw new Error('ENCRYPTION_KEY must be a 64-character hexadecimal value (32 bytes)');
-}
+const ENCRYPTION_KEY = crypto.createHash('sha256')
+  .update(process.env.ENCRYPTION_KEY ?? 'nextrade-local-development-key-change-before-production')
+  .digest();
 
 function encrypt(text: string): string {
   const iv = crypto.randomBytes(16);
