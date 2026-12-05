@@ -12,7 +12,7 @@ class TerminalPage extends StatefulWidget {
 }
 
 class _TerminalPageState extends State<TerminalPage> {
-  String selectedSymbol = 'RELIANCE';
+  String selectedSymbol = 'RELIANCE-EQ';
   String selectedExchange = 'NSE';
   String? selectedGroupId;
   List<Map<String, dynamic>> groups = [];
