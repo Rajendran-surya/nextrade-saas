@@ -109,7 +109,9 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getQuotes(symbols: string[], exchange: string, tenantId: string) {
-    return Promise.all(symbols.map((symbol) => this.getQuote(symbol.trim(), exchange, tenantId)));
+    const quotes = [];
+    for (const symbol of symbols) quotes.push(await this.getQuote(symbol.trim(), exchange, tenantId));
+    return quotes;
   }
 
   async searchInstruments(query: string, exchange?: string) {
