@@ -8,16 +8,23 @@ export class TradingGroupsService {
   findAll(tenantId: string) {
     return this.prisma.tradingGroups.findMany({
       where: { tenantId, deletedAt: null },
-      include: { masterAccount: true, groupAccounts: { include: { brokerAccount: true } } },
+      include: { masterAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, broker: true } }, groupAccounts: { include: { brokerAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, broker: true } } } } },
       orderBy: { createdAt: 'desc' },
     });
   }
 
-  findOne(id: string) {
-    return this.prisma.tradingGroups.findUnique({ where: { id }, include: { masterAccount: true, groupAccounts: { include: { brokerAccount: true } } } });
+  async findOne(id: string, tenantId: string) {
+    const group = await this.prisma.tradingGroups.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      include: { masterAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, broker: true } }, groupAccounts: { include: { brokerAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, broker: true } } } } },
+    });
+    if (!group) throw new NotFoundException('Trading group not found');
+    return group;
   }
 
   async create(data: any, tenantId: string, createdBy: string) {
+    const name = String(data.name ?? '').trim();
+    if (!name) throw new ConflictException('Trading group name is required');
     const last = await this.prisma.tradingGroups.findFirst({
       where: { tenantId },
       orderBy: { createdAt: 'desc' },
@@ -30,26 +37,48 @@ export class TradingGroupsService {
     }
     const groupCode = `GRP-${String(next).padStart(6, '0')}`;
     return this.prisma.tradingGroups.create({
-      data: { ...data, tenantId, groupCode, createdBy },
+      data: {
+        name,
+        description: data.description,
+        status: data.status ?? 'ACTIVE',
+        masterAccountId: data.masterAccountId,
+        maxChildAccounts: data.maxChildAccounts ?? 50,
+        tenantId,
+        groupCode,
+        createdBy,
+      },
     });
   }
 
-  async update(id: string, data: any) {
-    return this.prisma.tradingGroups.update({ where: { id }, data });
+  async update(id: string, data: any, tenantId: string) {
+    await this.findOne(id, tenantId);
+    return this.prisma.tradingGroups.update({
+      where: { id },
+      data: {
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+        ...(data.status !== undefined ? { status: data.status } : {}),
+        ...(data.masterAccountId !== undefined ? { masterAccountId: data.masterAccountId } : {}),
+        ...(data.maxChildAccounts !== undefined ? { maxChildAccounts: data.maxChildAccounts } : {}),
+        ...(data.isKillSwitched !== undefined ? { isKillSwitched: data.isKillSwitched } : {}),
+      },
+    });
   }
 
-  remove(id: string) {
+  async remove(id: string, tenantId: string) {
+    await this.findOne(id, tenantId);
     return this.prisma.tradingGroups.update({ where: { id }, data: { deletedAt: new Date(), status: 'INACTIVE' } });
   }
 
   async addChildAccount(groupId: string, brokerAccountId: string, tenantId: string, addedBy: string, config?: any) {
-    const group = await this.prisma.tradingGroups.findUnique({ where: { id: groupId } });
-    if (!group || group.tenantId !== tenantId) throw new NotFoundException('Group not found');
-    const acct = await this.prisma.brokerAccounts.findUnique({ where: { id: brokerAccountId } });
-    if (!acct || acct.tenantId !== tenantId) throw new NotFoundException('Broker account not found');
+    const group = await this.findOne(groupId, tenantId);
+    const acct = await this.prisma.brokerAccounts.findFirst({ where: { id: brokerAccountId, tenantId, deletedAt: null } });
+    if (!acct) throw new NotFoundException('Broker account not found');
 
-    const count = await this.prisma.groupAccounts.count({ where: { groupId } });
+    const count = await this.prisma.groupAccounts.count({ where: { groupId, tenantId, isMaster: false } });
     if (count >= (group.maxChildAccounts ?? 50)) throw new ConflictException('Max child accounts reached');
+    const duplicate = await this.prisma.groupAccounts.findFirst({ where: { groupId, brokerAccountId } });
+    if (duplicate) throw new ConflictException('Broker account is already linked to this group');
 
     return this.prisma.groupAccounts.create({
       data: {
@@ -65,13 +94,13 @@ export class TradingGroupsService {
         riskLimitDaily: config?.riskLimitDaily,
         addedBy,
       },
-      include: { brokerAccount: true },
+      include: { brokerAccount: { select: { id: true, accountName: true, clientId: true, broker: true } } },
     });
   }
 
   async removeChildAccount(groupAccountId: string, tenantId: string) {
-    const ga = await this.prisma.groupAccounts.findUnique({ where: { id: groupAccountId } });
-    if (!ga || ga.tenantId !== tenantId) throw new NotFoundException('Group account not found');
+    const ga = await this.prisma.groupAccounts.findFirst({ where: { id: groupAccountId, tenantId } });
+    if (!ga) throw new NotFoundException('Group account not found');
     return this.prisma.groupAccounts.delete({ where: { id: groupAccountId } });
   }
 }
