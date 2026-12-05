@@ -13,14 +13,14 @@ export class RolesController {
   @Get()
   @Permissions('roles:read')
   list(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
-    return this.service.findAll(tenantId || user.tenantId);
+    return this.service.findAll(user.role === 'super_admin' ? tenantId || user.tenantId : user.tenantId);
   }
 
   // Keep the static route before /:id so it is never captured as an id.
   @Get('permissions')
   @Permissions('roles:read')
   permissions(@CurrentUser() user: any, @Query('tenantId') tenantId?: string) {
-    return this.service.findPermissions(tenantId || user.tenantId);
+    return this.service.findPermissions(user.role === 'super_admin' ? tenantId || user.tenantId : user.tenantId);
   }
 
   @Get(':id')
