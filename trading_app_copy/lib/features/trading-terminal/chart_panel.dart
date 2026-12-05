@@ -90,64 +90,105 @@ class _ChartPanelState extends State<ChartPanel> {
   Widget build(BuildContext context) {
     final ltp = _quote['ltp'];
     final instrument = _quote['instrument'] is Map ? Map<String, dynamic>.from(_quote['instrument']) : <String, dynamic>{};
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.symbol, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            Text('${widget.exchange} · ${instrument['name'] ?? 'Instrument'}', style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
-          ])),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(_loading ? '—' : ltp == null ? 'LTP unavailable' : '₹${ltp}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            Text(_quote['marketDataStatus'] == 'LIVE' ? 'LIVE · 5 sec refresh' : 'Broker not connected', style: TextStyle(fontSize: 10, color: _quote['marketDataStatus'] == 'LIVE' ? Colors.green : Colors.orange)),
+    final live = _quote['marketDataStatus'] == 'LIVE';
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(17),
+            gradient: LinearGradient(
+              colors: [cs.primary.withValues(alpha: .13), cs.surfaceContainerHighest.withValues(alpha: .75)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .55)),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(widget.symbol, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: .2)),
+                const SizedBox(height: 3),
+                Text('${widget.exchange}  ·  ${instrument['name'] ?? 'Equity instrument'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
+              ])),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(color: (live ? Colors.green : Colors.orange).withValues(alpha: .12), borderRadius: BorderRadius.circular(30)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.circle, size: 7, color: live ? Colors.green : Colors.orange),
+                  const SizedBox(width: 6),
+                  Text(live ? 'LIVE' : 'OFFLINE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: live ? Colors.green : Colors.orange, letterSpacing: .6)),
+                ]),
+              ),
+              IconButton(onPressed: _loading ? null : _loadQuote, tooltip: 'Refresh quote', icon: const Icon(Icons.refresh)),
+            ]),
+            const SizedBox(height: 12),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('LAST TRADED PRICE', style: TextStyle(fontSize: 9, letterSpacing: 1, color: Theme.of(context).hintColor, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text(_loading ? 'Loading…' : ltp == null ? '—' : '₹${ltp}', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.5)),
+              ])),
+              Text(live ? 'Auto refresh · 5 sec' : (_error ?? 'Connect broker for live quotes'), textAlign: TextAlign.end, style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor)),
+            ]),
           ]),
-          IconButton(onPressed: _loadQuote, tooltip: 'Refresh LTP', icon: const Icon(Icons.refresh)),
-        ]),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(children: [
-          const Text('Candles', style: TextStyle(fontWeight: FontWeight.bold)),
-          const Spacer(),
-          DropdownButton<String>(
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          const Expanded(child: Text('PRICE CHART', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: .9))),
+          DropdownButtonHideUnderline(child: DropdownButton<String>(
             value: _interval,
+            borderRadius: BorderRadius.circular(12),
             items: const [
-              DropdownMenuItem(value: 'ONE_MINUTE', child: Text('1m')),
-              DropdownMenuItem(value: 'FIVE_MINUTE', child: Text('5m')),
-              DropdownMenuItem(value: 'FIFTEEN_MINUTE', child: Text('15m')),
-              DropdownMenuItem(value: 'ONE_HOUR', child: Text('1h')),
-              DropdownMenuItem(value: 'ONE_DAY', child: Text('1D')),
+              DropdownMenuItem(value: 'ONE_MINUTE', child: Text('1 min')),
+              DropdownMenuItem(value: 'FIVE_MINUTE', child: Text('5 min')),
+              DropdownMenuItem(value: 'FIFTEEN_MINUTE', child: Text('15 min')),
+              DropdownMenuItem(value: 'ONE_HOUR', child: Text('1 hour')),
+              DropdownMenuItem(value: 'ONE_DAY', child: Text('1 day')),
             ],
             onChanged: (value) { if (value != null) setState(() { _interval = value; }); _loadCandles(); },
-          ),
+          )),
         ]),
-      ),
-      Expanded(child: Container(
-        margin: const EdgeInsets.all(12),
-        width: double.infinity,
-        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
-        child: _candlesLoading ? const Center(child: CircularProgressIndicator())
-          : _candles.isEmpty ? Center(child: Text(_candleError ?? 'No historical candles available', style: TextStyle(color: Colors.grey.shade600)))
-          : CustomPaint(painter: _CandlestickPainter(_candles), child: const SizedBox.expand()),
-      )),
-      if (widget.canTrade) ...[
-        const Divider(),
-        Padding(padding: const EdgeInsets.all(10), child: Row(children: [
-          Expanded(child: ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-            icon: const Icon(Icons.arrow_upward), label: const Text('LIVE BUY'),
-            onPressed: () => _openOrderPopup('BUY'),
-          )),
-          const SizedBox(width: 8),
-          Expanded(child: ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            icon: const Icon(Icons.arrow_downward), label: const Text('LIVE SELL'),
-            onPressed: () => _openOrderPopup('SELL'),
-          )),
-        ])),
-      ],
-    ]);
+        const SizedBox(height: 5),
+        Expanded(child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest.withValues(alpha: .42),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .55)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: _candlesLoading ? const Center(child: CircularProgressIndicator())
+            : _candles.isEmpty ? Center(child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.candlestick_chart, size: 34, color: Theme.of(context).hintColor),
+                  const SizedBox(height: 8),
+                  Text(_candleError ?? 'Historical candles are not available', textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+                  if (_candleError != null) TextButton.icon(onPressed: _loadCandles, icon: const Icon(Icons.refresh, size: 16), label: const Text('Retry')),
+                ]),
+              ))
+            : CustomPaint(painter: _CandlestickPainter(_candles), child: const SizedBox.expand()),
+        )),
+        if (widget.canTrade) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF168653), padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              icon: const Icon(Icons.trending_up), label: const Text('BUY'),
+              onPressed: () => _openOrderPopup('BUY'),
+            )),
+            const SizedBox(width: 10),
+            Expanded(child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFC43D4B), padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              icon: const Icon(Icons.trending_down), label: const Text('SELL'),
+              onPressed: () => _openOrderPopup('SELL'),
+            )),
+          ]),
+        ],
+      ]),
+    );
   }
 }
 
