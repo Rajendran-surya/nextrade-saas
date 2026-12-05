@@ -14,7 +14,11 @@ class _WatchlistListPageState extends ConsumerState<WatchlistListPage> {
   List<dynamic> watchlists = [];
   bool loading = true;
   String? error;
-  dynamic _unwrap(dynamic value) {\n    if (value is Response) return _unwrap(value.data);\n    if (value is Map && value.containsKey('data')) return _unwrap(value['data']);\n    return value;\n  }
+  dynamic _unwrap(dynamic value) {
+    if (value is Response) return _unwrap(value.data);
+    if (value is Map && value.containsKey('data')) return _unwrap(value['data']);
+    return value;
+  }
   String _message(Object e) {
     if (e is DioException) {
       final body = e.response?.data;
