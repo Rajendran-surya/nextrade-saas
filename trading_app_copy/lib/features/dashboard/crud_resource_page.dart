@@ -110,7 +110,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       'settings': {'key':'text','value':'text'},
       'menus': {'name':'text','code':'text','route':'text','icon':'text'},
       'modules': {'name':'text','code':'text','description':'text','route':'text','icon':'text'},
-      'signals': {'groupId':'text','symbol':'text','exchange':'text','transactionType':'text','quantity':'int','orderType':'text','productType':'text','price':'number'},
+      'signals': {'groupId':'groupSelect','symbol':'text','exchange':'text','transactionType':'sideSelect','quantity':'int','orderType':'orderTypeSelect','productType':'text','price':'number'},
       'notifications': {'eventType':'text','type':'text','channel':'text','isEnabled':'text'},
     };
     final spec = values[_kind] ?? <String, String>{};
@@ -128,9 +128,9 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
     final id = existing?['id']?.toString();
     final fields = _fields(existing);
     List<Map<String, dynamic>> referenceOptions = [];
-    if (_kind == 'brokers' || _kind == 'groups') {
+    if (_kind == 'brokers' || _kind == 'groups' || _kind == 'signals') {
       try {
-        final lookupPath = _kind == 'brokers' ? '/api/v1/broker-accounts/brokers' : '/api/v1/broker-accounts';
+        final lookupPath = _kind == 'brokers' ? '/api/v1/broker-accounts/brokers' : _kind == 'signals' ? '/api/v1/groups' : '/api/v1/broker-accounts';
         final lookupResponse = await ApiClient.instance.get(lookupPath);
         final lookupData = _unwrap(lookupResponse.data);
         referenceOptions = (lookupData is List ? lookupData : <dynamic>[])
@@ -157,7 +157,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
             for (final field in fields)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: (field['type'] == 'brokerSelect' || field['type'] == 'accountSelect')
+                child: (field['type'] == 'brokerSelect' || field['type'] == 'accountSelect' || field['type'] == 'groupSelect' || field['type'] == 'sideSelect' || field['type'] == 'orderTypeSelect')
                     ? DropdownButtonFormField<String>(
                         value: controllers[field['name']]!.text.isEmpty ? null : controllers[field['name']]!.text,
                         isExpanded: true,
@@ -165,18 +165,24 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                         decoration: InputDecoration(labelText: _label(field['name']!), labelStyle: const TextStyle(color: _crudMuted)),
                         items: [
                           if (field['type'] == 'accountSelect') const DropdownMenuItem<String>(value: '', child: Text('No master account')),
+                          if (field['type'] == 'sideSelect') const DropdownMenuItem<String>(value: 'BUY', child: Text('BUY')),
+                          if (field['type'] == 'sideSelect') const DropdownMenuItem<String>(value: 'SELL', child: Text('SELL')),
+                          if (field['type'] == 'orderTypeSelect') const DropdownMenuItem<String>(value: 'MARKET', child: Text('MARKET')),
+                          if (field['type'] == 'orderTypeSelect') const DropdownMenuItem<String>(value: 'LIMIT', child: Text('LIMIT')),
                           ...referenceOptions.map((item) => DropdownMenuItem<String>(
                             value: item['id']?.toString(),
                             child: Text(
                               field['type'] == 'brokerSelect'
                                 ? (item['displayName'] ?? item['name'] ?? item['code'] ?? 'Broker').toString()
-                                : (item['accountName'] ?? item['clientId'] ?? item['id'] ?? 'Account').toString(),
+                                : field['type'] == 'groupSelect'
+                                  ? (item['name'] ?? item['groupCode'] ?? item['id'] ?? 'Trading group').toString()
+                                  : (item['accountName'] ?? item['clientId'] ?? item['id'] ?? 'Account').toString(),
                               overflow: TextOverflow.ellipsis,
                             ),
                           )),
                         ],
                         onChanged: (value) => controllers[field['name']]!.text = value ?? '',
-                        validator: (value) => field['type'] == 'brokerSelect' && (value == null || value.isEmpty) ? 'Select a broker' : null,
+                        validator: (value) => (field['type'] == 'brokerSelect' || field['type'] == 'groupSelect') && (value == null || value.isEmpty) ? 'Make a selection' : null,
                       )
                     : TextFormField(
                         controller: controllers[field['name']]!,
