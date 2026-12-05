@@ -5,9 +5,32 @@ import { PrismaService } from '../../database/prisma.service';
 export class AuditService {
   constructor(private prisma: PrismaService) {}
 
-  log(tenantId: string | undefined, userId: string | undefined, action: string, entityType: string, entityId: string | undefined, oldValues: any, newValues: any, ipAddress: string, userAgent: string) {
+  log(
+    tenantId: string | undefined,
+    userId: string | undefined,
+    action: string,
+    entityType: string,
+    entityId: string | undefined,
+    oldValues?: unknown,
+    newValues?: unknown,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    const data = {
+      ...(oldValues !== undefined ? { oldValues } : {}),
+      ...(newValues !== undefined ? { newValues } : {}),
+    };
     return this.prisma.auditLogs.create({
-      data: { tenantId, userId, action, entityType, entityId, oldValues, newValues, ipAddress, userAgent },
+      data: {
+        tenantId,
+        userId,
+        action,
+        entityType,
+        entityId,
+        ipAddress,
+        userAgent,
+        ...(Object.keys(data).length ? { data } : {}),
+      },
     });
   }
 
