@@ -68,7 +68,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final groups = <String, List<String>>{
       'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Trading terminal', 'Watchlists', 'Notifications'] : ['Overview', 'Trading terminal', 'Trading groups', 'Broker accounts', 'Watchlists', 'Notifications'],
       'EXECUTION': role == UserRole.viewer ? ['Executions', 'Orders', 'Positions', 'P&L'] : ['Signals', 'Executions', 'Orders', 'Positions', 'P&L'],
-      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': role == UserRole.superAdmin ? ['Users', 'Roles & access', 'Tenants', 'Subscriptions'] : ['Users', 'Tenants', 'Subscriptions'],
+      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': role == UserRole.superAdmin ? ['Users', 'Roles & access', 'Tenants', 'Subscriptions'] : ['Users', 'Roles & access', 'Tenants', 'Subscriptions'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Settings', 'Menus & modules', 'Modules', 'Audit trail'],
     };
     return Container(color: _panel, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
