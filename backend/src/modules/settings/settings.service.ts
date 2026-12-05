@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 
 @Injectable()
@@ -21,7 +21,7 @@ export class SettingsService {
   }
 
   async upsert(tenantId: string | undefined, key: string, value: any) {
-    if (!key?.trim()) throw new Error('Setting key is required');
+    if (!key?.trim()) throw new BadRequestException('Setting key is required');
     return this.prisma.platformSettings.upsert({
       where: { tenantId_key: { tenantId: tenantId ?? null, key: key.trim() } },
       update: { value: typeof value === 'string' ? value : JSON.stringify(value), deletedAt: null },
