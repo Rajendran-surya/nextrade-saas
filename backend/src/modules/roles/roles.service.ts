@@ -7,7 +7,7 @@ export class RolesService {
 
   findAll(tenantId: string) {
     return this.prisma.roles.findMany({
-      where: { tenantId },
+      where: { OR: [{ tenantId }, { tenantId: null }] },
       include: { rolePermissions: { include: { permission: true } } },
       orderBy: { name: 'asc' },
     });
@@ -15,7 +15,7 @@ export class RolesService {
 
   async findOne(id: string, tenantId: string) {
     const role = await this.prisma.roles.findFirst({
-      where: { id, tenantId },
+      where: { id, OR: [{ tenantId }, { tenantId: null }] },
       include: { rolePermissions: { include: { permission: true } } },
     });
     if (!role) throw new NotFoundException('Role not found');
@@ -31,7 +31,8 @@ export class RolesService {
   }
 
   async update(id: string, data: any, tenantId: string) {
-    await this.findOne(id, tenantId);
+    const role = await this.findOne(id, tenantId);
+    if (role.tenantId !== tenantId) throw new NotFoundException('Built-in roles cannot be edited by tenant administrators');
     return this.prisma.roles.update({
       where: { id },
       data: {
@@ -42,7 +43,8 @@ export class RolesService {
   }
 
   async remove(id: string, tenantId: string) {
-    await this.findOne(id, tenantId);
+    const role = await this.findOne(id, tenantId);
+    if (role.tenantId !== tenantId) throw new NotFoundException('Built-in roles cannot be deleted');
     return this.prisma.roles.delete({ where: { id } });
   }
 
@@ -63,7 +65,8 @@ export class RolesService {
   }
 
   async revokePermission(roleId: string, permissionId: string, tenantId: string) {
-    await this.findOne(roleId, tenantId);
+    const role = await this.findOne(roleId, tenantId);
+    if (role.tenantId !== tenantId) throw new NotFoundException('Built-in role permissions are managed by the platform');
     const existing = await this.prisma.rolePermissions.findUnique({
       where: { roleId_permissionId: { roleId, permissionId } },
     });
