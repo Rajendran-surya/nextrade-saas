@@ -1,4 +1,5 @@
-import 'package:dio/dio.dart';\nimport 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import '../../core/api/trading_service.dart';
 import '../watchlists/watchlist_panel.dart';
 import 'chart_panel.dart';
@@ -19,7 +20,11 @@ class _TerminalPageState extends State<TerminalPage> {
   bool loadingGroups = true;
   String? groupError;
 
-  dynamic _unwrap(dynamic value) {\n    if (value is Response) return _unwrap(value.data);\n    if (value is Map && value.containsKey('data')) return _unwrap(value['data']);\n    return value;\n  }
+  dynamic _unwrap(dynamic value) {
+    if (value is Response) return _unwrap(value.data);
+    if (value is Map && value.containsKey('data')) return _unwrap(value['data']);
+    return value;
+  }
 
   @override
   void initState() { super.initState(); _loadGroups(); }
