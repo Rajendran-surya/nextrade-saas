@@ -1,0 +1,316 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import '../../core/api/api_client.dart';
+
+const _crudBg = Color(0xFF080D18);
+const _crudPanel = Color(0xFF111A2B);
+const _crudLine = Color(0xFF24334B);
+const _crudBlue = Color(0xFF4D8DFF);
+const _crudMuted = Color(0xFF91A0B8);
+const _crudRed = Color(0xFFFF6B78);
+
+class CrudResourcePage extends StatefulWidget {
+  final String title;
+  final String endpoint;
+  const CrudResourcePage({super.key, required this.title, required this.endpoint});
+
+  @override
+  State<CrudResourcePage> createState() => _CrudResourcePageState();
+}
+
+class _CrudResourcePageState extends State<CrudResourcePage> {
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+  List<dynamic> _items = [];
+
+  String get _kind {
+    switch (widget.title) {
+      case 'Trading groups': return 'groups';
+      case 'Broker accounts': return 'brokers';
+      case 'Watchlists': return 'watchlists';
+      case 'Users': return 'users';
+      case 'Roles & access': return 'roles';
+      case 'Tenants': return 'tenants';
+      case 'Subscriptions': return 'plans';
+      case 'Settings': return 'settings';
+      case 'Menus & modules': return 'menus';
+      case 'Signals': return 'signals';
+      default: return 'readonly';
+    }
+  }
+
+  bool get _canCreate => const {'groups','brokers','watchlists','users','roles','tenants','plans','settings','menus','signals'}.contains(_kind);
+  bool get _canEdit => const {'groups','brokers','watchlists','users','roles','plans','settings','menus'}.contains(_kind);
+  bool get _canDelete => const {'groups','brokers','watchlists','users','roles','menus'}.contains(_kind);
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  @override
+  void didUpdateWidget(covariant CrudResourcePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.endpoint != widget.endpoint || oldWidget.title != widget.title) _load();
+  }
+
+  dynamic _unwrap(dynamic value) {
+    if (value is Map && value.containsKey('data')) return _unwrap(value['data']);
+    if (value is Map && value['items'] is List) return value['items'];
+    return value;
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final response = await ApiClient.instance.get(widget.endpoint);
+      final value = _unwrap(response.data);
+      final rows = value is List ? value : value is Map ? [value] : <dynamic>[];
+      if (mounted) setState(() { _items = rows; _loading = false; });
+    } on DioException catch (e) {
+      if (mounted) setState(() { _error = _message(e); _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
+  List<Map<String, String>> _fields([Map<String, dynamic>? existing]) {
+    final values = <String, Map<String, String>>{
+      'groups': {
+        'name':'text','description':'text','maxChildAccounts':'int','masterAccountId':'text',
+      },
+      'brokers': {
+        'brokerId':'text','accountName':'text','clientId':'text','staticIp':'text',
+      },
+      'watchlists': {'name':'text'},
+      'users': {
+        'email':'text','password':'password','firstName':'text','lastName':'text',
+      },
+      'roles': {'name':'text','code':'text'},
+      'tenants': {'name':'text','slug':'text'},
+      'plans': {'name':'text','code':'text','monthlyPrice':'number','currency':'text','interval':'text'},
+      'settings': {'key':'text','value':'text'},
+      'menus': {'name':'text','code':'text','route':'text','icon':'text'},
+      'signals': {'groupId':'text','symbol':'text','exchange':'text','side':'text','quantity':'int','orderType':'text','productType':'text','price':'number'},
+    };
+    final spec = values[_kind] ?? {};
+    return spec.entries.map((entry) => {
+      'name': entry.key,
+      'type': entry.value,
+      'initial': existing?[entry.key]?.toString() ?? (entry.key == 'exchange' ? 'NSE' : entry.key == 'orderType' ? 'MARKET' : ''),
+    }).toList();
+  }
+
+  String _label(String value) => value.replaceAllMapped(RegExp(r'([A-Z])'), (m) => ' ${m[1]}').replaceFirst(value[0], value[0].toUpperCase());
+
+  Future<void> _editor({Map<String, dynamic>? existing}) async {
+    final id = existing?['id']?.toString();
+    final fields = _fields(existing);
+    final controllers = <String, TextEditingController>{
+      for (final field in fields) field['name']!: TextEditingController(text: field['initial']!)
+    };
+    final formKey = GlobalKey<FormState>();
+    final payload = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _crudPanel,
+        title: Text(existing == null ? 'Create ${widget.title.replaceAll('& access','')}' : 'Edit ${widget.title}', style: const TextStyle(color: Colors.white)),
+        content: SizedBox(width: 460, child: Form(
+          key: formKey,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final field in fields)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: TextFormField(
+                  controller: controllers[field['name']]!,
+                  obscureText: field['type'] == 'password',
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    labelText: _label(field['name']!),
+                    labelStyle: const TextStyle(color: _crudMuted),
+                    hintText: field['name'] == 'brokerId' ? 'Broker master ID' : field['name'] == 'masterAccountId' ? 'Optional broker account ID' : null,
+                    hintStyle: const TextStyle(color: _crudMuted, fontSize: 11),
+                    enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudLine)),
+                    focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudBlue)),
+                  ),
+                  validator: (value) {
+                    final required = const {'name','email','code','slug','brokerId','groupId','symbol','key'}.contains(field['name']);
+                    if (required && (value == null || value.trim().isEmpty)) return '${_label(field['name']!)} is required';
+                    if (field['type'] == 'int' && value != null && value.trim().isNotEmpty && int.tryParse(value.trim()) == null) return 'Enter a whole number';
+                    if (field['type'] == 'number' && value != null && value.trim().isNotEmpty && double.tryParse(value.trim()) == null) return 'Enter a valid number';
+                    return null;
+                  },
+                ),
+              ),
+            if (_kind == 'brokers' || _kind == 'groups')
+              const Text('IDs must refer to records already created in this tenant.', style: TextStyle(color: _crudMuted, fontSize: 11)),
+          ])),
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            if (!formKey.currentState!.validate()) return;
+            final result = <String, dynamic>{};
+            for (final field in fields) {
+              final key = field['name']!;
+              final value = controllers[key]!.text.trim();
+              if (value.isEmpty) continue;
+              switch (field['type']) {
+                case 'int': result[key] = int.parse(value); break;
+                case 'number': result[key] = double.parse(value); break;
+                default: result[key] = value;
+              }
+            }
+            Navigator.pop(dialogContext, result);
+          }, child: Text(existing == null ? 'Create' : 'Save changes')),
+        ],
+      ),
+    );
+    for (final controller in controllers.values) { controller.dispose(); }
+    if (payload == null || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      if (existing == null) {
+        await ApiClient.instance.post(widget.endpoint, data: payload);
+      } else {
+        await ApiClient.instance.patch('${widget.endpoint}/$id', data: payload);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(existing == null ? 'Record created' : 'Record updated')));
+        await _load();
+      }
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _delete(Map<String, dynamic> item) async {
+    final id = item['id']?.toString();
+    if (id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _crudPanel,
+        title: const Text('Delete record?', style: TextStyle(color: Colors.white)),
+        content: const Text('This action will remove or deactivate this record according to the API rules.', style: TextStyle(color: _crudMuted)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: _crudRed), onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ApiClient.instance.delete('${widget.endpoint}/$id');
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Record deleted'))); await _load(); }
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+    }
+  }
+
+  Future<void> _addWatchlistSymbol(String id) async {
+    final controller = TextEditingController();
+    final instrumentId = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _crudPanel,
+        title: const Text('Add instrument', style: TextStyle(color: Colors.white)),
+        content: TextField(controller: controller, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Instrument ID', labelStyle: TextStyle(color: _crudMuted))),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Add'))],
+      ),
+    );
+    controller.dispose();
+    if (instrumentId == null || instrumentId.isEmpty) return;
+    try {
+      await ApiClient.instance.post('${widget.endpoint}/$id/symbols', data: {'instrumentId': instrumentId});
+      await _load();
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+    }
+  }
+
+  String _message(DioException error) {
+    final body = error.response?.data;
+    if (body is Map) {
+      final nested = body['error'];
+      if (nested is Map && nested['message'] != null) return nested['message'].toString();
+      if (body['message'] != null) return body['message'].toString();
+    }
+    return error.message ?? 'Request failed';
+  }
+
+  String _title(Map<String, dynamic> row) =>
+      (row['name'] ?? row['accountName'] ?? row['symbol'] ?? row['email'] ?? row['key'] ?? row['code'] ?? row['id'] ?? 'Record').toString();
+
+  String _subtitle(Map<String, dynamic> row) => row.entries
+      .where((entry) => entry.key != 'id' && entry.value != null && entry.value is! Map && entry.value is! List && entry.key != 'passwordHash')
+      .take(4)
+      .map((entry) => '${entry.key}: ${entry.value}')
+      .join('   ·   ');
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: _crudBg,
+    child: Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
+        child: Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.title, style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(_canCreate ? 'Manage records connected to the live API' : 'Live records · read-only API access', style: const TextStyle(color: _crudMuted, fontSize: 11)),
+          ])),
+          IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh, color: _crudMuted)),
+          if (_canCreate) FilledButton.icon(onPressed: _saving ? null : () => _editor(), icon: const Icon(Icons.add, size: 17), label: const Text('Create')),
+        ]),
+      ),
+      if (_saving) const LinearProgressIndicator(minHeight: 2, color: _crudBlue, backgroundColor: _crudLine),
+      Expanded(child: _loading
+        ? const Center(child: CircularProgressIndicator(color: _crudBlue))
+        : _error != null
+          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.cloud_off, color: _crudRed, size: 32),
+              const SizedBox(height: 12),
+              Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+              const SizedBox(height: 12),
+              OutlinedButton(onPressed: _load, child: const Text('Retry')),
+            ])))
+          : _items.isEmpty
+            ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.inbox_outlined, color: _crudMuted, size: 36),
+                const SizedBox(height: 10),
+                Text('No ${widget.title} found', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                if (_canCreate) FilledButton.icon(onPressed: () => _editor(), icon: const Icon(Icons.add), label: const Text('Create first record')),
+              ]))
+            : ListView.separated(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+                itemCount: _items.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 9),
+                itemBuilder: (context, index) {
+                  final raw = _items[index];
+                  final row = raw is Map ? Map<String, dynamic>.from(raw) : {'value': raw};
+                  return Container(
+                    padding: const EdgeInsets.all(15),
+                    decoration: BoxDecoration(color: _crudPanel, borderRadius: BorderRadius.circular(12), border: Border.all(color: _crudLine)),
+                    child: Row(children: [
+                      Container(width: 36, height: 36, decoration: BoxDecoration(color: _crudBlue.withOpacity(.12), borderRadius: BorderRadius.circular(9)), child: const Icon(Icons.data_object, color: _crudBlue, size: 18)),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(_title(row), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                        if (_subtitle(row).isNotEmpty) Text(_subtitle(row), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _crudMuted, fontSize: 10)),
+                      ])),
+                      if (_kind == 'watchlists' && row['id'] != null)
+                        IconButton(tooltip: 'Add symbol', onPressed: () => _addWatchlistSymbol(row['id'].toString()), icon: const Icon(Icons.add_chart, color: _crudBlue)),
+                      if (_canEdit && row['id'] != null)
+                        IconButton(tooltip: 'Edit', onPressed: () => _editor(existing: row), icon: const Icon(Icons.edit_outlined, color: _crudMuted)),
+                      if (_canDelete && row['id'] != null)
+                        IconButton(tooltip: 'Delete', onPressed: () => _delete(row), icon: const Icon(Icons.delete_outline, color: _crudRed)),
+                    ]),
+                  );
+                },
+              )),
+    ]),
+  );
+}
