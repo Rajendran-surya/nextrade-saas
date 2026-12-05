@@ -160,8 +160,8 @@ class _CandlestickPainter extends CustomPainter {
     if (candles.isEmpty || size.width <= 0 || size.height <= 0) return;
     final lows = candles.map((e) => (e['low'] as num?)?.toDouble() ?? 0).toList();
     final highs = candles.map((e) => (e['high'] as num?)?.toDouble() ?? 0).toList();
-    final minPrice = lows.reduce(math.min);
-    final maxPrice = highs.reduce(math.max);
+    final minPrice = lows.reduce((a, b) => a < b ? a : b);
+    final maxPrice = highs.reduce((a, b) => a > b ? a : b);
     final range = (maxPrice - minPrice).abs() < 0.000001 ? 1.0 : maxPrice - minPrice;
     const left = 8.0, right = 8.0, top = 12.0, bottom = 12.0;
     final plotWidth = size.width - left - right;
@@ -172,7 +172,7 @@ class _CandlestickPainter extends CustomPainter {
       canvas.drawLine(Offset(left, y), Offset(size.width - right, y), grid);
     }
     final step = plotWidth / candles.length;
-    final bodyWidth = math.max(2.0, step * .58);
+    final bodyWidth = math.max(2.0, step * .58).toDouble();
     for (var i = 0; i < candles.length; i++) {
       final c = candles[i];
       final open = (c['open'] as num?)?.toDouble() ?? 0;
@@ -186,8 +186,8 @@ class _CandlestickPainter extends CustomPainter {
       final wick = Paint()..color = color..strokeWidth = 1;
       canvas.drawLine(Offset(x, y(high)), Offset(x, y(low)), wick);
       final body = Paint()..color = color;
-      final bodyTop = math.min(y(open), y(close));
-      final bodyHeight = math.max(1.5, (y(open) - y(close)).abs());
+      final bodyTop = math.min(y(open), y(close)).toDouble();
+      final bodyHeight = math.max(1.5, (y(open) - y(close)).abs()).toDouble();
       canvas.drawRect(Rect.fromLTWH(x - bodyWidth / 2, bodyTop, bodyWidth, bodyHeight), body);
     }
   }
