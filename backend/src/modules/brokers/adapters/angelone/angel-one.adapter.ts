@@ -2,7 +2,7 @@ import { Injectable, BadRequestException, UnauthorizedException, ServiceUnavaila
 import {
   BrokerAdapter, BrokerCredentials, BrokerSession, BrokerProfile, BrokerFunds,
   BrokerPosition, BrokerHolding, BrokerOrder, BrokerTrade, BrokerQuote,
-  BrokerOrderAck, BrokerOrderStatus, NormalizedOrderRequest, OrderStatus,
+  BrokerOrderAck, BrokerOrderStatus, BrokerCandle, NormalizedOrderRequest, OrderStatus,
 } from '../broker-adapter.interface';
 
 const BASE = 'https://apiconnect.angelone.in';
@@ -95,6 +95,16 @@ export class AngelOneAdapter implements BrokerAdapter {
     }
     return output;
   }
+  async getCandles(session: BrokerSession, symbolToken: string, exchange: string, interval: string, fromDate: string, toDate: string): Promise<BrokerCandle[]> {
+    const data: any = await this.request('/rest/secure/angelbroking/historical/v1/getCandleData', session, (session.raw as any).apiKey, 'POST', {
+      exchange, symboltoken: symbolToken, interval, fromdate: fromDate, todate: toDate,
+    });
+    return (data ?? []).map((row: any[]) => ({
+      timestamp: String(row[0]), open: Number(row[1]), high: Number(row[2]),
+      low: Number(row[3]), close: Number(row[4]), volume: Number(row[5] ?? 0),
+    }));
+  }
+
   async subscribeMarketData(_session: BrokerSession, _symbols: string[], _onTick: (quote: BrokerQuote) => void): Promise<void> {
     throw new ServiceUnavailableException('Use the Angel One SmartAPI WebSocket stream service; REST quote polling is available until stream is established.');
   }
