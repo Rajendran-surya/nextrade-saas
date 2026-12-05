@@ -39,13 +39,14 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       case 'Subscriptions': return 'plans';
       case 'Settings': return 'settings';
       case 'Menus & modules': return 'menus';
+      case 'Modules': return 'modules';
       case 'Signals': return 'signals';
       default: return 'readonly';
     }
   }
 
   bool get _canCreate =>
-      (const {'groups','brokers','users','roles','settings','menus'}.contains(_kind) && widget.isTenantAdmin) ||
+      (const {'groups','brokers','users','roles','settings','menus','modules'}.contains(_kind) && widget.isTenantAdmin) ||
       (_kind == 'watchlists' && widget.canManageWatchlists) ||
       (_kind == 'signals' && widget.canTrade) ||
       (_kind == 'tenants' && widget.isSuperAdmin) ||
@@ -55,7 +56,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       (_kind == 'watchlists' && widget.canManageWatchlists) ||
       (_kind == 'plans' && widget.isSuperAdmin);
   bool get _canDelete =>
-      (const {'groups','brokers','users','roles','menus'}.contains(_kind) && widget.isTenantAdmin) ||
+      (const {'groups','brokers','users','roles','menus','modules'}.contains(_kind) && widget.isTenantAdmin) ||
       (_kind == 'watchlists' && widget.canManageWatchlists) ||
       (_kind == 'tenants' && widget.isSuperAdmin);
 
@@ -105,6 +106,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       'plans': {'name':'text','code':'text','monthlyPrice':'number','currency':'text','interval':'text'},
       'settings': {'key':'text','value':'text'},
       'menus': {'name':'text','code':'text','route':'text','icon':'text'},
+      'modules': {'name':'text','code':'text','description':'text','route':'text','icon':'text'},
       'signals': {'groupId':'text','symbol':'text','exchange':'text','side':'text','quantity':'int','orderType':'text','productType':'text','price':'number'},
     };
     final spec = values[_kind] ?? {};
