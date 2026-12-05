@@ -23,7 +23,7 @@ export class RolesService {
   }
 
   async create(data: any, tenantId: string) {
-    const existing = await this.prisma.roles.findFirst({ where: { code: data.code, tenantId } });
+    const existing = await this.prisma.roles.findUnique({ where: { code: data.code } });
     if (existing) throw new ConflictException('Role code already exists');
     return this.prisma.roles.create({
       data: { name: data.name, code: data.code, tenantId },
