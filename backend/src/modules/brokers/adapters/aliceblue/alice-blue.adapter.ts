@@ -12,6 +12,7 @@ import {
   BrokerQuote,
   BrokerOrderAck,
   BrokerOrderStatus,
+  BrokerCandle,
   NormalizedOrderRequest,
   OrderStatus,
 } from '../broker-adapter.interface';
