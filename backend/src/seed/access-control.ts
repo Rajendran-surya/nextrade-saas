@@ -6,6 +6,7 @@ const definitions: Array<[string, string, string]> = [
       module + ':' + action, module.replace('-', ' '), module,
     ] as [string,string,string])),
   ['trades:execute','Trade execution','trades'],
+  ['executions:read','Execution history','executions'],
   ['orders:read','Orders','orders'],
   ['positions:read','Positions','positions'],
   ['pnl:read','Profit and loss','pnl'],
@@ -21,7 +22,7 @@ const grants: Record<string, string[]> = {
     'groups:read','groups:create','groups:update','groups:delete',
     'broker-accounts:read','broker-accounts:create','broker-accounts:update','broker-accounts:delete',
     'watchlists:read','watchlists:create','watchlists:update','watchlists:delete',
-    'trades:execute','orders:read','positions:read','pnl:read',
+    'trades:execute','executions:read','orders:read','positions:read','pnl:read',
     'users:read','users:create','users:update','users:delete','roles:read','roles:create','roles:update',
     'tenants:read','tenants:update','menus:read','menus:create','menus:update','menus:delete',
     'modules:read','settings:read','settings:update','settings:delete',
@@ -29,10 +30,10 @@ const grants: Record<string, string[]> = {
   ],
   trader: [
     'groups:read','broker-accounts:read','watchlists:read','watchlists:create','watchlists:update','watchlists:delete',
-    'trades:execute','orders:read','positions:read','pnl:read','notifications:read',
+    'trades:execute','executions:read','orders:read','positions:read','pnl:read','notifications:read',
   ],
   viewer: [
-    'groups:read','broker-accounts:read','watchlists:read','orders:read','positions:read','pnl:read','notifications:read',
+    'groups:read','broker-accounts:read','watchlists:read','executions:read','orders:read','positions:read','pnl:read','notifications:read',
   ],
 };
 
