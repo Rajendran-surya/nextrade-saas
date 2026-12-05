@@ -39,7 +39,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     'Roles & access': '/api/v1/roles',
     'Tenants': '/api/v1/tenants',
     'Subscriptions': '/api/v1/subscriptions/plans',
-    'Notifications': '/api/v1/notifications',
+    'Notifications': '/api/v1/notifications/preferences',
     'Settings': '/api/v1/settings',
     'Menus & modules': '/api/v1/menus',
     'Modules': '/api/v1/modules',
@@ -65,10 +65,10 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   Widget _sidebar(String name, String email, UserRole? role) {
     final groups = <String, List<String>>{
-      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Watchlists'] : ['Overview', 'Trading groups', 'Broker accounts', 'Watchlists'],
+      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Watchlists', 'Notifications'] : ['Overview', 'Trading groups', 'Broker accounts', 'Watchlists', 'Notifications'],
       'EXECUTION': role == UserRole.viewer ? ['Executions', 'Orders', 'Positions', 'P&L'] : ['Signals', 'Executions', 'Orders', 'Positions', 'P&L'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': role == UserRole.superAdmin ? ['Users', 'Roles & access', 'Tenants', 'Subscriptions'] : ['Users', 'Tenants', 'Subscriptions'],
-      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Notifications', 'Settings', 'Menus & modules', 'Modules', 'Audit trail'],
+      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Settings', 'Menus & modules', 'Modules', 'Audit trail'],
     };
     return Container(color: _panel, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 24, 16, 24), child: Row(children: [
