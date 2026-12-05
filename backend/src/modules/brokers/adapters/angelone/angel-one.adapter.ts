@@ -97,8 +97,9 @@ export class AngelOneAdapter implements BrokerAdapter {
     const tokens = symbols.map((v) => v.split('|')).filter((v) => v.length >= 3);
     const output: BrokerQuote[] = [];
     for (const [exchange, symbol, token] of tokens) {
-      const d: any = await this.request('/rest/secure/angelbroking/order/v1/getLtpData', session, (session.raw as any).apiKey, 'POST', { exchange, tradingsymbol: symbol, symboltoken: token });
-      if (d) output.push({ symbol, exchange, ltp: Number(d.ltp), bid: 0, ask: 0, change: 0, changePercent: 0, timestamp: new Date(), raw: d });
+      const response: any = await this.request('/rest/secure/angelbroking/order/v1/getLtpData', session, (session.raw as any).apiKey, 'POST', { exchange, tradingsymbol: symbol, symboltoken: token });
+      const d = Array.isArray(response) ? response[0] : response;
+      if (d && Number.isFinite(Number(d.ltp))) output.push({ symbol, exchange, ltp: Number(d.ltp), bid: 0, ask: 0, change: 0, changePercent: 0, timestamp: new Date(), raw: d });
     }
     return output;
   }
