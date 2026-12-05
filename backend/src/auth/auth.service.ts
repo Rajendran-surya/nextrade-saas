@@ -43,7 +43,7 @@ export class AuthService {
     if (tenant && tenant.status !== 'ACTIVE') {
       throw new UnauthorizedException('Workspace is inactive');
     }
-    if (tenant && user.tenantId && user.tenantId !== tenant.id) {
+    if (tenantSlug && tenant && user.tenantId !== tenant.id) {
       throw new UnauthorizedException('This account does not belong to the selected workspace');
     }
     const tenantId = tenant?.id ?? user.tenantId ?? undefined;
