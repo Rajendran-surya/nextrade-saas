@@ -109,7 +109,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       'settings': {'key':'text','value':'text'},
       'menus': {'name':'text','code':'text','route':'text','icon':'text'},
       'modules': {'name':'text','code':'text','description':'text','route':'text','icon':'text'},
-      'signals': {'groupId':'text','symbol':'text','exchange':'text','side':'text','quantity':'int','orderType':'text','productType':'text','price':'number'},
+      'signals': {'groupId':'text','symbol':'text','exchange':'text','transactionType':'text','quantity':'int','orderType':'text','productType':'text','price':'number'},
       'notifications': {'eventType':'text','type':'text','channel':'text','isEnabled':'text'},
     };
     final spec = values[_kind] ?? <String, String>{};
@@ -117,7 +117,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
     return spec.entries.map((entry) => {
       'name': entry.key,
       'type': entry.value,
-      'initial': existing?[entry.key]?.toString() ?? (entry.key == 'exchange' ? 'NSE' : entry.key == 'orderType' ? 'MARKET' : entry.key == 'channel' ? 'IN_APP' : entry.key == 'isEnabled' ? 'true' : ''),
+      'initial': existing?[entry.key]?.toString() ?? (entry.key == 'exchange' ? 'NSE' : entry.key == 'orderType' ? 'MARKET' : entry.key == 'transactionType' ? 'BUY' : entry.key == 'channel' ? 'IN_APP' : entry.key == 'isEnabled' ? 'true' : ''),
     }).toList();
   }
 
