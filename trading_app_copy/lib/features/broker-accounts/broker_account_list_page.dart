@@ -36,7 +36,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
       if (!mounted) return;
       setState(() {
         accounts = (_data(values[0]) as List?) ?? [];
-        brokers = (_data(values[1]) as List?) ?? [];
+        brokers = ((_data(values[1]) as List?) ?? []).where((b) => b is Map && b['code'] == 'ANGELONE').toList();
         loading = false;
       });
     } catch (e) {
