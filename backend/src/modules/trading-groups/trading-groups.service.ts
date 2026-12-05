@@ -25,6 +25,10 @@ export class TradingGroupsService {
   async create(data: any, tenantId: string, createdBy: string) {
     const name = String(data.name ?? '').trim();
     if (!name) throw new ConflictException('Trading group name is required');
+    if (data.masterAccountId) {
+      const master = await this.prisma.brokerAccounts.findFirst({ where: { id: data.masterAccountId, tenantId, deletedAt: null } });
+      if (!master) throw new NotFoundException('Master broker account not found in this tenant');
+    }
     const last = await this.prisma.tradingGroups.findFirst({
       where: { tenantId },
       orderBy: { createdAt: 'desc' },
@@ -52,6 +56,10 @@ export class TradingGroupsService {
 
   async update(id: string, data: any, tenantId: string) {
     await this.findOne(id, tenantId);
+    if (data.masterAccountId) {
+      const master = await this.prisma.brokerAccounts.findFirst({ where: { id: data.masterAccountId, tenantId, deletedAt: null } });
+      if (!master) throw new NotFoundException('Master broker account not found in this tenant');
+    }
     return this.prisma.tradingGroups.update({
       where: { id },
       data: {
