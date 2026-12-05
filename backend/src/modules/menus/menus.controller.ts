@@ -18,8 +18,8 @@ export class MenusController {
 
   @Get(':id')
   @Permissions('menus:read')
-  get(@Param('id') id: string) {
-    return this.service.findOne(id);
+  get(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.findOne(id, user.tenantId);
   }
 
   @Post()
@@ -30,13 +30,13 @@ export class MenusController {
 
   @Patch(':id')
   @Permissions('menus:update')
-  update(@Param('id') id: string, @Body() body: any) {
-    return this.service.update(id, body);
+  update(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    return this.service.update(id, body, user.tenantId);
   }
 
   @Delete(':id')
   @Permissions('menus:delete')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.remove(id, user.tenantId);
   }
 }
