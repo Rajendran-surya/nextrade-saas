@@ -76,7 +76,7 @@ class _WatchlistListPageState extends ConsumerState<WatchlistListPage> {
           if (searching) const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()),
           if (searchError != null) Text(searchError!, style: const TextStyle(color: Colors.red)),
           if (!searching && results.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Search the imported Angel One instrument master.')),
-          Flexible(child: ListView.builder(
+          SizedBox(height: 360, child: ListView.builder(
             shrinkWrap: true, itemCount: results.length, itemBuilder: (_, i) {
               final item = Map<String, dynamic>.from(results[i]);
               return ListTile(
