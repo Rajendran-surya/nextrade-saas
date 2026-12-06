@@ -280,9 +280,12 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
               label: const Text('Update saved credentials'),
             ),
             if (connected)
-              OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 17), label: const Text('Refresh status'))
-            else
-              FilledButton.icon(onPressed: () => _connect(account), icon: const Icon(Icons.lock_open, size: 17), label: const Text('Login to Angel One')),
+              OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 17), label: const Text('Refresh status')),
+            FilledButton.icon(
+              onPressed: () => _connect(account),
+              icon: const Icon(Icons.lock_open, size: 17),
+              label: Text(connected ? 'Reconnect' : 'Login to Angel One'),
+            ),
           ],
         ),
       ])),
