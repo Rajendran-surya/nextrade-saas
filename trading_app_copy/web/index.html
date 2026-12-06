@@ -19,7 +19,7 @@
     (function () {
       var lastName = '';
       var lastFavicon = null;
-      var activeFaviconUrl = null;
+      
 
       function readPreference(suffix) {
         try {
@@ -34,26 +34,24 @@
       }
 
       function setBrowserIcon(href, mime) {
-        var icons = document.querySelectorAll('link[rel~="icon"]');
-        var primary = document.getElementById('nextrade-favicon');
-        if (!primary) {
-          primary = document.createElement('link');
-          primary.id = 'nextrade-favicon';
-          primary.rel = 'icon';
-          document.head.appendChild(primary);
-        }
-        primary.setAttribute('type', mime);
-        primary.setAttribute('sizes', 'any');
-        primary.setAttribute('href', href);
-
-        // Remove alternate/default icon declarations so they cannot win
-        // Chromium's favicon selection over the uploaded platform icon.
-        icons.forEach(function (link) {
-          if (link !== primary) link.parentNode.removeChild(link);
-        });
-        document.querySelectorAll('link[rel="alternate icon"]').forEach(function (link) {
+        // Replace every icon declaration, including Flutter's generated icon.
+        // A data URL is kept directly on the link so Chromium does not lose a
+        // temporary Blob URL while it is refreshing the tab favicon.
+        document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach(function (link) {
           link.parentNode.removeChild(link);
         });
+        var primary = document.createElement('link');
+        primary.id = 'nextrade-favicon';
+        primary.rel = 'icon';
+        primary.type = mime;
+        primary.sizes = '32x32';
+        primary.href = href;
+        document.head.appendChild(primary);
+
+        var apple = document.createElement('link');
+        apple.rel = 'apple-touch-icon';
+        apple.href = href;
+        document.head.appendChild(apple);
       }
 
       function syncBranding() {
@@ -71,13 +69,7 @@
         lastFavicon = faviconData;
 
         if (!faviconData) {
-          if (activeFaviconUrl) {
-            URL.revokeObjectURL(activeFaviconUrl);
-            activeFaviconUrl = null;
-          }
           setBrowserIcon('favicon.svg', 'image/svg+xml');
-          var defaultAppleIcon = document.querySelector('link[rel="apple-touch-icon"]');
-          if (defaultAppleIcon) defaultAppleIcon.setAttribute('href', 'icons/Icon-192.png');
           return;
         }
 
@@ -90,14 +82,8 @@
           var binary = atob(faviconData);
           var bytes = new Uint8Array(binary.length);
           for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-          var blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
-          var previousUrl = activeFaviconUrl;
-          activeFaviconUrl = blobUrl;
-          setBrowserIcon(blobUrl, mime);
-
-          var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
-          if (appleIcon) appleIcon.setAttribute('href', blobUrl);
-          if (previousUrl) URL.revokeObjectURL(previousUrl);
+          var dataUrl = 'data:' + mime + ';base64,' + faviconData;
+          setBrowserIcon(dataUrl, mime);
         } catch (error) {
           console.error('NexTrade favicon could not be applied:', error);
         }
