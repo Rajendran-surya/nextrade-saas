@@ -260,7 +260,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) => Container(
-    color: _terminalBg,
+    color: Theme.of(context).scaffoldBackgroundColor,
     child: LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
       final compact = width < 620;
