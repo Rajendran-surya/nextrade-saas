@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,15 +10,23 @@ class LoginPage extends ConsumerStatefulWidget {
   ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends ConsumerState<LoginPage> {
+class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProviderStateMixin {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _tenant = TextEditingController(text: 'platform');
   bool _busy = false;
   bool _obscure = true;
+  late final AnimationController _motion;
+
+  @override
+  void initState() {
+    super.initState();
+    _motion = AnimationController(vsync: this, duration: const Duration(seconds: 18))..repeat();
+  }
 
   @override
   void dispose() {
+    _motion.dispose();
     _email.dispose();
     _password.dispose();
     _tenant.dispose();
@@ -59,7 +68,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   ),
                   border: Border(right: BorderSide(color: theme.dividerColor)),
                 ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                child: Stack(children: [
+                  Positioned.fill(child: AnimatedBuilder(animation: _motion, builder: (context, _) => CustomPaint(
+                    painter: _TradingVisualPainter(progress: _motion.value),
+                  ))),
+                  Padding(padding: const EdgeInsets.all(2), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Container(
                       width: 48, height: 48,
@@ -90,6 +103,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   const SizedBox(height: 10),
                   Text('Secure access for modern trading operations.',
                     style: TextStyle(color: theme.hintColor, fontSize: 11)),
+                ])),
                 ]),
               ),
             ),
@@ -165,4 +179,77 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   Widget _fieldLabel(String value, ThemeData theme) => Text(value,
     style: TextStyle(color: theme.hintColor, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1));
+}
+
+
+class _TradingVisualPainter extends CustomPainter {
+  final double progress;
+  const _TradingVisualPainter({required this.progress});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width * .70, size.height * .48);
+    final radius = math.min(size.width, size.height) * .24;
+    final glow = Paint()..shader = RadialGradient(colors: [
+      const Color(0xFF397BDB).withValues(alpha: .22),
+      const Color(0xFF397BDB).withValues(alpha: .07),
+      Colors.transparent,
+    ]).createShader(Rect.fromCircle(center: center, radius: radius * 2.1));
+    canvas.drawCircle(center, radius * 2.1, glow);
+
+    final orbit = Paint()
+      ..color = const Color(0xFF8DB6FF).withValues(alpha: .23)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (var i = 0; i < 3; i++) {
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate((progress * math.pi * 2) * (i.isEven ? 1 : -1) * .16 + i * .7);
+      canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: radius * (2.0 + i * .45), height: radius * (.62 + i * .18)), orbit);
+      canvas.restore();
+    }
+
+    final sphere = Paint()
+      ..shader = const RadialGradient(center: Alignment(-.35, -.42), radius: .95, colors: [
+        Color(0xFFB9D6FF), Color(0xFF4F8FEA), Color(0xFF15345F), Color(0xFF09182D),
+      ]).createShader(Rect.fromCircle(center: center, radius: radius * .54));
+    canvas.drawCircle(center, radius * .54, sphere);
+    canvas.drawCircle(center.translate(-radius * .16, -radius * .19), radius * .10,
+      Paint()..color = Colors.white.withValues(alpha: .20)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
+
+    final chartRect = Rect.fromLTWH(size.width * .12, size.height * .69, size.width * .78, size.height * .16);
+    final grid = Paint()..color = const Color(0xFF8BA9D6).withValues(alpha: .12)..strokeWidth = 1;
+    for (var i = 0; i < 4; i++) {
+      final y = chartRect.top + chartRect.height * i / 3;
+      canvas.drawLine(Offset(chartRect.left, y), Offset(chartRect.right, y), grid);
+    }
+    final bars = Paint()..strokeWidth = 3..strokeCap = StrokeCap.round;
+    final count = 22;
+    for (var i = 0; i < count; i++) {
+      final x = chartRect.left + chartRect.width * (i + .5) / count;
+      final wave = math.sin(i * .72 + progress * math.pi * 2) * .22;
+      final base = chartRect.top + chartRect.height * (.52 - wave);
+      final rising = i % 4 != 0;
+      bars.color = (rising ? const Color(0xFF51D6AC) : const Color(0xFFFF8292)).withValues(alpha: .72);
+      canvas.drawLine(Offset(x, base - chartRect.height * .13), Offset(x, base + chartRect.height * .13), bars);
+      final body = Rect.fromCenter(center: Offset(x, base), width: 5, height: chartRect.height * .12);
+      canvas.drawRRect(RRect.fromRectAndRadius(body, const Radius.circular(1.5)), Paint()..color = bars.color);
+    }
+
+    final line = Path();
+    for (var i = 0; i <= 60; i++) {
+      final x = chartRect.left + chartRect.width * i / 60;
+      final y = chartRect.top + chartRect.height * (.48 - .19 * math.sin(i * .14 + progress * math.pi * 2) - .06 * math.cos(i * .39));
+      if (i == 0) { line.moveTo(x, y); } else { line.lineTo(x, y); }
+    }
+    canvas.drawPath(line, Paint()..color = const Color(0xFF8DB6FF).withValues(alpha: .85)..style = PaintingStyle.stroke..strokeWidth = 1.8);
+    for (var i = 0; i < 9; i++) {
+      final angle = progress * math.pi * 2 + i * math.pi * 2 / 9;
+      final point = center + Offset(math.cos(angle) * radius * 1.12, math.sin(angle) * radius * .42);
+      canvas.drawCircle(point, 2.2, Paint()..color = const Color(0xFFB8D5FF).withValues(alpha: .8));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TradingVisualPainter oldDelegate) => oldDelegate.progress != progress;
 }
