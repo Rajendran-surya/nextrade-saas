@@ -85,13 +85,32 @@ class _ChartPanelState extends State<ChartPanel> {
     }
   }
 
-  void _openOrderPopup(String side) {
+  Future<void> _showOrderSuccess() async {
+    if (!mounted) return;
+    showDialog<void>(context: context, barrierDismissible: false, builder: (successContext) => Dialog(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 28), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TweenAnimationBuilder<double>(tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 900), curve: Curves.easeOutBack,
+          builder: (context, value, child) => Transform.translate(offset: Offset(0, -34 * value), child: Transform.scale(scale: .65 + .35 * value, child: Opacity(opacity: value.clamp(0, 1), child: child))),
+          child: const Text('🚀', style: TextStyle(fontSize: 58))),
+        const SizedBox(height: 14),
+        const Text('Order submitted successfully', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 7),
+        Text('Angel One acknowledged the order. Check Orders for its latest status.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor, height: 1.5)),
+      ])),
+    ));
+    await Future.delayed(const Duration(milliseconds: 2200));
+    if (mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
+  }
+
+  Future<void> _openOrderPopup(String side) async {
     if (widget.groupId == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select a trading group before placing a live order')));
       return;
     }
     var dragOffset = Offset.zero;
-    showDialog<void>(context: context, barrierDismissible: false, builder: (dialogContext) =>
+    final submitted = await showDialog<bool>(context: context, barrierDismissible: false, builder: (dialogContext) =>
       StatefulBuilder(builder: (context, setDialogState) => Transform.translate(
         offset: dragOffset,
         child: Dialog(
@@ -104,6 +123,7 @@ class _ChartPanelState extends State<ChartPanel> {
         ),
       )),
     );
+    if (submitted == true) await _showOrderSuccess();
   }
 
   @override
