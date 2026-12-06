@@ -32,6 +32,7 @@ model users {
   passwordHash String?
   firstName    String?
   lastName     String?
+  profileImageUrl String? @map("profile_image_url")
   status       String            @default("ACTIVE")
   userRoles    userRoles[]
   sessions     userSessions[]
