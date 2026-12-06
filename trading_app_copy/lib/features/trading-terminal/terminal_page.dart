@@ -451,12 +451,12 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     child: LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
       final compact = width < 1450;
-      // Desktop and laptop widths use the three-panel grid regardless of
-      // viewport height. Only narrow/mobile layouts use the tabbed workspace.
-      final useDesktopWorkspace = width >= 1200;
+      // Keep tabs only on very narrow phones. Every viewport at 500px and
+      // wider uses the three-panel terminal grid.
+      final useGridWorkspace = width >= 500;
       return Column(children: [
         _terminalHeader(compact),
-        Expanded(child: useDesktopWorkspace
+        Expanded(child: useGridWorkspace
           ? _workspace(width, constraints.maxHeight - 120)
           : _mobileTerminal()),
       ]);
