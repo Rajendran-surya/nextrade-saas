@@ -93,10 +93,18 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     return result;
   }
 
-  bool _isConnected(Map<String, dynamic> account) =>
-      account['authStatus'] == 'AUTHENTICATED' &&
-      account['connectionStatus'] == 'CONNECTED' &&
-      account['accountStatus'] == 'ACTIVE';
+  bool _isConnected(Map<String, dynamic> account) {
+    if (account['authStatus'] != 'AUTHENTICATED' ||
+        account['connectionStatus'] != 'CONNECTED' ||
+        account['accountStatus'] != 'ACTIVE') return false;
+    final rawLogin = account['lastLoginAt'];
+    if (rawLogin == null) return false;
+    final lastLogin = DateTime.tryParse(rawLogin.toString())?.toLocal();
+    if (lastLogin == null) return false;
+    final now = DateTime.now();
+    // SmartAPI sessions end at midnight; do not show yesterday's session as online.
+    return lastLogin.year == now.year && lastLogin.month == now.month && lastLogin.day == now.day;
+  }
 
   int get _connectedCount => _groupBrokerAccounts.where(_isConnected).length;
   String get _selectedGroupName => (_selectedGroup?['name'] ?? 'Select trading group').toString();
