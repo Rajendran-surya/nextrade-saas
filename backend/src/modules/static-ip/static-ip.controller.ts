@@ -36,7 +36,7 @@ export class StaticIpController {
     @Body() body: { planCode: string; phone: string },
     @CurrentUser() user: any,
   ) {
-    return this.service.createPurchaseRequest(user.tenantId, user.id ?? user.sub, body);
+    return this.service.createPurchaseRequest(user.tenantId, user.userId, body);
   }
 
   @Patch('servers/:id/provision')
