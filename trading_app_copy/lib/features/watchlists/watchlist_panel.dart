@@ -143,16 +143,17 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     final instrumentId = instrument['id']?.toString();
     if (instrumentId == null || instrumentId.isEmpty) return;
     try {
-      if (editing == null) {
+      final target = editing ?? _editingSymbol;
+      if (target == null) {
         await TradingService().addWatchlistSymbol(_watchlistId!, {'instrumentId': instrumentId});
       } else {
         await TradingService().updateWatchlistSymbol(_watchlistId!, target['id'].toString(), {'instrumentId': instrumentId});
       }
       if (!mounted) return;
       _searchController.clear();
-      setState(() { _searchQuery = ''; _instrumentResults = []; });
+      setState(() { _searchQuery = ''; _instrumentResults = []; _editingSymbol = null; });
       await _load();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(editing == null ? 'Symbol added to watchlist' : 'Watchlist symbol updated')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(target == null ? 'Symbol added to watchlist' : 'Watchlist symbol updated')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
