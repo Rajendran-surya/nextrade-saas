@@ -83,7 +83,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
             const SizedBox(height: 10),
             TextFormField(controller: pin, obscureText: true, decoration: const InputDecoration(labelText: 'Trading PIN', prefixIcon: Icon(Icons.lock_outline)), validator: (v) => (v == null || v.trim().isEmpty) ? 'Trading PIN is required' : null),
             const SizedBox(height: 10),
-            TextFormField(controller: staticIp, decoration: const InputDecoration(labelText: 'Registered static IP (optional)', prefixIcon: Icon(Icons.language_outlined))),
+            TextFormField(controller: staticIp, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Registered Primary Static Public IPv4 *', hintText: 'e.g. 203.0.113.10', prefixIcon: Icon(Icons.language_outlined), helperText: 'Must match the public static IP registered with Angel One SmartAPI.'), validator: (v) { final ip = (v ?? '').trim(); final parts = ip.split('.'); if (parts.length != 4 || parts.any((part) { final n = int.tryParse(part); return n == null || n < 0 || n > 255 || part.isEmpty; })) return 'Enter a valid IPv4 address'; return null; }),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
@@ -106,7 +106,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
                 await _service.createBrokerAccount({
                   'brokerId': brokerId, 'accountName': name.text.trim(),
                   'clientId': client.text.trim(), 'apiKey': apiKey.text.trim(),
-                  'pin': pin.text, 'staticIp': staticIp.text.trim().isEmpty ? null : staticIp.text.trim(),
+                  'pin': pin.text, 'staticIp': staticIp.text.trim(),
                 });
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
                 await _load();
