@@ -124,6 +124,55 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
     name.dispose(); client.dispose(); apiKey.dispose(); pin.dispose(); staticIp.dispose();
   }
 
+  Future<void> _editAccount(Map<String, dynamic> account) async {
+    final name = TextEditingController(text: account['accountName']?.toString() ?? '');
+    final client = TextEditingController(text: account['clientId']?.toString() ?? '');
+    final staticIp = TextEditingController(text: account['staticIp']?.toString() ?? '');
+    final key = GlobalKey<FormState>();
+    bool saving = false;
+    await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        title: const Text('Edit broker account'),
+        content: SizedBox(width: 440, child: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Account name'), validator: (v) => v == null || v.trim().isEmpty ? 'Account name is required' : null),
+          const SizedBox(height: 10),
+          TextFormField(controller: client, decoration: const InputDecoration(labelText: 'Client ID'), validator: (v) => v == null || v.trim().isEmpty ? 'Client ID is required' : null),
+          const SizedBox(height: 10),
+          TextFormField(controller: staticIp, decoration: const InputDecoration(labelText: 'Registered static IP')),
+        ]))),
+        actions: [
+          TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: saving ? null : () async {
+            if (!key.currentState!.validate()) return;
+            setDialogState(() => saving = true);
+            try {
+              await _service.updateBrokerAccount(account['id'].toString(), {'accountName': name.text.trim(), 'clientId': client.text.trim(), 'staticIp': staticIp.text.trim().isEmpty ? null : staticIp.text.trim()});
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              await _load();
+            } catch (e) {
+              setDialogState(() => saving = false);
+              if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text(_message(e))));
+            }
+          }, child: Text(saving ? 'Saving…' : 'Save changes')),
+        ],
+      ),
+    ));
+    name.dispose(); client.dispose(); staticIp.dispose();
+  }
+
+  Future<void> _deleteAccount(Map<String, dynamic> account) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Remove broker account?'),
+      content: Text('Remove "${account['accountName'] ?? account['clientId'] ?? 'this account'}" from NexTrade? This disables the account in this tenant; it does not close broker positions.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), style: FilledButton.styleFrom(backgroundColor: Colors.red), child: const Text('Remove account')),
+      ],
+    ));
+    if (confirmed != true) return;
+    try { await _service.deleteBrokerAccount(account['id'].toString()); await _load(); }
+    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e)))); }
+  }
   Future<void> _updateSavedCredentials(Map<String, dynamic> account) async {
     final apiKey = TextEditingController();
     final pin = TextEditingController();
@@ -269,6 +318,19 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
             Text('${broker['displayName'] ?? broker['name'] ?? 'Angel One'}  ·  ${account['clientId'] ?? 'Client ID unavailable'}', style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
           ])),
           _statusChip(connected),
+          PopupMenuButton<String>(
+            tooltip: 'Account actions',
+            onSelected: (action) {
+              if (action == 'edit') _editAccount(account);
+              if (action == 'credentials') _updateSavedCredentials(account);
+              if (action == 'delete') _deleteAccount(account);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'edit', child: Text('Edit account details')),
+              PopupMenuItem(value: 'credentials', child: Text('Update credentials')),
+              PopupMenuItem(value: 'delete', child: Text('Remove account')),
+            ],
+          ),
         ]),
         const Divider(height: 24),
         Row(children: [
