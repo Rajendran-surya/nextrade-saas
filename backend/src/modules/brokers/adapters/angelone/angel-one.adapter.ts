@@ -133,8 +133,19 @@ export class AngelOneAdapter implements BrokerAdapter {
       producttype: order.productType === 'DELIVERY' ? 'CNC' : order.productType, duration: order.validity ?? 'DAY',
       price: String(order.price ?? 0), triggerprice: String(order.triggerPrice ?? 0),
       quantity: String(order.quantity), squareoff: '0', stoploss: '0',
+      ...(order.clientOrderId ? { ordertag: order.clientOrderId.slice(0, 20) } : {}),
     });
-    return { brokerOrderId: String(d.orderid ?? d), clientOrderId: order.clientOrderId, status: 'SUBMITTED', message: 'Order accepted by Angel One; confirm final status in order book.', raw: d };
+    const brokerOrderId = typeof d === 'string' || typeof d === 'number'
+      ? String(d)
+      : String(d?.orderid ?? d?.orderId ?? '');
+    if (!brokerOrderId || brokerOrderId === '[object Object]' || brokerOrderId === 'undefined') {
+      throw new ServiceUnavailableException('Angel One returned success without a broker order ID. Check the Angel One order book before retrying to avoid a duplicate order.');
+    }
+    return {
+      brokerOrderId, clientOrderId: order.clientOrderId, status: 'ACKNOWLEDGED',
+      message: 'Angel One acknowledged the request. Check the broker order book for OPEN, COMPLETE, or REJECTED status.',
+      raw: d,
+    };
   }
   async modifyOrder(session: BrokerSession, orderId: string, changes: any): Promise<BrokerOrderAck> {
     const d = await this.request('/rest/secure/angelbroking/order/v1/modifyOrder', session, (session.raw as any).apiKey, 'POST', { orderid: orderId, ...changes });
