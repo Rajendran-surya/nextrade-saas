@@ -83,7 +83,7 @@ export class E2ENetworksClient {
       plan: row.plan,
       name: row.name,
       image: row.image,
-      imageId: row.image_id ?? row.imageId ?? row.specs?.image_id,
+      imageId: row.image_id ?? row.imageId ?? row.specs?.image_id ?? null,
       skuName: row.specs?.sku_name ?? row.name,
       cpu: Number(row.specs?.cpu ?? 0),
       ramGb: Number(row.specs?.ram ?? 0),
@@ -91,7 +91,7 @@ export class E2ENetworksClient {
       monthlyPricePaise: Number(row.specs?.price_per_month ?? 0),
       currency: 'INR',
       region: config.location,
-    })).filter((row: any) => row.plan && row.image && row.imageId && row.monthlyPricePaise > 0);
+    })).filter((row: any) => row.plan && row.image && row.monthlyPricePaise > 0);
   }
 
   async reserveIpv4() {
@@ -107,7 +107,7 @@ export class E2ENetworksClient {
     name: string;
     plan: string;
     image: string;
-    imageId: number;
+    imageId?: number;
     reservedIp: string;
     sshPublicKey: string;
     startScripts?: string[];
@@ -117,7 +117,7 @@ export class E2ENetworksClient {
       name: input.name,
       plan: input.plan,
       image: input.image,
-      image_id: input.imageId,
+      ...(Number.isFinite(Number(input.imageId)) ? { image_id: Number(input.imageId) } : {}),
       is_saved_image: false,
       saved_image_template_id: null,
       ssh_keys: [input.sshPublicKey],
