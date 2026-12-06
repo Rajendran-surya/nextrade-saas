@@ -42,6 +42,7 @@ dependencies:
   url_launcher: ^6.3.2
   shared_preferences: ^2.5.6
   file_picker: ^10.3.7
+  font_awesome_flutter: ^10.9.1
   intl: ^0.20.2
   uuid: ^4.6.0
   flutter_secure_storage: ^11.2.0
