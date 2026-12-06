@@ -170,6 +170,7 @@ export class AngelOneAdapter implements BrokerAdapter {
   async getQuotes(session: BrokerSession, symbols: string[]): Promise<BrokerQuote[]> {
     const tokens = symbols.map((value) => value.split('|')).filter((value) => value.length >= 3);
     const output: BrokerQuote[] = [];
+    const failures: any[] = [];
     // Limit concurrency to five requests to improve latency without flooding SmartAPI.
     for (let offset = 0; offset < tokens.length; offset += 5) {
       const batch = tokens.slice(offset, offset + 5);
@@ -191,10 +192,12 @@ export class AngelOneAdapter implements BrokerAdapter {
       for (const result of results) {
         if (result.status === 'fulfilled' && result.value) output.push(result.value);
         else if (result.status === 'rejected') {
+          failures.push(result.reason);
           this.logger.warn(`Angel One quote request failed: ${result.reason?.message ?? 'Unknown broker error'}`);
         }
       }
     }
+    if (output.length === 0 && failures.length > 0) throw failures[0];
     return output;
   }
 
