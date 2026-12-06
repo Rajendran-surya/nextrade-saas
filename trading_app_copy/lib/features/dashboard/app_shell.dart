@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api_client.dart';
@@ -118,27 +119,69 @@ class _AppShellState extends ConsumerState<AppShell> {
     final user = auth.user is Map ? Map<String, dynamic>.from(auth.user as Map) : <String, dynamic>{};
     final first = TextEditingController(text: user['firstName']?.toString() ?? auth.name?.split(' ').first ?? '');
     final last = TextEditingController(text: user['lastName']?.toString() ?? '');
-    final image = TextEditingController(text: user['profileImageUrl']?.toString() ?? '');
+    String? uploadedImage;
+    bool removeImage = false;
     final key = GlobalKey<FormState>();
-    final save = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Profile settings'),
-      content: SizedBox(width: 420, child: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextFormField(controller: first, decoration: const InputDecoration(labelText: 'First name'), validator: (v) => v == null || v.trim().isEmpty ? 'First name is required' : null),
-        const SizedBox(height: 10),
-        TextFormField(controller: last, decoration: const InputDecoration(labelText: 'Last name')),
-        const SizedBox(height: 10),
-        TextFormField(controller: image, decoration: const InputDecoration(labelText: 'Profile image HTTPS URL', helperText: 'Paste a publicly accessible image URL'), keyboardType: TextInputType.url,
-          validator: (v) => v != null && v.trim().isNotEmpty && !v.trim().startsWith('https://') ? 'Use a secure HTTPS image URL' : null),
-      ]))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Save profile')),
-      ],
+    final save = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) {
+        Widget avatar() {
+          if (uploadedImage != null) {
+            return Image.memory(base64Decode(uploadedImage!), width: 76, height: 76, fit: BoxFit.cover);
+          }
+          final current = user['profileImageUrl']?.toString() ?? '';
+          if (!removeImage && current.startsWith('data:image/')) {
+            try { return Image.memory(base64Decode(current.split(',').last), width: 76, height: 76, fit: BoxFit.cover); } catch (_) {}
+          }
+          if (!removeImage && current.startsWith('https://')) {
+            return Image.network(current, width: 76, height: 76, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Icon(Icons.person_rounded, size: 34));
+          }
+          return const Icon(Icons.person_rounded, size: 34);
+        }
+        return AlertDialog(
+          title: const Text('Profile settings'),
+          content: SizedBox(width: 440, child: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              CircleAvatar(radius: 39, backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerHighest, child: ClipOval(child: avatar())),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Profile photo', style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                const Text('PNG, JPG or WebP · maximum 1 MB', style: TextStyle(fontSize: 11)),
+                Wrap(spacing: 6, children: [
+                  TextButton.icon(onPressed: () async {
+                    final file = await FilePicker.pickFile(type: FileType.image);
+                    if (file == null) return;
+                    final bytes = await file.readAsBytes();
+                    if (bytes.length > 1024 * 1024) {
+                      if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Choose a profile image under 1 MB.')));
+                      return;
+                    }
+                    setDialogState(() { uploadedImage = 'data:image/${file.extension?.toLowerCase() == 'png' ? 'png' : file.extension?.toLowerCase() == 'webp' ? 'webp' : 'jpeg'};base64,${base64Encode(bytes)}'; removeImage = false; });
+                  }, icon: const Icon(Icons.upload_rounded, size: 16), label: const Text('Upload')),
+                  TextButton(onPressed: () => setDialogState(() { uploadedImage = null; removeImage = true; }), child: const Text('Remove')),
+                ]),
+              ])),
+            ]),
+            const SizedBox(height: 14),
+            TextFormField(controller: first, decoration: const InputDecoration(labelText: 'First name'), validator: (v) => v == null || v.trim().isEmpty ? 'First name is required' : null),
+            const SizedBox(height: 10),
+            TextFormField(controller: last, decoration: const InputDecoration(labelText: 'Last name')),
+          ]))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Save profile')),
+          ],
+        );
+      },
     ));
     if (save == true) {
       try {
         final response = await ApiClient.instance.patch('/api/v1/users/me/profile', data: {
-          'firstName': first.text.trim(), 'lastName': last.text.trim(), 'profileImageUrl': image.text.trim(),
+          'firstName': first.text.trim(),
+          'lastName': last.text.trim(),
+          if (uploadedImage != null) 'profileImageUrl': uploadedImage,
+          if (removeImage) 'profileImageUrl': '',
         });
         final raw = response.data is Map ? response.data['data'] : null;
         if (raw is Map) ref.read(authProvider.notifier).applyProfile(Map<String, dynamic>.from(raw));
@@ -151,7 +194,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
       }
     }
-    first.dispose(); last.dispose(); image.dispose();
+    first.dispose();
+    last.dispose();
   }
 
   Widget _sidebar(String name, String email, UserRole? role) {
