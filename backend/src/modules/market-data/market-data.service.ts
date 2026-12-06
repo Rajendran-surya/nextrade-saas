@@ -223,7 +223,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
     const quotes = await live.adapter.getQuotes(live.session, found.map((instrument: any) =>
       `${exchange.toUpperCase()}|${instrument.tradingSymbol ?? instrument.symbol}|${instrument.instrumentToken}`,
     ));
-    const quoteBySymbol = new Map(quotes.map((quote: any) => [String(quote.symbol).toUpperCase(), quote]));
+    const quoteBySymbol = new Map<string, any>(quotes.map((quote: any) => [String(quote.symbol).toUpperCase(), quote] as [string, any]));
     return requested.map((symbol) => {
       const instrument = instrumentByName.get(symbol.toUpperCase());
       if (!instrument) return { symbol, exchange, ltp: null, marketDataStatus: 'INSTRUMENT_NOT_FOUND' };
