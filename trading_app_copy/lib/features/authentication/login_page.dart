@@ -54,7 +54,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [cs.primary.withValues(alpha: .12), cs.surface],
+                    colors: [const Color(0xFF0B1830), const Color(0xFF101F39), cs.surface],
+                    stops: const [0, .62, 1],
                   ),
                   border: Border(right: BorderSide(color: theme.dividerColor)),
                 ),
@@ -75,8 +76,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   Text('Precision execution.\nIntelligent trading infrastructure.',
                     style: TextStyle(color: cs.onSurface, fontSize: 30, height: 1.35, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 18),
-                  Text('A unified workspace for trading teams, broker connectivity and execution oversight.',
-                    style: TextStyle(color: theme.hintColor, fontSize: 14, height: 1.6)),
+                  Text('One powerful workspace for market insights, multi-broker connectivity and precise order execution.',
+                    style: TextStyle(color: const Color(0xFFB5C3D8), fontSize: 14, height: 1.7)),
+                  const SizedBox(height: 28),
+                  Wrap(spacing: 10, runSpacing: 10, children: [
+                    _featurePill(Icons.candlestick_chart_rounded, 'Live market terminal'),
+                    _featurePill(Icons.account_tree_rounded, 'Multi-account execution'),
+                    _featurePill(Icons.shield_rounded, 'Secure workspace'),
+                  ]),
                   const Spacer(),
                   Text('MULTI-ASSET  ·  MULTI-BROKER  ·  MULTI-TENANT',
                     style: TextStyle(color: cs.secondary, fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
@@ -92,8 +99,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(28),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 410),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  constraints: const BoxConstraints(maxWidth: 430),
+                  child: Container(
+                    padding: EdgeInsets.all(wide ? 30 : 0),
+                    decoration: wide ? BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: theme.dividerColor), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 35, offset: const Offset(0, 18))]) : null,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (!wide) ...[
                       Row(children: [
                         Container(width: 42, height: 42,
@@ -137,6 +147,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     const SizedBox(height: 18),
                     Center(child: Text('Secure access  ·  Session protected', style: TextStyle(color: theme.hintColor, fontSize: 10))),
                   ]),
+                  ),
                 ),
               ),
             ),
@@ -145,6 +156,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       ),
     );
   }
+
+  Widget _featurePill(IconData icon, String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .055), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.withValues(alpha: .10))),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: const Color(0xFF8EB3FF)), const SizedBox(width: 7), Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))]),
+  );
 
   Widget _fieldLabel(String value, ThemeData theme) => Text(value,
     style: TextStyle(color: theme.hintColor, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1));
