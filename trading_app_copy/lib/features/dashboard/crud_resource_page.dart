@@ -192,7 +192,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                           labelText: _label(field['name']!),
                           labelStyle: const TextStyle(color: _crudMuted),
                           hintText: field['name'] == 'roleCode' ? 'super_admin, saas_admin, trader or viewer' : field['name'] == 'tenantId' ? 'Tenant ID (leave blank for platform tenant)' : null,
-                          hintStyle: const TextStyle(color: Theme.of(context).hintColor, fontSize: 11),
+                          hintStyle: TextStyle(color: Theme.of(context).hintColor, fontSize: 11),
                           enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudLine)),
                           focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudBlue)),
                         ),
@@ -532,7 +532,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                       return ListTile(
                         dense: true,
                         title: Text(symbol, style: const TextStyle(color: Colors.white, fontSize: 12)),
-                        subtitle: Text(exchange, style: const TextStyle(color: Theme.of(context).hintColor, fontSize: 10)),
+                        subtitle: Text(exchange, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 10)),
                         trailing: IconButton(
                           tooltip: 'Remove instrument',
                           icon: const Icon(Icons.remove_circle_outline, color: _crudRed),
