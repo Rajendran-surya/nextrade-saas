@@ -60,11 +60,13 @@ class _TradingAppState extends ConsumerState<TradingApp> {
     _routerRefresh = ValueNotifier<int>(0);
     _router = AppRouter.create(
       isAuthenticated: () => ref.read(authProvider).isAuthenticated,
+      isInitializing: () => ref.read(authProvider).isInitializing,
       refreshListenable: _routerRefresh,
     );
     ApiClient.onSessionExpired = _expireSession;
     _authSubscription = ref.listenManual<AuthState>(authProvider, (previous, next) {
-      if (previous?.isAuthenticated != next.isAuthenticated) {
+      if (previous?.isAuthenticated != next.isAuthenticated ||
+          previous?.isInitializing != next.isInitializing) {
         _routerRefresh.value++;
       }
       if (next.isAuthenticated) {
