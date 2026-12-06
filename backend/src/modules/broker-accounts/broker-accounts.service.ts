@@ -140,13 +140,79 @@ export class BrokerAccountsService {
     return { connected: true, profile, message: 'Angel One SmartAPI authenticated successfully' };
   }
 
+  private angelOneSessionEndOfDay(reference: Date): Date {
+    // SmartAPI sessions are documented to remain active until midnight.
+    // Use India Standard Time for the Angel One trading session boundary.
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(reference);
+    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
+    const midnightUtc = Date.UTC(Number(part('year')), Number(part('month')) - 1, Number(part('day'))) - (5.5 * 60 * 60 * 1000);
+    return new Date(midnightUtc + 24 * 60 * 60 * 1000);
+  }
+
+  private jwtExpiry(token: string): Date | null {
+    try {
+      const payload = token.split('.')[1];
+      if (!payload) return null;
+      const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
+      const decoded = JSON.parse(Buffer.from(normalized, 'base64').toString('utf8'));
+      return typeof decoded.exp === 'number' ? new Date(decoded.exp * 1000) : null;
+    } catch {
+      return null;
+    }
+  }
+
   async getLiveSession(id: string, tenantId: string) {
     const account: any = await this.prisma.brokerAccounts.findFirst({ where: { id, tenantId, deletedAt: null }, include: { broker: true } });
     if (!account) throw new NotFoundException('Broker account not found');
-    if (account.authStatus !== 'AUTHENTICATED' || !account.encryptedAccessToken || !account.encryptedApiKey) throw new ConflictException('Connect this broker account before using live APIs');
-    return { account, adapter: this.adapters.getAdapter(account.broker.code), session: {
-      accessToken: decrypt(account.encryptedAccessToken), refreshToken: account.encryptedRefreshToken ? decrypt(account.encryptedRefreshToken) : undefined,
-      clientId: account.clientId, raw: { apiKey: decrypt(account.encryptedApiKey), feedToken: account.encryptedFeedToken ? decrypt(account.encryptedFeedToken) : undefined },
-    } };
+    if (account.authStatus !== 'AUTHENTICATED' || !account.encryptedAccessToken || !account.encryptedApiKey) {
+      throw new ConflictException('Connect this broker account before using live APIs');
+    }
+
+    const sessionEnd = account.lastLoginAt ? this.angelOneSessionEndOfDay(new Date(account.lastLoginAt)) : new Date(0);
+    if (Date.now() >= sessionEnd.getTime()) {
+      await this.prisma.brokerAccounts.update({
+        where: { id },
+        data: {
+          authStatus: 'EXPIRED', connectionStatus: 'DISCONNECTED',
+          encryptedAccessToken: null, encryptedRefreshToken: null, encryptedFeedToken: null,
+        },
+      });
+      throw new ConflictException('Angel One daily session expired at midnight IST. Login again with the current TOTP.');
+    }
+
+    const adapter = this.adapters.getAdapter(account.broker.code);
+    let session: any = {
+      accessToken: decrypt(account.encryptedAccessToken),
+      refreshToken: account.encryptedRefreshToken ? decrypt(account.encryptedRefreshToken) : undefined,
+      clientId: account.clientId,
+      raw: { apiKey: decrypt(account.encryptedApiKey), feedToken: account.encryptedFeedToken ? decrypt(account.encryptedFeedToken) : undefined },
+    };
+
+    const jwtExpiry = this.jwtExpiry(session.accessToken);
+    if (jwtExpiry && jwtExpiry.getTime() <= Date.now() + 60_000) {
+      if (!session.refreshToken) {
+        await this.prisma.brokerAccounts.update({ where: { id }, data: { authStatus: 'EXPIRED', connectionStatus: 'DISCONNECTED' } });
+        throw new ConflictException('Angel One access token expired and no refresh token is available. Reconnect with TOTP.');
+      }
+      try {
+        session = await adapter.refreshSession(session);
+        await this.prisma.brokerAccounts.update({
+          where: { id },
+          data: {
+            encryptedAccessToken: encrypt(session.accessToken),
+            encryptedRefreshToken: session.refreshToken ? encrypt(session.refreshToken) : account.encryptedRefreshToken,
+            encryptedFeedToken: session.raw?.feedToken ? encrypt(session.raw.feedToken) : account.encryptedFeedToken,
+            authStatus: 'AUTHENTICATED', connectionStatus: 'CONNECTED',
+          },
+        });
+      } catch {
+        await this.prisma.brokerAccounts.update({ where: { id }, data: { authStatus: 'EXPIRED', connectionStatus: 'DISCONNECTED' } });
+        throw new ConflictException('Angel One session could not be refreshed. Login again with the current TOTP.');
+      }
+    }
+
+    return { account, adapter, session };
   }
 }
