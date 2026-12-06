@@ -58,6 +58,8 @@ class _AppShellState extends ConsumerState<AppShell> {
             whatsapp: (config['whatsappNumber'] ?? '').toString(),
             logo: config['logoBase64']?.toString(),
             clearLogo: config['logoBase64'] == null,
+            favicon: config['faviconBase64']?.toString(),
+            clearFavicon: config['faviconBase64'] == null,
           );
         }
         break;
@@ -310,7 +312,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         CircleAvatar(
           radius: 16,
           backgroundColor: _panel2,
-          foregroundImage: avatarUrl != null && avatarUrl.startsWith('https://') ? NetworkImage(avatarUrl) : null,
+          foregroundImage: avatarUrl != null && avatarUrl.startsWith('https://') ? NetworkImage(avatarUrl) : avatarUrl != null && avatarUrl.startsWith('data:image/') ? MemoryImage(base64Decode(avatarUrl.split(',').last)) : null,
           child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: const TextStyle(color: _gold, fontSize: 12)),
         ),
       ]),
