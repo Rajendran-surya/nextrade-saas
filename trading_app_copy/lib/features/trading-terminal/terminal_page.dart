@@ -129,8 +129,8 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
           child: const Icon(Icons.hub_rounded, color: _terminalBlue, size: 19)),
         const SizedBox(width: 12),
         if (!compact) ...[
-          const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ACTIVE WORKSPACE', style: TextStyle(color: _terminalMuted, fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('ACTIVE WORKSPACE', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
             SizedBox(height: 3),
             Text('Trading group', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12, fontWeight: FontWeight.w800)),
           ]),
@@ -167,7 +167,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       margin: EdgeInsets.fromLTRB(compact ? 12 : 20, 0, compact ? 12 : 20, 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
           colors: [Theme.of(context).colorScheme.surfaceContainerHighest, Theme.of(context).colorScheme.surface]),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _terminalBlue.withValues(alpha: .25)),
@@ -219,7 +219,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
         gradient: const LinearGradient(colors: [_terminalBlue, Color(0xFF8068D8)]), borderRadius: BorderRadius.circular(12)),
         child: const Icon(Icons.candlestick_chart_rounded, color: Colors.white, size: 22)),
       const SizedBox(width: 12),
-      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('NEXTRADE  /  PRO TERMINAL', style: TextStyle(color: _terminalBlue, fontSize: 9, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
         SizedBox(height: 3),
         Text('Market execution workspace', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.2)),
