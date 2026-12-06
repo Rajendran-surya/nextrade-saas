@@ -1,12 +1,10 @@
 import 'dart:ui' show FontFeature;
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../../core/services/storage_service.dart';
 
 const _tickerGreen = Color(0xFF20B889);
 const _tickerRed = Color(0xFFE45B68);
-const _tickerGold = Color(0xFFD5A64C);
 
 class IndexTicker extends StatefulWidget {
   const IndexTicker({super.key});
@@ -125,6 +123,7 @@ class _IndexTickerState extends State<IndexTicker> with SingleTickerProviderStat
 
   String get _marketLabel {
     if (_status == 'LIVE') return 'LIVE MARKET';
+    if (_status.contains('CLOSED')) return 'MARKET CLOSED';
     if (_status == 'LOGIN REQUIRED') return 'LOGIN REQUIRED';
     if (_status == 'RECONNECTING' || _status == 'CONNECTING') {
       return _regularSessionOpen ? 'CONNECTING' : 'MARKET CLOSED';
@@ -141,7 +140,7 @@ class _IndexTickerState extends State<IndexTicker> with SingleTickerProviderStat
 
   String _price(dynamic value) => value is num
       ? value.toStringAsFixed(2).replaceAllMapped(
-          RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),
+          RegExp(r'\B(?=(\d{3})+(?!\d))'),
           (match) => ',',
         )
       : '—';
