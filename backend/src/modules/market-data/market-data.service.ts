@@ -32,9 +32,9 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
     void this.importScripMaster().catch((error) => this.logger.error('Initial scrip master import failed', error));
     this.dailyImport = setInterval(() => {
       const now = this.indiaClock();
-      if (now.hour === 8 && now.minute >= 35 && this.lastScheduledImportDay !== now.day) {
-        this.lastScheduledImportDay = now.day;
-        void this.importScripMaster().catch((error) => this.logger.error('Scheduled scrip master import failed', error));
+      if (now.hour === 8 && now.minute >= 35 && this.lastScheduledImportDay !== now.day && !this.importing) {
+        void this.importScripMaster().then(() => { this.lastScheduledImportDay = now.day; })
+          .catch((error) => this.logger.error('Scheduled scrip master import failed; it will retry shortly', error));
       }
     }, 30 * 1000);
     this.dailyImport.unref?.();
@@ -168,7 +168,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
   }
 
   async searchInstruments(query: string, exchange?: string) {
-    const terms = query.trim().split(/\\s+/).filter(Boolean).slice(0, 5);
+    const terms = query.trim().split(/\s+/).filter(Boolean).slice(0, 5);
     if (!terms.length) return [];
     const numericStrike = Number(query.trim());
     const where: any = {
@@ -196,7 +196,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
       orderBy: [{ exchange: 'asc' }, { expiry: 'asc' }, { symbol: 'asc' }],
     });
     // Put exact strike matches and NFO option contracts ahead of broad text matches.
-    if (terms.some((term) => /\\d/.test(term))) {
+    if (terms.some((term) => /\d/.test(term))) {
       results.sort((a: any, b: any) => {
         const aExact = Number(a.strike) === numericStrike ? 0 : 1;
         const bExact = Number(b.strike) === numericStrike ? 0 : 1;
