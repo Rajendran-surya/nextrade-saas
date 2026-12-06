@@ -166,125 +166,241 @@ class _OrderPopupState extends State<OrderPopup> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final buy = widget.side.toUpperCase() == 'BUY';
-    return Transform.translate(
-      offset: Offset.zero,
+    final accent = buy ? const Color(0xFF168653) : const Color(0xFFC43D4B);
+    final muted = theme.colorScheme.onSurface.withOpacity(.65);
+    InputDecoration decoration(String label, {String? helper}) => InputDecoration(
+      labelText: label,
+      helperText: helper,
+      filled: true,
+      fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(.30),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: theme.dividerColor.withOpacity(.55)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: accent, width: 1.6),
+      ),
+    );
+
+    return SafeArea(
       child: Padding(
-        padding: MediaQuery.of(context).viewInsets,
-        child: SingleChildScrollView(child: Padding(
-        padding: const EdgeInsets.all(26),
-        child: Form(key: _formKey, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          GestureDetector(
-            onPanUpdate: (details) => widget.onDragUpdate?.call(details.delta),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(26, 22, 18, 14),
             child: Row(children: [
-            const Icon(Icons.drag_indicator_rounded, size: 19),
-            const SizedBox(width: 6),
-            Expanded(child: Text('Live order ticket', style: Theme.of(context).textTheme.titleLarge)),
-            IconButton(onPressed: _loading ? null : () => Navigator.pop(context), icon: const Icon(Icons.close)),
-          ])),
-          Text('GROUP  ·  ${widget.groupId}', style: TextStyle(fontSize: 10, letterSpacing: 1, color: Theme.of(context).hintColor, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<String?>(
-            value: _selectedBrokerAccountId,
-            decoration: const InputDecoration(labelText: 'Execution target', helperText: 'Choose all enabled child accounts or send only to one child account'),
-            items: [
-              const DropdownMenuItem<String?>(value: null, child: Text('All enabled child accounts')),
-              ...widget.childAccounts.map((account) => DropdownMenuItem<String?>(
-                value: account['id']?.toString(),
-                child: Text('${account['accountName'] ?? account['clientId'] ?? 'Child account'} · ${account['broker'] is Map ? account['broker']['displayName'] ?? account['broker']['name'] ?? '' : ''}', overflow: TextOverflow.ellipsis),
-              )),
-            ],
-            onChanged: _loading ? null : (value) => setState(() => _selectedBrokerAccountId = value),
-          ),
-          Text('${widget.symbol}  ·  ${widget.exchange}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: .2)),
-          if (_instrumentName != null) Text(_instrumentName!, style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor)),
-          Text('Side: ${widget.side.toUpperCase()}', style: TextStyle(color: buy ? Colors.green : Colors.red, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 22),
-          Container(
-            width: double.infinity, padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Colors.red.withOpacity(.08), borderRadius: BorderRadius.circular(14)),
-            child: Text(_selectedBrokerAccountId == null
-              ? 'LIVE TRADING · Orders will be sent to all enabled child broker accounts in this group. Real funds may be used.'
-              : 'LIVE TRADING · This order will be sent only to the selected child broker account. Real funds may be used. Verify account, symbol, quantity and order type before confirming.', style: const TextStyle(fontSize: 11)),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(controller: _quantity, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Quantity', helperText: _instrumentLoading ? 'Loading contract details…' : !_instrumentFound ? 'Instrument contract details unavailable. Refresh scrip master before trading.' : 'Lot size: $_lotSize  ·  Valid quantities: $_lotSize, ${_lotSize * 2}, ${_lotSize * 3}'),
-            validator: (v) { final n = int.tryParse(v?.trim() ?? ''); if (n == null || n <= 0) return 'Enter a positive whole quantity'; if (n % _lotSize != 0) return 'Quantity must be in multiples of $_lotSize'; return null; }),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            value: _orderType, decoration: const InputDecoration(labelText: 'Order type'),
-            items: const [DropdownMenuItem(value: 'MARKET', child: Text('Market')), DropdownMenuItem(value: 'LIMIT', child: Text('Limit'))],
-            onChanged: _loading ? null : (v) => setState(() => _orderType = v ?? 'MARKET'),
-          ),
-          if (_orderType == 'LIMIT') ...[
-            const SizedBox(height: 10),
-            TextFormField(controller: _price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Limit price'),
-              validator: (v) { if (_orderType == 'MARKET') return null; final n = double.tryParse(v?.trim() ?? ''); return n == null || n <= 0 ? 'Enter a positive price' : null; }),
-          ],
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            value: _productType, decoration: const InputDecoration(labelText: 'Product type'),
-            items: const [DropdownMenuItem(value: 'INTRADAY', child: Text('Intraday')), DropdownMenuItem(value: 'DELIVERY', child: Text('Delivery')), DropdownMenuItem(value: 'CARRYFORWARD', child: Text('Carry forward'))],
-            onChanged: _loading ? null : (v) => setState(() => _productType = v ?? 'INTRADAY'),
-          ),
-          if (_resultText != null) ...[
-            const SizedBox(height: 16),
-            Builder(builder: (context) {
-              final text = _resultText!.toUpperCase();
-              final failed = text.contains('FAILED') || text.contains('ERROR') || text.contains('REJECTED');
-              final confirmed = text.contains('BROKER CONFIRMED');
-              final acknowledged = text.contains('BROKER ACKNOWLEDGED');
-              final tone = failed
-                  ? const Color(0xFFB42332)
-                  : confirmed
-                      ? const Color(0xFF087A4B)
-                      : acknowledged
-                          ? const Color(0xFF176B45)
-                          : const Color(0xFF9A5B00);
-              final background = failed
-                  ? const Color(0xFFFFEEEE)
-                  : confirmed || acknowledged
-                      ? const Color(0xFFE9F8F0)
-                      : const Color(0xFFFFF5E5);
-              final heading = failed
-                  ? 'ORDER FAILED'
-                  : confirmed
-                      ? 'BROKER CONFIRMED'
-                      : acknowledged
-                          ? 'BROKER ACKNOWLEDGED'
-                          : 'BROKER RESPONSE';
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
+              Container(
+                width: 46, height: 46,
                 decoration: BoxDecoration(
-                  color: background,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: tone.withOpacity(.35), width: 1.2),
+                  color: accent.withOpacity(.13),
+                  borderRadius: BorderRadius.circular(14),
                 ),
+                child: Icon(Icons.bolt_rounded, color: accent, size: 26),
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Place live order', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                const SizedBox(height: 4),
+                Text('Review every detail before sending to your broker', style: TextStyle(color: muted, fontSize: 11)),
+              ])),
+              IconButton(
+                tooltip: 'Close order ticket',
+                onPressed: _loading ? null : () => Navigator.pop(context),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ]),
+          ),
+          Divider(height: 1, color: theme.dividerColor.withOpacity(.5)),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(26, 20, 26, 20),
+              child: Form(
+                key: _formKey,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Icon(failed ? Icons.error_outline_rounded : confirmed || acknowledged ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded, color: tone, size: 20),
-                    const SizedBox(width: 9),
-                    Expanded(child: Text(heading, style: TextStyle(color: tone, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .8))),
-                  ]),
-                  const SizedBox(height: 12),
-                  SelectableText(_resultText!, style: const TextStyle(color: Color(0xFF20252D), fontSize: 12, height: 1.65, fontWeight: FontWeight.w500)),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest.withOpacity(.34),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: theme.dividerColor.withOpacity(.45)),
+                    ),
+                    child: Row(children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(widget.symbol, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: .2)),
+                        const SizedBox(height: 5),
+                        Text('${widget.exchange}  ·  ${_instrumentName ?? 'Market instrument'}',
+                          style: TextStyle(color: muted, fontSize: 12)),
+                        const SizedBox(height: 7),
+                        Text('GROUP  ·  ${widget.groupId}',
+                          style: TextStyle(color: muted, fontSize: 10, letterSpacing: .5)),
+                      ])),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(color: accent.withOpacity(.13), borderRadius: BorderRadius.circular(12)),
+                        child: Text(widget.side.toUpperCase(),
+                          style: TextStyle(color: accent, fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 22),
+                  Text('1. EXECUTION TARGET', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1, color: muted)),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String?>(
+                    value: _selectedBrokerAccountId,
+                    isExpanded: true,
+                    decoration: decoration('Broker account', helper: 'Choose all enabled child accounts or one specific account'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('All enabled child accounts')),
+                      ...widget.childAccounts.map((account) => DropdownMenuItem<String?>(
+                        value: account['id']?.toString(),
+                        child: Text(
+                          '${account['accountName'] ?? account['clientId'] ?? 'Child account'} · ${account['broker'] is Map ? account['broker']['displayName'] ?? account['broker']['name'] ?? '' : ''}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )),
+                    ],
+                    onChanged: _loading ? null : (value) => setState(() => _selectedBrokerAccountId = value),
+                  ),
+                  const SizedBox(height: 22),
+                  Text('2. ORDER DETAILS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1, color: muted)),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _quantity,
+                    keyboardType: TextInputType.number,
+                    decoration: decoration('Quantity', helper: _instrumentLoading
+                      ? 'Loading contract details…'
+                      : !_instrumentFound
+                        ? 'Contract details unavailable — refresh scrip master before trading'
+                        : 'Lot size: $_lotSize  ·  Valid quantities: $_lotSize, ${_lotSize * 2}, ${_lotSize * 3}'),
+                    validator: (value) {
+                      final quantity = int.tryParse(value?.trim() ?? '');
+                      if (quantity == null || quantity <= 0) return 'Enter a positive whole quantity';
+                      if (quantity % _lotSize != 0) return 'Quantity must be in multiples of $_lotSize';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: _orderType,
+                    isExpanded: true,
+                    decoration: decoration('Order type'),
+                    items: const [
+                      DropdownMenuItem(value: 'MARKET', child: Text('Market — execute at available market price')),
+                      DropdownMenuItem(value: 'LIMIT', child: Text('Limit — use your specified price')),
+                    ],
+                    onChanged: _loading ? null : (value) => setState(() => _orderType = value ?? 'MARKET'),
+                  ),
+                  if (_orderType == 'LIMIT') ...[
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _price,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: decoration('Limit price'),
+                      validator: (value) {
+                        final price = double.tryParse(value?.trim() ?? '');
+                        return price == null || price <= 0 ? 'Enter a positive limit price' : null;
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: _productType,
+                    isExpanded: true,
+                    decoration: decoration('Product type'),
+                    items: const [
+                      DropdownMenuItem(value: 'INTRADAY', child: Text('Intraday')),
+                      DropdownMenuItem(value: 'DELIVERY', child: Text('Delivery')),
+                      DropdownMenuItem(value: 'CARRYFORWARD', child: Text('Carry forward')),
+                    ],
+                    onChanged: _loading ? null : (value) => setState(() => _productType = value ?? 'INTRADAY'),
+                  ),
+                  const SizedBox(height: 20),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF4E5),
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: const Color(0xFFE4A23B).withOpacity(.45)),
+                    ),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Icon(Icons.warning_amber_rounded, color: Color(0xFF9A5B00), size: 21),
+                      const SizedBox(width: 11),
+                      Expanded(child: Text(
+                        _selectedBrokerAccountId == null
+                          ? 'LIVE ORDER: This order will be sent to ALL enabled child accounts in this group. Real funds may be used.'
+                          : 'LIVE ORDER: This order will be sent ONLY to the selected child account. Real funds may be used. Verify the account, symbol and quantity.',
+                        style: const TextStyle(color: Color(0xFF68420B), fontSize: 12, height: 1.55, fontWeight: FontWeight.w600),
+                      )),
+                    ]),
+                  ),
+                  if (_resultText != null) ...[
+                    const SizedBox(height: 18),
+                    Builder(builder: (context) {
+                      final result = _resultText!.toUpperCase();
+                      final failed = result.contains('FAILED') || result.contains('ERROR') || result.contains('REJECTED');
+                      final confirmed = result.contains('BROKER CONFIRMED');
+                      final acknowledged = result.contains('BROKER ACKNOWLEDGED');
+                      final tone = failed ? const Color(0xFFB42332)
+                        : confirmed || acknowledged ? const Color(0xFF087A4B) : const Color(0xFF9A5B00);
+                      final background = failed ? const Color(0xFFFFEEEE)
+                        : confirmed || acknowledged ? const Color(0xFFE9F8F0) : const Color(0xFFFFF5E5);
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(15),
+                          border: Border.all(color: tone.withOpacity(.35))),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(failed ? 'ORDER FAILED' : confirmed ? 'BROKER CONFIRMED' : acknowledged ? 'BROKER ACKNOWLEDGED' : 'BROKER RESPONSE',
+                            style: TextStyle(color: tone, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                          const SizedBox(height: 10),
+                          SelectableText(_resultText!, style: const TextStyle(color: Color(0xFF20252D), fontSize: 12, height: 1.65)),
+                        ]),
+                      );
+                    }),
+                  ],
                 ]),
-              );
-            }),
-          ],
-          const SizedBox(height: 18),
-          Row(children: [
-            Expanded(child: OutlinedButton(onPressed: _loading ? null : () => Navigator.pop(context), child: Text(_resultText == null ? 'Close' : 'Done'))),
-            const SizedBox(width: 14),
-            Expanded(child: ElevatedButton(
-              onPressed: _loading || _instrumentLoading || !_instrumentFound ? null : _placeLiveOrder,
-              style: ElevatedButton.styleFrom(backgroundColor: buy ? const Color(0xFF168653) : const Color(0xFFC43D4B)),
-              child: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(_instrumentLoading ? 'Loading contract…' : !_instrumentFound ? 'Contract unavailable' : _resultText == null ? 'Place LIVE ${widget.side.toUpperCase()}' : 'Submit another order'),
-            )),
-          ]),
-        ])),
-      )),
-    ));
+              ),
+            ),
+          ),
+          Divider(height: 1, color: theme.dividerColor.withOpacity(.5)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(26, 16, 26, 20),
+            child: Row(children: [
+              Expanded(child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _loading ? null : () => Navigator.pop(context),
+                child: Text(_resultText == null ? 'Cancel' : 'Close'),
+              )),
+              const SizedBox(width: 14),
+              Expanded(flex: 2, child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: accent.withOpacity(.45),
+                  disabledForegroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(56),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _loading || _instrumentLoading || !_instrumentFound ? null : _placeLiveOrder,
+                child: _loading
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : Text(_instrumentLoading ? 'Loading contract…' : !_instrumentFound ? 'Contract unavailable' : _resultText == null ? 'PLACE LIVE ${widget.side.toUpperCase()}' : 'SUBMIT ANOTHER ORDER',
+                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: .4)),
+              )),
+            ]),
+          ),
+        ]),
+      ),
+    );
   }
 }
