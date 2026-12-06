@@ -56,6 +56,10 @@ class TradingService {
   // Orders
   Future<dynamic> getOrders({Map<String, dynamic>? query}) =>
       ApiClient.instance.get(Endpoints.orders, queryParameters: query);
+  Future<dynamic> modifyBrokerOrder(String id, dynamic data) =>
+      ApiClient.instance.patch('/api/v1/executions/orders/$id', data: data);
+  Future<dynamic> cancelBrokerOrder(String id) =>
+      ApiClient.instance.post('/api/v1/executions/orders/$id/cancel');
 
   Future<dynamic> placePaperOrder(dynamic data) =>
       ApiClient.instance.post(Endpoints.orders, data: data);
