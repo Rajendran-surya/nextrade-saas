@@ -295,8 +295,12 @@ export class AngelOneAdapter implements BrokerAdapter {
       exchange: raw.exchange ?? current.exchange,
     };
     if (!body.symboltoken) throw new BadRequestException('The broker order does not contain an instrument token and cannot be modified safely');
-    const d = await this.request('/rest/secure/angelbroking/order/v1/modifyOrder', session, (session.raw as any).apiKey, 'POST', body);
-    return { brokerOrderId: orderId, status: 'MODIFY_REQUESTED', message: 'Angel One accepted the modify request; verify the updated order book status.', raw: d };
+    const response: any = await this.request('/rest/secure/angelbroking/order/v1/modifyOrder', session, (session.raw as any).apiKey, 'POST', body, true);
+    return {
+      brokerOrderId: orderId, status: 'MODIFY_REQUESTED',
+      message: response?.brokerPayload?.message ?? 'Angel One returned a successful modify response. Verify the updated order in the broker Order Book.',
+      raw: { httpStatus: response?.httpStatus ?? null, brokerResponse: response?.brokerPayload ?? null, brokerData: response?.data ?? null, orderBookVerified: false },
+    };
   }
   async cancelOrder(session: BrokerSession, orderId: string): Promise<BrokerOrderAck> {
     const d = await this.request('/rest/secure/angelbroking/order/v1/cancelOrder', session, (session.raw as any).apiKey, 'POST', { variety: 'NORMAL', orderid: orderId });
