@@ -19,11 +19,6 @@ class AppTheme {
       surfaceTint: Colors.transparent,
     ),
     fontFamily: 'Inter',
-    textTheme: ThemeData.light().textTheme.apply(
-      bodyColor: const Color(0xFF26364A),
-      displayColor: const Color(0xFF142236),
-      fontFamily: 'Inter',
-    ),
     textTheme: ThemeData.dark().textTheme.apply(
       bodyColor: const Color(0xFFDCE4EF),
       displayColor: const Color(0xFFEAF0F8),
@@ -79,7 +74,7 @@ class AppTheme {
     popupMenuTheme: PopupMenuThemeData(color: surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
     cardTheme: CardThemeData(color: surface, elevation: 0, surfaceTintColor: Colors.transparent, margin: const EdgeInsets.all(6), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
     dataTableTheme: DataTableThemeData(
-      headingRowColor: WidgetStatePropertyAll(Color(0xFF182332)),
+      headingRowColor: const WidgetStatePropertyAll(Color(0xFF182332)),
       dataRowColor: const WidgetStatePropertyAll(Colors.transparent),
       dividerThickness: 0.5,
       horizontalMargin: 12,
@@ -110,6 +105,11 @@ class AppTheme {
       error: Color(0xFFB9384B),
     ),
     fontFamily: 'Inter',
+    textTheme: ThemeData.light().textTheme.apply(
+      bodyColor: const Color(0xFF26364A),
+      displayColor: const Color(0xFF142236),
+      fontFamily: 'Inter',
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Color(0xFFF4F7FC), foregroundColor: Color(0xFF18263B),
       elevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent,
