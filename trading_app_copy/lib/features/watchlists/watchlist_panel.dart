@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import '../../core/api/api_client.dart';\nimport '../../core/api/trading_service.dart';
+import '../../core/api/api_client.dart';
+import '../../core/api/trading_service.dart';
 import 'watchlist_list_page.dart';
 
 class WatchlistPanel extends StatefulWidget {
@@ -16,7 +17,12 @@ class WatchlistPanel extends StatefulWidget {
 class _WatchlistPanelState extends State<WatchlistPanel> {
   bool _loading = true;
   String? _error;
-  String? _watchlistName;\n  String? _watchlistId;\n  List<Map<String, dynamic>> _instrumentResults = [];\n  bool _searchingInstruments = false;\n  Map<String, dynamic>? _editingSymbol;\n  Timer? _searchTimer;
+  String? _watchlistName;
+  String? _watchlistId;
+  List<Map<String, dynamic>> _instrumentResults = [];
+  bool _searchingInstruments = false;
+  Map<String, dynamic>? _editingSymbol;
+  Timer? _searchTimer;
   List<Map<String, dynamic>> _symbols = [];
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
