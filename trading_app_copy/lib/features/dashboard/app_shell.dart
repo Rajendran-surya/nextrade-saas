@@ -216,7 +216,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _topbar(bool wide, String name, String? avatarUrl) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final showBrand = screenWidth >= 1100;
-    final tickerWidth = screenWidth >= 1550 ? 500.0 : screenWidth >= 1300 ? 400.0 : 0.0;
+    final tickerWidth = screenWidth >= 1550 ? 500.0 : screenWidth >= 1180 ? 360.0 : 0.0;
     final logo = AppPreferences.instance.logoBytes;
     return Container(
       height: 72,
