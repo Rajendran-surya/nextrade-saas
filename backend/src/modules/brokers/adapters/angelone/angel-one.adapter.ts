@@ -199,8 +199,22 @@ export class AngelOneAdapter implements BrokerAdapter {
       for (const result of results) {
         if (result.status === 'fulfilled' && result.value) output.push(result.value);
         else if (result.status === 'rejected') {
-          failures.push(result.reason);
-          this.logger.warn(`Angel One quote request failed: ${result.reason?.message ?? 'Unknown broker error'}`);
+          const reason = result.reason;
+          failures.push(reason);
+          const response = typeof reason?.getResponse === 'function' ? reason.getResponse() : null;
+          const details = response && typeof response === 'object' ? response as Record<string, any> : {};
+          const brokerResponse = details.brokerResponse && typeof details.brokerResponse === 'object'
+            ? details.brokerResponse as Record<string, any>
+            : {};
+          const message = Array.isArray(details.message)
+            ? details.message.join('; ')
+            : details.message ?? reason?.message ?? 'Unknown broker error';
+          const errorCode = details.errorCode ?? brokerResponse.errorcode;
+          const httpStatus = details.httpStatus;
+          this.logger.warn(
+            `Angel One quote request failed${httpStatus ? ` (HTTP ${httpStatus})` : ''}` +
+            `${errorCode ? ` [${errorCode}]` : ''}: ${message}`,
+          );
         }
       }
     }
