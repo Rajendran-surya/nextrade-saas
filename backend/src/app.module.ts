@@ -17,6 +17,7 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { BrokerAccountsModule } from './modules/broker-accounts/broker-accounts.module';
+import { StaticIpModule } from './modules/static-ip/static-ip.module';
 import { TradingGroupsModule } from './modules/trading-groups/trading-groups.module';
 import { WatchlistsModule } from './modules/watchlists/watchlists.module';
 import { BrokersModule } from './modules/brokers/brokers.module';
@@ -47,6 +48,7 @@ import { HealthController } from './modules/health.controller';
     SubscriptionsModule,
     AuditModule,
     BrokerAccountsModule,
+    StaticIpModule,
     TradingGroupsModule,
     WatchlistsModule,
     BrokersModule,
