@@ -43,6 +43,29 @@ export class AngelOneAdapter implements BrokerAdapter {
     }
   }
 
+  private async getLegacyLtpData(session: BrokerSession, apiKey: string, instrument: { exchange: string; symbol: string; token: string }) {
+    // Production SmartAPI compatibility fallback for tokens rejected by Market Data API.
+    // This remains rate-limited and never manufactures a quote.
+    let release!: () => void;
+    const previous = this.marketDataQueue;
+    this.marketDataQueue = new Promise<void>((resolve) => { release = resolve; });
+    await previous;
+    try {
+      const waitMs = Math.max(0, 1000 - (Date.now() - this.lastMarketDataRequestAt));
+      if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+      this.lastMarketDataRequestAt = Date.now();
+      return await this.request(
+        '/rest/secure/angelbroking/order/v1/getLtpData',
+        session,
+        apiKey,
+        'POST',
+        { exchange: instrument.exchange, tradingsymbol: instrument.symbol, symboltoken: instrument.token },
+      );
+    } finally {
+      release();
+    }
+  }
+
   private async request(path: string, session: BrokerSession | null, apiKey: string, method = 'GET', body?: unknown, includeEnvelope = false) {
     const localIp = process.env.ANGELONE_CLIENT_LOCAL_IP ?? '';
     const publicIp = process.env.ANGELONE_CLIENT_PUBLIC_IP ?? '';
@@ -226,11 +249,23 @@ export class AngelOneAdapter implements BrokerAdapter {
         (exchangeTokens[item.exchange] ??= []).push(item.token);
       }
 
-      const response = await this.getMarketDataBatch(
-        session,
-        (session.raw as any).apiKey,
-        exchangeTokens,
-      );
+      let response: any = null;
+      let marketDataErrorCode: string | null = null;
+      try {
+        response = await this.getMarketDataBatch(
+          session,
+          (session.raw as any).apiKey,
+          exchangeTokens,
+        );
+      } catch (error: any) {
+        const errorResponse = typeof error?.getResponse === 'function' ? error.getResponse() : error?.response;
+        marketDataErrorCode = String(errorResponse?.errorCode ?? errorResponse?.errorcode ?? '');
+        if (marketDataErrorCode !== 'AB4030') throw error;
+        this.logger.warn(`Angel One Market Data API rejected token batch; trying official LTP endpoint per instrument ${JSON.stringify({
+          exchangeTokens, errorCode: marketDataErrorCode,
+        })}`);
+      }
+
       const fetched = Array.isArray(response?.fetched)
         ? response.fetched
         : Array.isArray(response)
@@ -243,13 +278,33 @@ export class AngelOneAdapter implements BrokerAdapter {
       }
 
       for (const requested of batch) {
-        const data = byToken.get(requested.token);
+        let data = byToken.get(requested.token);
+        if (!data && marketDataErrorCode === 'AB4030') {
+          try {
+            const legacy = await this.getLegacyLtpData(
+              session,
+              (session.raw as any).apiKey,
+              requested,
+            );
+            if (Number(legacy?.ltp) > 0) {
+              data = { ...legacy, ltp: legacy.ltp, source: 'GET_LTP_DATA' };
+            }
+          } catch (fallbackError: any) {
+            this.logger.warn(`Angel One production LTP fallback failed ${JSON.stringify({
+              exchange: requested.exchange,
+              tradingSymbol: requested.symbol,
+              instrumentToken: requested.token,
+              message: fallbackError?.message ?? 'Broker request failed',
+            })}`);
+          }
+        }
         const ltp = Number(data?.ltp);
         if (!Number.isFinite(ltp) || ltp <= 0) {
-          this.logger.warn(`Angel One Market Data API did not return a valid LTP ${JSON.stringify({
+          this.logger.warn(`Angel One did not return a valid LTP ${JSON.stringify({
             exchange: requested.exchange,
             tradingSymbol: requested.symbol,
             instrumentToken: requested.token,
+            marketDataErrorCode,
             unfetched: response?.unfetched ?? null,
           })}`);
           continue;
