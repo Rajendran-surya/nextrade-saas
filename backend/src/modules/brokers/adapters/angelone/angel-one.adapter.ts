@@ -13,7 +13,7 @@ export class AngelOneAdapter implements BrokerAdapter {
   readonly brokerCode = 'ANGELONE';
   private readonly logger = new Logger(AngelOneAdapter.name);
 
-  private async request(path: string, session: BrokerSession | null, apiKey: string, method = 'GET', body?: unknown) {
+  private async request(path: string, session: BrokerSession | null, apiKey: string, method = 'GET', body?: unknown, includeEnvelope = false) {
     const localIp = process.env.ANGELONE_CLIENT_LOCAL_IP ?? '';
     const publicIp = process.env.ANGELONE_CLIENT_PUBLIC_IP ?? '';
     const macAddress = (process.env.ANGELONE_MAC_ADDRESS ?? '').replace(/-/g, ':');
@@ -100,7 +100,9 @@ export class AngelOneAdapter implements BrokerAdapter {
         httpStatus: response.status, brokerResponse: payload,
       });
     }
-    return payload.data;
+    return includeEnvelope
+      ? { httpStatus: response.status, brokerPayload: redact(payload), data: payload.data }
+      : payload.data;
   }
 
   async authenticate(credentials: BrokerCredentials): Promise<BrokerSession> {
@@ -199,20 +201,14 @@ export class AngelOneAdapter implements BrokerAdapter {
     if (!session?.accessToken || !session.clientId || !(session.raw as any)?.apiKey) {
       throw new UnauthorizedException('Angel One account session is incomplete. Reconnect the broker account.');
     }
-    const profile = await this.getProfile(session);
-    if (String(profile.clientId).trim().toUpperCase() !== String(session.clientId).trim().toUpperCase()) {
-      throw new UnauthorizedException({
-        message: 'The authenticated Angel One client code does not match the configured broker account.',
-        expectedClientCode: '[REDACTED]', actualClientCode: '[REDACTED]',
-      });
-    }
     if (!Number.isInteger(quantity) || quantity <= 0) throw new BadRequestException('Angel One order quantity must be a positive whole number');
     if (!['BUY', 'SELL'].includes(transactionType)) throw new BadRequestException('Invalid Angel One transaction type');
     if (!['MARKET', 'LIMIT', 'STOPLOSS_LIMIT', 'STOPLOSS_MARKET'].includes(orderType)) throw new BadRequestException('Invalid Angel One order type');
     if (!['NSE', 'BSE', 'NFO', 'MCX', 'BFO'].includes(exchange)) throw new BadRequestException('Unsupported Angel One exchange');
     if (!['INTRADAY', 'DELIVERY', 'CARRYFORWARD'].includes(productType)) throw new BadRequestException('Unsupported Angel One product type');
 
-    // SmartAPI expects DELIVERY (not CNC) for cash-and-carry equity orders.
+    // Send the order once and immediately return Angel One's actual response.
+    // Order-book verification is a separate read and must not hide the placement response.
     const body = {
       variety: 'NORMAL',
       tradingsymbol: order.symbol,
@@ -230,48 +226,24 @@ export class AngelOneAdapter implements BrokerAdapter {
       stoploss: '0',
       ...(order.clientOrderId ? { ordertag: order.clientOrderId.slice(0, 20) } : {}),
     };
-    const d: any = await this.request(
+    const response: any = await this.request(
       '/rest/secure/angelbroking/order/v1/placeOrder',
-      session, (session.raw as any).apiKey, 'POST', body,
+      session, (session.raw as any).apiKey, 'POST', body, true,
     );
-    const brokerOrderId = String(d?.orderid ?? d?.orderId ?? '');
-    if (!/^\d{10,}$/.test(brokerOrderId)) {
-      throw new BadGatewayException({
-        message: 'Angel One did not return a valid broker order ID. Do not retry until the broker order book is checked.',
-        broker: 'ANGELONE', endpoint: BASE + '/rest/secure/angelbroking/order/v1/placeOrder',
-        brokerResponse: d ?? null,
-      });
-    }
-
-    // The API response is only an acknowledgement. Confirm the exact broker order
-    // against Angel One's own order book before reporting it as broker-confirmed.
-    let brokerOrder: BrokerOrder | undefined;
-    let lastOrderBookError: string | undefined;
-    for (const delay of [0, 500, 1200, 2200]) {
-      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-      try {
-        const rows = await this.getOrders(session);
-        brokerOrder = rows.find((row) => row.brokerOrderId === brokerOrderId);
-        if (brokerOrder) break;
-      } catch (error: any) {
-        lastOrderBookError = error?.message ?? 'Order book query failed';
-      }
-    }
-    if (!brokerOrder) {
-      this.logger.warn(`Angel One order acknowledgement not yet visible in order book ${JSON.stringify({
-        brokerOrderId, clientId: session.clientId, symbol: order.symbol, exchange,
-        orderBookError: lastOrderBookError ?? null,
-      })}`);
-      return {
-        brokerOrderId, clientOrderId: order.clientOrderId, status: 'BROKER_ACK_UNVERIFIED',
-        message: 'Angel One returned an order ID, but the order was not found in its Order Book during verification. Do not submit it again until you check the broker Order Book.',
-        raw: { placeOrderResponse: d, orderBookVerified: false, orderBookError: lastOrderBookError ?? null },
-      };
-    }
+    const data = response?.data;
+    const brokerOrderIdValue = data?.orderid ?? data?.orderId ?? null;
+    const brokerOrderId = brokerOrderIdValue == null ? undefined : String(brokerOrderIdValue);
     return {
-      brokerOrderId, clientOrderId: order.clientOrderId, status: 'BROKER_CONFIRMED',
-      message: `Order verified in Angel One Order Book with broker status: ${brokerOrder.brokerStatus}`,
-      raw: { placeOrderResponse: d, orderBookVerified: true, orderBookEntry: brokerOrder.raw },
+      brokerOrderId,
+      clientOrderId: order.clientOrderId,
+      status: 'BROKER_ACKNOWLEDGED',
+      message: response?.brokerPayload?.message ?? 'Angel One returned an HTTP success response. Check the broker Order Book for final order status.',
+      raw: {
+        httpStatus: response?.httpStatus ?? null,
+        brokerResponse: response?.brokerPayload ?? null,
+        brokerData: data ?? null,
+        orderBookVerified: false,
+      },
     };
   }
   async modifyOrder(session: BrokerSession, orderId: string, changes: any): Promise<BrokerOrderAck> {
