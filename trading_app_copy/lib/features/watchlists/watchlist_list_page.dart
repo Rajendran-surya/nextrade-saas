@@ -56,14 +56,47 @@ class _WatchlistListPageState extends ConsumerState<WatchlistListPage> {
     controller.dispose();
   }
 
-  Future<void> _addSymbol(Map<String, dynamic> watchlist) async {
+  Future<void> _editWatchlist(Map<String, dynamic> watchlist) async {
+    final controller = TextEditingController(text: watchlist['name']?.toString() ?? '');
+    final key = GlobalKey<FormState>();
+    final save = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Rename watchlist'),
+      content: Form(key: key, child: TextFormField(controller: controller, autofocus: true, decoration: const InputDecoration(labelText: 'Watchlist name'), validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Save')),
+      ],
+    ));
+    if (save == true) {
+      try { await _service.updateWatchlist(watchlist['id'].toString(), {'name': controller.text.trim()}); await _load(); }
+      catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e)))); }
+    }
+    controller.dispose();
+  }
+
+  Future<void> _deleteWatchlist(Map<String, dynamic> watchlist) async {
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Delete watchlist?'),
+      content: Text('Delete "${watchlist['name']}" and its saved symbols?'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+      ],
+    ));
+    if (yes == true) {
+      try { await _service.deleteWatchlist(watchlist['id'].toString()); await _load(); }
+      catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e)))); }
+    }
+  }
+
+  Future<void> _addSymbol(Map<String, dynamic> watchlist, {Map<String, dynamic>? editing}) async {
     final query = TextEditingController();
     List<dynamic> results = [];
     bool searching = false;
     String? searchError;
     await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
-        title: Text('Add symbol · ${watchlist['name'] ?? ''}'),
+        title: Text('${editing == null ? 'Add symbol' : 'Edit symbol'} · ${watchlist['name'] ?? ''}'),
         content: SizedBox(width: 520, child: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             Expanded(child: TextField(controller: query, autofocus: true, decoration: const InputDecoration(labelText: 'Search symbol or company name'), onSubmitted: (_) async {
@@ -89,7 +122,11 @@ class _WatchlistListPageState extends ConsumerState<WatchlistListPage> {
                 subtitle: Text('${item['exchange'] ?? ''} · ${item['name'] ?? ''} · Token ${item['instrumentToken'] ?? ''}'),
                 trailing: IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: () async {
                   try {
-                    await _service.addWatchlistSymbol(watchlist['id'].toString(), {'instrumentId': item['id']});
+                    if (editing == null) {
+                      await _service.addWatchlistSymbol(watchlist['id'].toString(), {'instrumentId': item['id']});
+                    } else {
+                      await _service.updateWatchlistSymbol(watchlist['id'].toString(), editing['id'].toString(), {'instrumentId': item['id']});
+                    }
                     if (dialogContext.mounted) Navigator.pop(dialogContext);
                     await _load();
                   } catch (e) { if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text(_message(e)))); }
@@ -119,6 +156,11 @@ class _WatchlistListPageState extends ConsumerState<WatchlistListPage> {
             return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: ExpansionTile(
               title: Text(w['name']?.toString() ?? ''),
               subtitle: Text('${syms.length} symbols'),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(tooltip: 'Rename watchlist', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _editWatchlist(w)),
+                IconButton(tooltip: 'Delete watchlist', icon: const Icon(Icons.delete_outline, size: 18), onPressed: () => _deleteWatchlist(w)),
+                const Icon(Icons.expand_more),
+              ]),
               children: [
                 Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => _addSymbol(w), icon: const Icon(Icons.add), label: const Text('Add symbol'))),
                 ...syms.map((raw) {
@@ -128,10 +170,13 @@ class _WatchlistListPageState extends ConsumerState<WatchlistListPage> {
                     dense: true,
                     title: Text(instrument['tradingSymbol']?.toString() ?? row['symbol']?.toString() ?? instrument['symbol']?.toString() ?? ''),
                     subtitle: Text('${instrument['exchange'] ?? row['exchange'] ?? ''} · ${instrument['name'] ?? ''}'),
-                    trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () async {
-                      try { await _service.removeWatchlistSymbol(row['id'].toString()); await _load(); }
-                      catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e)))); }
-                    }),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(tooltip: 'Replace symbol', icon: const Icon(Icons.edit_outlined), onPressed: () => _addSymbol(w, editing: row)),
+                      IconButton(tooltip: 'Remove symbol', icon: const Icon(Icons.delete_outline), onPressed: () async {
+                        try { await _service.removeWatchlistSymbol(row['id'].toString()); await _load(); }
+                        catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e)))); }
+                      }),
+                    ]),
                   );
                 }),
               ],
