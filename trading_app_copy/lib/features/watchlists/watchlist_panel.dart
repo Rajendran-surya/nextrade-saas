@@ -225,20 +225,24 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     final submitted = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => Dialog(
-        insetPadding: const EdgeInsets.all(18),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 760),
-          child: OrderPopup(
+      builder: (dialogContext) {
+        final screen = MediaQuery.of(dialogContext).size;
+        return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          child: SizedBox(
+            width: screen.width >= 700 ? 650 : screen.width - 40,
+            height: screen.height * .88,
+            child: OrderPopup(
             symbol: item['symbol'].toString(),
             exchange: item['exchange'].toString(),
             side: side,
             groupId: widget.groupId!,
             childAccounts: widget.childAccounts,
             defaultPrice: (item['ltp'] as num?)?.toDouble(),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     if (submitted == true && mounted) {
       widget.onOrderSubmitted?.call();
