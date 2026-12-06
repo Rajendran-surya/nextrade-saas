@@ -49,6 +49,17 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   }
   List<dynamic> _list(dynamic value) => value is List ? value : <dynamic>[];
 
+  Future<(dynamic, String?)> _safeGet(String path, {Map<String, dynamic>? query}) async {
+    try {
+      final response = await ApiClient.instance.get(path, queryParameters: query);
+      return (_unwrap(response.data), null);
+    } on DioException catch (error) {
+      return (null, _message(error));
+    } catch (error) {
+      return (null, error.toString());
+    }
+  }
+
   Future<void> _load({bool silent = false}) async {
     if (_loadInFlight) { _refreshPending = true; return; }
     if (mounted && !silent) setState(() { _loading = true; _error = null; });
@@ -59,13 +70,19 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     _loadInFlight = true;
     try {
       final results = await Future.wait([
-        ApiClient.instance.get('/api/v1/executions/live-activity', queryParameters: {'groupId': widget.groupId}),
-        ApiClient.instance.get('/api/v1/executions', queryParameters: {'groupId': widget.groupId}),
-        ApiClient.instance.get('/api/v1/executions/orders'),
+        _safeGet('/api/v1/executions/live-activity', query: {'groupId': widget.groupId}),
+        _safeGet('/api/v1/executions', query: {'groupId': widget.groupId}),
+        _safeGet('/api/v1/executions/orders'),
       ]);
-      final live = _unwrap(results[0].data);
-      final execs = _unwrap(results[1].data);
-      final storedOrders = _unwrap(results[2].data);
+      final live = results[0].$1;
+      final execs = results[1].$1;
+      final storedOrders = results[2].$1;
+      final requestErrors = <Map<String, dynamic>>[];
+      const requestNames = ['Live broker activity', 'Executions', 'NexTrade order records'];
+      for (var i = 0; i < results.length; i++) {
+        final message = results[i].$2;
+        if (message != null) requestErrors.add({'api': requestNames[i], 'message': message});
+      }
       if (!mounted) return;
       setState(() {
         _orders = _list(live is Map ? live['orders'] : null);
@@ -76,10 +93,15 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         _funds = _list(live is Map ? live['funds'] : null);
         _executions = _list(execs);
         _realizedPnl = (live is Map ? live['realizedPnl'] : 0) is num ? ((live is Map ? live['realizedPnl'] : 0) as num).toDouble() : 0;
-        _apiErrors = _list(live is Map ? live['apiErrors'] : null);
+        _apiErrors = [
+          ..._list(live is Map ? live['apiErrors'] : null),
+          ...requestErrors,
+        ];
         _disconnectedAccounts = _list(live is Map ? live['disconnectedAccounts'] : null);
         _loading = false;
-        _error = null;
+        _error = requestErrors.length == results.length
+            ? 'Trading activity APIs are unavailable. Check the backend connection and try again.'
+            : null;
       });
     } on DioException catch (error) {
       if (mounted) setState(() { _error = _message(error); _loading = false; });
