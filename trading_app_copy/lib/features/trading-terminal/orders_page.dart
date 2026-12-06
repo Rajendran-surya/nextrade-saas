@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/api/trading_service.dart';
@@ -46,6 +47,29 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
+  Future<void> _showBrokerResponse(dynamic raw, {required String action}) async {
+    final payload = _unwrap(raw);
+    final data = payload is Map ? Map<String, dynamic>.from(payload) : <String, dynamic>{'response': payload};
+    final brokerResponse = data['brokerResponse'] ?? data;
+    final pretty = const JsonEncoder.withIndent('  ').convert(brokerResponse);
+    if (!mounted) return;
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text('Angel One · $action response'),
+      content: SizedBox(width: 520, child: SingleChildScrollView(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text('Status: ${data['status'] ?? 'RESPONSE_RECEIVED'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          if (data['message'] != null) ...[const SizedBox(height: 6), Text(data['message'].toString())],
+          if (data['brokerOrderId'] != null) ...[const SizedBox(height: 6), SelectableText('Broker order ID: ${data['brokerOrderId']}')],
+          const SizedBox(height: 12), const Text('Raw broker response', style: TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6), SelectableText(pretty, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+          const SizedBox(height: 8),
+          const Text('This is the broker API acknowledgement. Refresh the broker Order Book to confirm the final order status.', style: TextStyle(fontSize: 11)),
+        ],
+      ))),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+    ));
+  }
+
   Future<void> _modify(Map<String, dynamic> order) async {
     final quantity = TextEditingController(text: order['quantity']?.toString() ?? '1');
     final price = TextEditingController(text: order['price']?.toString() ?? '');
@@ -66,8 +90,8 @@ class _OrdersPageState extends State<OrdersPage> {
       try {
         final payload = <String, dynamic>{'quantity': int.parse(quantity.text)};
         if (price.text.trim().isNotEmpty) payload['price'] = double.parse(price.text.trim());
-        await _service.modifyBrokerOrder(order['id'].toString(), payload);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Modify request sent to broker. Refresh to verify status.')));
+        final response = await _service.modifyBrokerOrder(order['id'].toString(), payload);
+        await _showBrokerResponse(response, action: 'Modify');
         await _load();
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
@@ -88,8 +112,8 @@ class _OrdersPageState extends State<OrdersPage> {
     ));
     if (yes == true) {
       try {
-        await _service.cancelBrokerOrder(order['id'].toString());
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cancel request sent. Refresh to verify final broker status.')));
+        final response = await _service.cancelBrokerOrder(order['id'].toString());
+        await _showBrokerResponse(response, action: 'Cancel');
         await _load();
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
