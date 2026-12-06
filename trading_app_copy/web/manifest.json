@@ -1,11 +1,11 @@
 {
-    "name": "trading_app",
-    "short_name": "trading_app",
+    "name": "NexTrade | Multi-Broker Trading",
+    "short_name": "NexTrade",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#080E19",
+    "theme_color": "#080E19",
+    "description": "Professional multi-broker trading workspace",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
