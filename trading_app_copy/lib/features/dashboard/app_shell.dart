@@ -103,8 +103,11 @@ class _AppShellState extends ConsumerState<AppShell> {
             Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : _active == 'Trading groups' ? const TradingGroupsPage() : (_active == 'Broker connections') ? const BrokerAccountListPage() : _active == 'Server & Static IP' ? const StaticIpPage() : _active == 'Settings' ? const PlatformSettingsPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
           ])),
         ]),
-        Positioned(right: 20, bottom: 88, child: _WhatsAppShortcut()),
-        Positioned(right: 20, bottom: 20, child: _ChatAssistantButton(onNavigate: (page) => setState(() => _active = page))),
+        Positioned(right: 20, bottom: 20, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+          const _WhatsAppShortcut(),
+          const SizedBox(height: 12),
+          _ChatAssistantButton(onNavigate: (page) => setState(() => _active = page)),
+        ])),
       ]),
     );
   }
@@ -354,7 +357,35 @@ class _ResourcePageState extends State<ResourcePage> {
   @override void initState() { super.initState(); _load(); }
   @override void didUpdateWidget(covariant ResourcePage oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.endpoint != widget.endpoint) _load(); }
   Future<void> _load() async { setState(() { _loading = true; _error = null; }); try { final res = await ApiClient.instance.get(widget.endpoint); final list = _listFrom(res.data); if (mounted) setState(() { _items = list; _loading = false; }); } on DioException catch (e) { if (mounted) setState(() { _error = _errorMessage(e); _loading = false; }); } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); } }
-  @override Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(24), children: [Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.title, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)), const SizedBox(height: 5), Text('Connected resource · ${widget.endpoint}', style: const TextStyle(color: _muted, fontSize: 11))])), OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: _muted, side: const BorderSide(color: _line))) ]), const SizedBox(height: 20), if (_loading) const Center(child: Padding(padding: EdgeInsets.all(50), child: CircularProgressIndicator(color: _blue))) else if (_error != null) _errorCard(_error!) else if (_items.isEmpty) _emptyCard(widget.title) else ..._items.map((item) => _ResourceTile(data: item)),]);
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, page) {
+    final narrow = page.maxWidth < 520;
+    return ListView(
+      padding: EdgeInsets.all(narrow ? 14 : 24),
+      children: [
+        LayoutBuilder(builder: (context, c) {
+          final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: narrow ? 21 : 24, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 5),
+            Text('Connected resource · ${widget.endpoint}', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: _muted, fontSize: 11)),
+          ]);
+          final refresh = OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16),
+            label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: _muted, side: const BorderSide(color: _line)));
+          if (c.maxWidth < 520) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            heading, const SizedBox(height: 10), Align(alignment: Alignment.centerLeft, child: refresh),
+          ]);
+          return Row(children: [Expanded(child: heading), refresh]);
+        }),
+        const SizedBox(height: 20),
+        if (_loading) const Center(child: Padding(padding: EdgeInsets.all(50), child: CircularProgressIndicator(color: _blue)))
+        else if (_error != null) _errorCard(_error!)
+        else if (_items.isEmpty) _emptyCard(widget.title)
+        else ..._items.map((item) => _ResourceTile(data: item)),
+      ],
+    );
+  });
 }
 
 class _MetricCard extends StatelessWidget {
