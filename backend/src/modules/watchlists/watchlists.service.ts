@@ -70,6 +70,31 @@ export class WatchlistsService {
     });
   }
 
+  async updateSymbol(watchlistId: string, watchlistSymbolId: string, instrumentId: string, tenantId: string) {
+    await this.findOne(watchlistId, tenantId);
+    const existing = await this.prisma.watchlistSymbols.findFirst({
+      where: { id: watchlistSymbolId, watchlistId, tenantId },
+    });
+    if (!existing) throw new NotFoundException('Watchlist symbol not found');
+    const instrument = await this.prisma.instruments.findFirst({
+      where: { id: instrumentId, isActive: true },
+    });
+    if (!instrument) throw new NotFoundException('Active instrument not found');
+    const duplicate = await this.prisma.watchlistSymbols.findFirst({
+      where: {
+        watchlistId,
+        id: { not: watchlistSymbolId },
+        OR: [{ instrumentId }, { symbol: instrument.symbol, exchange: instrument.exchange }],
+      },
+    });
+    if (duplicate) throw new ConflictException('Instrument already exists in this watchlist');
+    return this.prisma.watchlistSymbols.update({
+      where: { id: watchlistSymbolId },
+      data: { instrumentId, symbol: instrument.symbol, exchange: instrument.exchange, instrumentToken: instrument.instrumentToken },
+      include: { instrument: true },
+    });
+  }
+
   async removeSymbol(watchlistSymbolId: string, tenantId: string) {
     const symbol = await this.prisma.watchlistSymbols.findFirst({
       where: { id: watchlistSymbolId, tenantId, watchlist: { tenantId } },
