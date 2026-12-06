@@ -19,6 +19,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
     tenantId: string;
     tokens: Map<string, string>;
     subscribers: Set<(tick: Record<string, unknown>) => void>;
+    statusSubscribers: Set<(status: Record<string, unknown>) => void>;
     socket?: WebSocket;
     heartbeat?: NodeJS.Timeout;
     reconnect?: NodeJS.Timeout;
@@ -224,7 +225,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
    * Fan out a single authenticated Angel One SmartAPI stream to all terminal
    * sessions for the same broker account. No REST polling is used for ticks.
    */
-  async subscribeIndexTicks(tenantId: string, onTick: (tick: Record<string, unknown>) => void): Promise<() => void> {
+  async subscribeIndexTicks(tenantId: string, onTick: (tick: Record<string, unknown>) => void, onStatus?: (status: Record<string, unknown>) => void): Promise<() => void> {
     const account = await this.prisma.brokerAccounts.findFirst({
       where: {
         tenantId, deletedAt: null, authStatus: 'AUTHENTICATED',
@@ -255,18 +256,21 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
         tenantId,
         tokens: new Map([[nifty.instrumentToken, 'NIFTY'], [bankNifty.instrumentToken, 'BANKNIFTY']]),
         subscribers: new Set(),
+        statusSubscribers: new Set(),
         connecting: false,
         stopped: false,
       };
       this.indexStreams.set(account.id, state);
     }
     state.subscribers.add(onTick);
+    if (onStatus) state.statusSubscribers.add(onStatus);
     if (!state.socket && !state.connecting && !state.reconnect) void this.connectIndexStream(account.id, state);
 
     return () => {
       const current = this.indexStreams.get(account.id);
       if (!current) return;
       current.subscribers.delete(onTick);
+      if (onStatus) current.statusSubscribers.delete(onStatus);
       if (current.subscribers.size === 0) {
         current.stopped = true;
         if (current.heartbeat) clearInterval(current.heartbeat);
@@ -275,6 +279,16 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
         this.indexStreams.delete(account.id);
       }
     };
+  }
+
+
+  private notifyIndexStreamStatus(
+    state: { statusSubscribers: Set<(status: Record<string, unknown>) => void> },
+    status: Record<string, unknown>,
+  ) {
+    for (const subscriber of state.statusSubscribers) {
+      try { subscriber(status); } catch { /* A disconnected UI must not interrupt the broker feed. */ }
+    }
   }
 
   private async connectIndexStream(accountId: string, state: {
@@ -289,6 +303,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
   }) {
     if (state.stopped || state.connecting || state.subscribers.size === 0) return;
     state.connecting = true;
+    this.notifyIndexStreamStatus(state, { status: 'CONNECTING', message: 'Connecting to Angel One market feed' });
     try {
       const live = await this.brokerAccounts.getLiveSession(accountId, state.tenantId);
       const apiKey = String(live.session.raw?.apiKey ?? '');
@@ -318,6 +333,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
         state.heartbeat = setInterval(() => {
           if (socket.readyState === WebSocket.OPEN) socket.send('ping');
         }, 25000);
+        this.notifyIndexStreamStatus(state, { status: 'LIVE', message: 'Angel One live index feed connected' });
         this.logger.log(`Angel One index stream connected for account ${accountId}`);
       });
 
@@ -353,9 +369,11 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
       });
 
       socket.addEventListener('error', () => {
+        this.notifyIndexStreamStatus(state, { status: 'RECONNECTING', message: 'Angel One feed interrupted; reconnecting' });
         this.logger.warn(`Angel One index stream transport error for account ${accountId}`);
       });
       socket.addEventListener('close', () => {
+        this.notifyIndexStreamStatus(state, { status: 'RECONNECTING', message: 'Angel One feed disconnected; reconnecting' });
         if (state.heartbeat) clearInterval(state.heartbeat);
         state.heartbeat = undefined;
         state.socket = undefined;
@@ -369,6 +387,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
       });
     } catch (error: any) {
       state.connecting = false;
+      this.notifyIndexStreamStatus(state, { status: 'RECONNECTING', message: 'Unable to establish live feed; retrying connection' });
       this.logger.error(`Unable to establish Angel One index stream: ${error?.message ?? error}`);
       if (!state.stopped && state.subscribers.size > 0) {
         state.reconnect = setTimeout(() => {
