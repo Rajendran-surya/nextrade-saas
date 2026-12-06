@@ -90,9 +90,9 @@ class _OrderPopupState extends State<OrderPopup> {
             '\\n\\nAccepted means the broker returned an order ID; it does not mean the order was filled. Check Orders for COMPLETE or REJECTED.';
       });
     } on DioException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_errorMessage(error))));
+      if (mounted) setState(() => _resultText = 'BROKER REQUEST FAILED\\n${_errorMessage(error)}\\n\\nNo successful acknowledgement was received. Check the Angel One order book before retrying.');
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      if (mounted) setState(() => _resultText = 'ORDER REQUEST ERROR\\n$error\\n\\nCheck the Angel One order book before retrying.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
