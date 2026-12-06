@@ -168,15 +168,36 @@ export class AngelOneAdapter implements BrokerAdapter {
     return (d ?? []).map((x: any) => ({ brokerTradeId: String(x.tradeid), orderId: String(x.orderid), symbol: x.tradingsymbol, exchange: x.exchange, transactionType: x.transactiontype, quantity: Number(x.quantity), price: Number(x.price), tradedAt: new Date(x.filltime ?? Date.now()), raw: x }));
   }
   async getQuotes(session: BrokerSession, symbols: string[]): Promise<BrokerQuote[]> {
-    const tokens = symbols.map((v) => v.split('|')).filter((v) => v.length >= 3);
+    const tokens = symbols.map((value) => value.split('|')).filter((value) => value.length >= 3);
     const output: BrokerQuote[] = [];
-    for (const [exchange, symbol, token] of tokens) {
-      const response: any = await this.request('/rest/secure/angelbroking/order/v1/getLtpData', session, (session.raw as any).apiKey, 'POST', { exchange, tradingsymbol: symbol, symboltoken: token });
-      const d = Array.isArray(response) ? response[0] : response;
-      if (d && Number.isFinite(Number(d.ltp))) output.push({ symbol, exchange, ltp: Number(d.ltp), bid: 0, ask: 0, change: 0, changePercent: 0, timestamp: new Date(), raw: d });
+    // Limit concurrency to five requests to improve latency without flooding SmartAPI.
+    for (let offset = 0; offset < tokens.length; offset += 5) {
+      const batch = tokens.slice(offset, offset + 5);
+      const results = await Promise.allSettled(batch.map(async ([exchange, symbol, token]) => {
+        const response: any = await this.request(
+          '/rest/secure/angelbroking/order/v1/getLtpData',
+          session,
+          (session.raw as any).apiKey,
+          'POST',
+          { exchange, tradingsymbol: symbol, symboltoken: token },
+        );
+        const data: any = Array.isArray(response) ? response[0] : response;
+        if (!data || !Number.isFinite(Number(data.ltp))) return null;
+        return {
+          symbol, exchange, ltp: Number(data.ltp), bid: 0, ask: 0,
+          change: 0, changePercent: 0, timestamp: new Date(), raw: data,
+        } as BrokerQuote;
+      }));
+      for (const result of results) {
+        if (result.status === 'fulfilled' && result.value) output.push(result.value);
+        else if (result.status === 'rejected') {
+          this.logger.warn(`Angel One quote request failed: ${result.reason?.message ?? 'Unknown broker error'}`);
+        }
+      }
     }
     return output;
   }
+
   async getCandles(session: BrokerSession, symbolToken: string, exchange: string, interval: string, fromDate: string, toDate: string): Promise<BrokerCandle[]> {
     const data: any = await this.request('/rest/secure/angelbroking/historical/v1/getCandleData', session, (session.raw as any).apiKey, 'POST', {
       exchange, symboltoken: symbolToken, interval, fromdate: fromDate, todate: toDate,
