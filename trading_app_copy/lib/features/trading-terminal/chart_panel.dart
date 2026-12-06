@@ -90,11 +90,20 @@ class _ChartPanelState extends State<ChartPanel> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select a trading group before placing a live order')));
       return;
     }
-    showDialog<void>(context: context, barrierDismissible: false, builder: (_) => Dialog(
-      insetPadding: const EdgeInsets.all(20),
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520, maxHeight: 760),
-        child: OrderPopup(symbol: widget.symbol, exchange: widget.exchange, side: side, groupId: widget.groupId!)),
-    ));
+    var dragOffset = Offset.zero;
+    showDialog<void>(context: context, barrierDismissible: false, builder: (dialogContext) =>
+      StatefulBuilder(builder: (context, setDialogState) => Transform.translate(
+        offset: dragOffset,
+        child: Dialog(
+          insetPadding: const EdgeInsets.all(20),
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520, maxHeight: 760),
+            child: OrderPopup(
+              symbol: widget.symbol, exchange: widget.exchange, side: side, groupId: widget.groupId!,
+              onDragUpdate: (delta) => setDialogState(() => dragOffset += delta),
+            )),
+        ),
+      )),
+    );
   }
 
   @override
