@@ -64,6 +64,7 @@ class _OrderPopupState extends State<OrderPopup> {
       var brokerConfirmed = 0;
       var rejected = 0;
       var pending = 0;
+      var brokerAccepted = 0;
       for (final item in results) {
         if (item is! Map) { lines.add(item.toString()); continue; }
         final account = (item['accountName'] ?? item['accountId'] ?? 'Broker account').toString();
@@ -71,7 +72,11 @@ class _OrderPopupState extends State<OrderPopup> {
         final orderId = item['brokerOrderId']?.toString();
         final message = (item['message'] ?? '').toString();
         final response = item['brokerResponse'];
-        if (status == 'BROKER_CONFIRMED' && orderId != null && orderId.isNotEmpty) {
+        final brokerPayload = response is Map ? response['brokerResponse'] : null;
+        final brokerSuccess = brokerPayload is Map && brokerPayload['status'] == true;
+        final accepted = (status == 'BROKER_ACKNOWLEDGED' || status == 'BROKER_ACCEPTED' || status == 'BROKER_CONFIRMED') && brokerSuccess && orderId != null && orderId.isNotEmpty;
+        if (accepted) {
+          brokerAccepted++;
           brokerConfirmed++;
           lines.add('BROKER CONFIRMED · $account\nAngel One order ID: $orderId\n$message');
           if (response != null) lines.add('Actual broker response: $response');
@@ -85,6 +90,23 @@ class _OrderPopupState extends State<OrderPopup> {
           lines.add('ANGEL ONE RESPONSE RECEIVED · $account\nStatus: $status${orderId == null || orderId.isEmpty ? '' : '\nAngel One order ID: $orderId'}\n${message.isEmpty ? 'Broker response received. Verify the order in Angel One Order Book before retrying.' : message}');
           if (response != null) lines.add('Actual Angel One HTTP response: $response');
         }
+      }
+      if (brokerAccepted > 0 && rejected == 0 && pending == 0 && brokerAccepted == results.length && results.isNotEmpty) {
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.showSnackBar(SnackBar(
+          duration: const Duration(milliseconds: 2600),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF116B43),
+          content: Row(children: [
+            TweenAnimationBuilder<double>(tween: Tween(begin: 0.0, end: 1.0), duration: const Duration(milliseconds: 650), builder: (context, value, child) => Transform.translate(offset: Offset(0, -18 * value), child: Opacity(opacity: value, child: child)), child: const Text('🚀', style: TextStyle(fontSize: 25))),
+            const SizedBox(width: 12),
+            const Expanded(child: Text('Order placed successfully!', style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white))),
+            const Icon(Icons.check_circle, color: Colors.white),
+          ]),
+        ));
+        await Future.delayed(const Duration(milliseconds: 2600));
+        if (mounted) Navigator.of(context).pop();
+        return;
       }
       setState(() {
         _resultText = 'ANGEL ONE RESPONSE  ·  Broker confirmed $brokerConfirmed  ·  Not verified $pending  ·  Failed $rejected'
