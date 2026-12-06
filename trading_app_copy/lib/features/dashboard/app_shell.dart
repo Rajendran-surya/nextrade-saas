@@ -104,7 +104,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ])),
         ]),
         Positioned(right: 20, bottom: 20, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-          const _WhatsAppShortcut(),
+          _WhatsAppShortcut(),
           const SizedBox(height: 12),
           _ChatAssistantButton(onNavigate: (page) => setState(() => _active = page)),
         ])),
