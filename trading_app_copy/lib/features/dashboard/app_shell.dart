@@ -342,7 +342,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         IconButton(tooltip: 'Profile settings', onPressed: _editProfile, icon: const Icon(Icons.manage_accounts_outlined)),
         CircleAvatar(
           radius: 16,
-          backgroundColor: _panel2,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
           foregroundImage: avatarUrl != null && avatarUrl.startsWith('https://') ? NetworkImage(avatarUrl) : avatarUrl != null && avatarUrl.startsWith('data:image/') ? MemoryImage(base64Decode(avatarUrl.split(',').last)) : null,
           child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: const TextStyle(color: _gold, fontSize: 12)),
         ),
@@ -380,14 +380,14 @@ class _OverviewPageState extends State<OverviewPage> {
               Text('Your trading infrastructure at a glance', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
             ]);
             final refresh = OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16),
-              label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: _muted, side: const BorderSide(color: _line)));
+              label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant, side: BorderSide(color: Theme.of(context).dividerColor)));
             if (c.maxWidth < 520) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               heading, const SizedBox(height: 10), Align(alignment: Alignment.centerLeft, child: refresh),
             ]);
             return Row(children: [Expanded(child: heading), refresh]);
           }),
           const SizedBox(height: 22),
-          if (_loading) const LinearProgressIndicator(minHeight: 2, color: _blue, backgroundColor: _line)
+          if (_loading) LinearProgressIndicator(minHeight: 2, color: _blue, backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest)
           else if (_error != null) _errorCard(_error!)
           else const SizedBox.shrink(),
           LayoutBuilder(builder: (context, c) {
@@ -422,8 +422,8 @@ class _OverviewPageState extends State<OverviewPage> {
           const SizedBox(height: 18),
           _Panel(title: 'Quick access', child: _QuickAccess(onSelect: widget.onNavigate)),
           const SizedBox(height: 20),
-          const Text('Data shown here is fetched from your connected backend. Live market prices and broker execution require configured provider credentials.',
-            style: TextStyle(color: _muted, fontSize: 10)),
+          Text('Data shown here is fetched from your connected backend. Live market prices and broker execution require configured provider credentials.',
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11, height: 1.4)),
         ],
       ),
     );
@@ -448,10 +448,10 @@ class _ResourcePageState extends State<ResourcePage> {
               style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: narrow ? 21 : 24, fontWeight: FontWeight.w900)),
             const SizedBox(height: 5),
             Text('Connected resource · ${widget.endpoint}', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: _muted, fontSize: 11)),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11, height: 1.35)),
           ]);
           final refresh = OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16),
-            label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: _muted, side: const BorderSide(color: _line)));
+            label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant, side: BorderSide(color: Theme.of(context).dividerColor)));
           if (c.maxWidth < 520) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             heading, const SizedBox(height: 10), Align(alignment: Alignment.centerLeft, child: refresh),
           ]);
@@ -523,7 +523,7 @@ class _StatusList extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 5),
           child: Row(
             children: [
-              Expanded(child: Text(entry.key, style: const TextStyle(color: _muted, fontSize: 11))),
+              Expanded(child: Text(entry.key, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.w500))),
               Icon(failed ? Icons.warning_amber_rounded : Icons.check_circle, color: failed ? _gold : _green, size: 14),
               const SizedBox(width: 6),
               Text(failed ? 'Check API' : 'Connected', style: TextStyle(color: failed ? _gold : _green, fontSize: 10)),
