@@ -24,6 +24,8 @@ class _ChartPanelState extends State<ChartPanel> {
   String _interval = 'FIVE_MINUTE';
   Map<String, dynamic> _quote = {};
   List<Map<String, dynamic>> _candles = [];
+  final TransformationController _chartTransform = TransformationController();
+  double _zoom = 1;
 
   @override
   void initState() {
@@ -40,7 +42,13 @@ class _ChartPanelState extends State<ChartPanel> {
     }
   }
   @override
-  void dispose() { _quoteTimer?.cancel(); super.dispose(); }
+  void dispose() { _quoteTimer?.cancel(); _chartTransform.dispose(); super.dispose(); }
+
+  void _setZoom(double value) {
+    _zoom = value.clamp(1.0, 5.0);
+    _chartTransform.value = Matrix4.identity()..scale(_zoom);
+    setState(() {});
+  }
 
   dynamic _unwrap(dynamic value) {
     if (value is Map && value.containsKey('data')) return _unwrap(value['data']);
@@ -82,8 +90,11 @@ class _ChartPanelState extends State<ChartPanel> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select a trading group before placing a live order')));
       return;
     }
-    showModalBottomSheet(context: context, isScrollControlled: true,
-      builder: (_) => OrderPopup(symbol: widget.symbol, exchange: widget.exchange, side: side, groupId: widget.groupId!));
+    showDialog<void>(context: context, barrierDismissible: false, builder: (_) => Dialog(
+      insetPadding: const EdgeInsets.all(20),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520, maxHeight: 760),
+        child: OrderPopup(symbol: widget.symbol, exchange: widget.exchange, side: side, groupId: widget.groupId!)),
+    ));
   }
 
   @override
@@ -137,6 +148,9 @@ class _ChartPanelState extends State<ChartPanel> {
         const SizedBox(height: 12),
         Row(children: [
           const Expanded(child: Text('PRICE ACTION', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 1.1))),
+          IconButton(tooltip: 'Zoom out', visualDensity: VisualDensity.compact, onPressed: _zoom <= 1 ? null : () => _setZoom(_zoom - .5), icon: const Icon(Icons.remove_circle_outline, size: 18)),
+          IconButton(tooltip: 'Reset zoom', visualDensity: VisualDensity.compact, onPressed: _zoom == 1 ? null : () => _setZoom(1), icon: const Icon(Icons.center_focus_strong, size: 17)),
+          IconButton(tooltip: 'Zoom in', visualDensity: VisualDensity.compact, onPressed: _zoom >= 5 ? null : () => _setZoom(_zoom + .5), icon: const Icon(Icons.add_circle_outline, size: 18)),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(color: cs.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(20)),
@@ -175,7 +189,11 @@ class _ChartPanelState extends State<ChartPanel> {
                   if (_candleError != null) TextButton.icon(onPressed: _loadCandles, icon: const Icon(Icons.refresh, size: 16), label: const Text('Retry')),
                 ]),
               ))
-            : CustomPaint(painter: _CandlestickPainter(_candles), child: const SizedBox.expand()),
+            : InteractiveViewer(
+                transformationController: _chartTransform,
+                minScale: 1, maxScale: 5, panEnabled: true, scaleEnabled: true,
+                child: CustomPaint(painter: _CandlestickPainter(_candles), child: const SizedBox.expand()),
+              ),
         )),
         if (widget.canTrade) ...[
           const SizedBox(height: 10),
