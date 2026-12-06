@@ -143,12 +143,9 @@ class _ChartPanelState extends State<ChartPanel> {
         Container(
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(17),
-            gradient: LinearGradient(
-              colors: [cs.primary.withValues(alpha: .13), cs.surfaceContainerHighest.withValues(alpha: .75)],
-              begin: Alignment.topLeft, end: Alignment.bottomRight,
-            ),
-            border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .55)),
+            color: cs.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .65)),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
