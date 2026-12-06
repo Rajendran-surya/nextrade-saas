@@ -32,11 +32,13 @@ export class MarketDataGateway implements OnGatewayConnection, OnGatewayDisconne
       if (!payload.sub || !tenantId) throw new Error('The session does not contain a valid tenant identity');
       client.data.tenantId = tenantId;
       client.data.userId = String(payload.sub);
-      const unsubscribe = await this.marketData.subscribeIndexTicks(tenantId, (tick) => {
-        if (client.connected) client.emit('market.tick', tick);
-      });
+      const unsubscribe = await this.marketData.subscribeIndexTicks(
+        tenantId,
+        (tick) => { if (client.connected) client.emit('market.tick', tick); },
+        (status) => { if (client.connected) client.emit('market.status', status); },
+      );
       client.data.unsubscribeMarketData = unsubscribe;
-      client.emit('market.status', { status: 'LIVE', provider: 'ANGELONE', message: 'Live index stream connected' });
+      client.emit('market.status', { status: 'CONNECTING', provider: 'ANGELONE', message: 'Opening live index feed' });
     } catch (error: any) {
       client.emit('market.status', {
         status: 'UNAVAILABLE',
