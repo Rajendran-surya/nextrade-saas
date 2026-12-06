@@ -4,7 +4,8 @@ import '../../core/api/api_client.dart';
 
 class ActivityPanel extends StatefulWidget {
   final String? groupId;
-  const ActivityPanel({super.key, required this.groupId});
+  final ValueListenable<int>? refreshSignal;
+  const ActivityPanel({super.key, required this.groupId, this.refreshSignal});
   @override
   State<ActivityPanel> createState() => _ActivityPanelState();
 }
@@ -24,11 +25,12 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   double _realizedPnl = 0;
 
   @override
-  void initState() { super.initState(); _tabController = TabController(length: 7, vsync: this); _load(); }
+  void initState() { super.initState(); _tabController = TabController(length: 7, vsync: this); widget.refreshSignal?.addListener(_onRefreshSignal); _load(); }
+  void _onRefreshSignal() { if (mounted) _load(silent: true); }
   @override
-  void didUpdateWidget(covariant ActivityPanel oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.groupId != widget.groupId) _load(); }
+  void didUpdateWidget(covariant ActivityPanel oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.groupId != widget.groupId) _load(); if (oldWidget.refreshSignal != widget.refreshSignal) { oldWidget.refreshSignal?.removeListener(_onRefreshSignal); widget.refreshSignal?.addListener(_onRefreshSignal); } }
   @override
-  void dispose() { _tabController.dispose(); super.dispose(); }
+  void dispose() { widget.refreshSignal?.removeListener(_onRefreshSignal); _tabController.dispose(); super.dispose(); }
 
   dynamic _unwrap(dynamic value) {
     if (value is Map && value.containsKey('data')) return _unwrap(value['data']);
@@ -36,8 +38,8 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   }
   List<dynamic> _list(dynamic value) => value is List ? value : <dynamic>[];
 
-  Future<void> _load() async {
-    if (mounted) setState(() { _loading = true; _error = null; });
+  Future<void> _load({bool silent = false}) async {
+    if (mounted && !silent) setState(() { _loading = true; _error = null; });
     if (widget.groupId == null) {
       if (mounted) setState(() { _orders = []; _positions = []; _holdings = []; _trades = []; _funds = []; _executions = []; _loading = false; });
       return;
@@ -187,7 +189,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
           const SizedBox(width: 8),
           const Expanded(child: Text('GROUP ACTIVITY', style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w900))),
           if (_loading) const Padding(padding: EdgeInsets.only(right: 8), child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5))),
-          IconButton(onPressed: _loading ? null : _load, tooltip: 'Refresh live activity', icon: const Icon(Icons.refresh, size: 18)),
+          IconButton(onPressed: _loading ? null : () => _load(), tooltip: 'Refresh live activity', icon: const Icon(Icons.refresh, size: 18)),
         ]),
       ),
       Material(
