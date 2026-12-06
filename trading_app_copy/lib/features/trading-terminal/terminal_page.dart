@@ -168,7 +168,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [Color(0xFF14243B), Color(0xFF101827)]),
+          colors: [Theme.of(context).colorScheme.surfaceContainerHighest, Theme.of(context).colorScheme.surface]),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _terminalBlue.withValues(alpha: .25)),
       ),
@@ -176,7 +176,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
         Row(children: [
           const Icon(Icons.account_balance_rounded, color: _terminalGold, size: 17),
           const SizedBox(width: 8),
-          const Expanded(child: Text('GROUP BROKER CONNECTIONS', style: TextStyle(color: Colors.white, fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w900))),
+          Expanded(child: Text('GROUP BROKER CONNECTIONS', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w900))),
           Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(color: (accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold).withValues(alpha: .13), borderRadius: BorderRadius.circular(20)),
             child: Text('$connected / ${accounts.length} ONLINE', style: TextStyle(color: accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold, fontSize: 9, fontWeight: FontWeight.w900))),
@@ -196,11 +196,11 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
             return Container(
               constraints: const BoxConstraints(maxWidth: 260),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: .18), borderRadius: BorderRadius.circular(10), border: Border.all(color: (online ? _terminalGreen : _terminalRed).withValues(alpha: .25))),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10), border: Border.all(color: (online ? _terminalGreen : _terminalRed).withValues(alpha: .25))),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.circle, size: 7, color: online ? _terminalGreen : _terminalRed),
                 const SizedBox(width: 7),
-                Flexible(child: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))),
+                Flexible(child: Text(name, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 10, fontWeight: FontWeight.w700))),
                 const SizedBox(width: 7),
                 Text(role, style: const TextStyle(color: _terminalGold, fontSize: 8, fontWeight: FontWeight.w900)),
                 const SizedBox(width: 6),
@@ -222,7 +222,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('NEXTRADE  /  PRO TERMINAL', style: TextStyle(color: _terminalBlue, fontSize: 9, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
         SizedBox(height: 3),
-        Text('Market execution workspace', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.2)),
+        Text('Market execution workspace', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.2)),
       ])),
       if (!compact) ...[
         _marketPill(Icons.show_chart_rounded, selectedSymbol, _terminalBlue),
