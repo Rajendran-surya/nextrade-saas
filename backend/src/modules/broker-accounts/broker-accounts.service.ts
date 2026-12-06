@@ -31,6 +31,7 @@ export class BrokerAccountsService {
     accountStatus: true, authStatus: true, connectionStatus: true, staticIp: true,
     lastLoginAt: true, createdAt: true, broker: true,
     groupAccounts: { include: { group: { select: { id: true, name: true, groupCode: true } } } },
+    staticIpServer: { select: { id: true, planName: true, publicIpv4: true, status: true, routeStatus: true } },
   } as const;
 
   findBrokers(tenantId: string) {
