@@ -113,7 +113,10 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             final symbol = (item['symbol'] ?? instrument['symbol'])?.toString();
             if (symbol == null || symbol.isEmpty) continue;
             final exchange = (item['exchange'] ?? instrument['exchange'] ?? 'NSE').toString();
-            final previous = _symbols.where((old) => old['symbol'] == symbol && old['exchange'] == exchange).firstOrNull;
+            Map<String, dynamic>? previous;
+            for (final old in _symbols) {
+              if (old['symbol'] == symbol && old['exchange'] == exchange) { previous = old; break; }
+            }
             symbols.add({
               'id': item['id'],
               'symbol': symbol,
