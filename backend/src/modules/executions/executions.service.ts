@@ -93,11 +93,22 @@ export class ExecutionsService {
         const annotate = (rows: any[]) => rows.map((row) => ({
           ...row, accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code,
         }));
-        const apiErrors = responses.flatMap((response, index) =>
-          response.status === 'rejected'
-            ? [{ api: ['orders', 'positions', 'holdings', 'trades', 'funds'][index], message: String((response as PromiseRejectedResult).reason?.message ?? 'Broker API failed') }]
-            : [],
-        );
+        const apiErrors = responses.flatMap((response, index) => {
+          if (response.status !== 'rejected') return [];
+          const reason: any = (response as PromiseRejectedResult).reason;
+          const safeResponse = typeof reason?.getResponse === 'function' ? reason.getResponse() : reason?.response?.data ?? null;
+          const httpStatus = typeof reason?.getStatus === 'function' ? reason.getStatus() : reason?.response?.status ?? reason?.status ?? null;
+          const errorCode = safeResponse && typeof safeResponse === 'object'
+            ? safeResponse.errorCode ?? safeResponse.errorcode ?? safeResponse.code ?? null
+            : null;
+          return [{
+            api: ['orders', 'positions', 'holdings', 'trades', 'funds'][index],
+            message: String(safeResponse?.message ?? reason?.message ?? 'Broker API failed'),
+            httpStatus,
+            errorCode,
+            brokerResponse: safeResponse,
+          }];
+        });
 
         // Realized P&L is calculated from executed broker trades, not submitted orders.
         const books = new Map<string, { quantity: number; averagePrice: number }>();
