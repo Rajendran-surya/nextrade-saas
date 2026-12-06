@@ -85,14 +85,14 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     try {
       final response = await ApiClient.instance.get('/api/v1/watchlists');
       final data = _unwrap(response.data);
-      var lists = data is List ? data : <dynamic>[];
+      var lists = data is List ? data : data is Map && data['items'] is List ? data['items'] as List : <dynamic>[];
       var validLists = lists.whereType<Map>().toList();
       // A terminal watchlist is created automatically for a new user; adding a symbol never requires leaving the terminal.
       if (validLists.isEmpty) {
         await TradingService().createWatchlist({'name': 'My Watchlist', 'isDefault': true});
         final refreshed = await ApiClient.instance.get('/api/v1/watchlists');
         final refreshedData = _unwrap(refreshed.data);
-        lists = refreshedData is List ? refreshedData : <dynamic>[];
+        lists = refreshedData is List ? refreshedData : refreshedData is Map && refreshedData['items'] is List ? refreshedData['items'] as List : <dynamic>[];
         validLists = lists.whereType<Map>().toList();
       }
       final selected = validLists.isEmpty ? null : validLists.first;
