@@ -129,51 +129,6 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     _loadGroups();
   }
 
-  Widget _groupSelector(bool compact) {
-    final selector = Container(
-      margin: EdgeInsets.fromLTRB(compact ? 12 : 20, 12, compact ? 12 : 20, 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: _terminalLine),
-      ),
-      child: Row(children: [
-        Container(width: 38, height: 38,
-          decoration: BoxDecoration(color: _terminalBlue.withValues(alpha: .13), borderRadius: BorderRadius.circular(11)),
-          child: const Icon(Icons.hub_rounded, color: _terminalBlue, size: 19)),
-        const SizedBox(width: 12),
-        if (!compact) ...[
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ACTIVE WORKSPACE', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
-            SizedBox(height: 3),
-            Text('Trading group', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12, fontWeight: FontWeight.w800)),
-          ]),
-          const SizedBox(width: 18),
-        ],
-        Expanded(child: loadingGroups
-          ? const LinearProgressIndicator(minHeight: 2)
-          : groups.isEmpty
-            ? Text(groupError ?? 'Create a trading group to start', maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: _terminalGold, fontSize: 11))
-            : DropdownButtonHideUnderline(child: DropdownButton<String>(
-                isExpanded: true,
-                value: groups.any((g) => g['id']?.toString() == selectedGroupId) ? selectedGroupId : null,
-                dropdownColor: Theme.of(context).colorScheme.surface,
-                hint: const Text('Select trading group', style: TextStyle(color: _terminalMuted)),
-                items: groups.map((g) => DropdownMenuItem<String>(
-                  value: g['id'].toString(),
-                  child: Text('${g['name'] ?? g['groupCode'] ?? 'Trading group'}  ·  ${g['groupCode'] ?? ''}',
-                    overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12, fontWeight: FontWeight.w700)),
-                )).toList(),
-                onChanged: (value) => setState(() => selectedGroupId = value),
-              ))),
-        IconButton(onPressed: _loadGroups, tooltip: 'Refresh groups', icon: const Icon(Icons.refresh_rounded, color: _terminalMuted, size: 19)),
-      ]),
-    );
-    if (compact) return selector;
-    return Align(alignment: Alignment.centerLeft, child: SizedBox(width: MediaQuery.sizeOf(context).width * (4 / 12), child: selector));
-  }
 
   Widget _brokerStatusStrip(bool compact) {
     final accounts = _groupBrokerAccounts;
