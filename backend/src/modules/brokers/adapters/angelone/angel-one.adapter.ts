@@ -18,7 +18,11 @@ export class AngelOneAdapter implements BrokerAdapter {
   private marketDataQueue: Promise<void> = Promise.resolve();
   private lastMarketDataRequestAt = 0;
 
-  private async getMarketDataBatch(exchangeTokens: Record<string, string[]>) {
+  private async getMarketDataBatch(
+    session: BrokerSession,
+    apiKey: string,
+    exchangeTokens: Record<string, string[]>,
+  ) {
     let release!: () => void;
     const previous = this.marketDataQueue;
     this.marketDataQueue = new Promise<void>((resolve) => { release = resolve; });
@@ -29,8 +33,8 @@ export class AngelOneAdapter implements BrokerAdapter {
       this.lastMarketDataRequestAt = Date.now();
       return await this.request(
         '/rest/secure/angelbroking/market/v1/quote/',
-        this.currentMarketDataSession!,
-        this.currentMarketDataApiKey!,
+        session,
+        apiKey,
         'POST',
         { mode: 'LTP', exchangeTokens },
       );
@@ -221,12 +225,10 @@ export class AngelOneAdapter implements BrokerAdapter {
         (exchangeTokens[item.exchange] ??= []).push(item.token);
       }
 
-      const response = await this.request(
-        '/rest/secure/angelbroking/market/v1/quote/',
+      const response = await this.getMarketDataBatch(
         session,
         (session.raw as any).apiKey,
-        'POST',
-        { mode: 'LTP', exchangeTokens },
+        exchangeTokens,
       );
       const fetched = Array.isArray(response?.fetched)
         ? response.fetched
