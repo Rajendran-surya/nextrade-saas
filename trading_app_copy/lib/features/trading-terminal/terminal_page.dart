@@ -115,7 +115,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   }
 
   Widget _groupSelector(bool compact) {
-    return Container(
+    final selector = Container(
       margin: EdgeInsets.fromLTRB(compact ? 12 : 20, 12, compact ? 12 : 20, 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
@@ -132,7 +132,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
           const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('ACTIVE WORKSPACE', style: TextStyle(color: _terminalMuted, fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
             SizedBox(height: 3),
-            Text('Trading group', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+            Text('Trading group', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(width: 18),
         ],
@@ -144,18 +144,20 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
             : DropdownButtonHideUnderline(child: DropdownButton<String>(
                 isExpanded: true,
                 value: groups.any((g) => g['id']?.toString() == selectedGroupId) ? selectedGroupId : null,
-                dropdownColor: _terminalPanel,
+                dropdownColor: Theme.of(context).colorScheme.surface,
                 hint: const Text('Select trading group', style: TextStyle(color: _terminalMuted)),
                 items: groups.map((g) => DropdownMenuItem<String>(
                   value: g['id'].toString(),
                   child: Text('${g['name'] ?? g['groupCode'] ?? 'Trading group'}  ·  ${g['groupCode'] ?? ''}',
-                    overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                    overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12, fontWeight: FontWeight.w700)),
                 )).toList(),
                 onChanged: (value) => setState(() => selectedGroupId = value),
               ))),
         IconButton(onPressed: _loadGroups, tooltip: 'Refresh groups', icon: const Icon(Icons.refresh_rounded, color: _terminalMuted, size: 19)),
       ]),
     );
+    if (compact) return selector;
+    return Align(alignment: Alignment.centerLeft, child: SizedBox(width: MediaQuery.sizeOf(context).width * (4 / 12), child: selector));
   }
 
   Widget _brokerStatusStrip(bool compact) {
