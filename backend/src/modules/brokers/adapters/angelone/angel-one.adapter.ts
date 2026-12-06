@@ -148,8 +148,25 @@ export class AngelOneAdapter implements BrokerAdapter {
     };
   }
   async modifyOrder(session: BrokerSession, orderId: string, changes: any): Promise<BrokerOrderAck> {
-    const d = await this.request('/rest/secure/angelbroking/order/v1/modifyOrder', session, (session.raw as any).apiKey, 'POST', { orderid: orderId, ...changes });
-    return { brokerOrderId: orderId, status: 'MODIFIED', raw: d };
+    const current = (await this.getOrders(session)).find((order) => order.brokerOrderId === orderId);
+    if (!current) throw new BadRequestException('Order was not found in the Angel One order book');
+    const raw = current.raw ?? {};
+    const body = {
+      variety: raw.variety ?? 'NORMAL',
+      orderid: orderId,
+      ordertype: changes.orderType ?? raw.ordertype ?? current.orderType,
+      producttype: changes.productType ?? raw.producttype ?? current.productType,
+      duration: changes.validity ?? raw.duration ?? 'DAY',
+      price: String(changes.price ?? raw.price ?? current.price ?? 0),
+      triggerprice: String(changes.triggerPrice ?? raw.triggerprice ?? current.triggerPrice ?? 0),
+      quantity: String(changes.quantity ?? raw.quantity ?? current.quantity),
+      tradingsymbol: raw.tradingsymbol ?? current.symbol,
+      symboltoken: raw.symboltoken,
+      exchange: raw.exchange ?? current.exchange,
+    };
+    if (!body.symboltoken) throw new BadRequestException('The broker order does not contain an instrument token and cannot be modified safely');
+    const d = await this.request('/rest/secure/angelbroking/order/v1/modifyOrder', session, (session.raw as any).apiKey, 'POST', body);
+    return { brokerOrderId: orderId, status: 'MODIFY_REQUESTED', message: 'Angel One accepted the modify request; verify the updated order book status.', raw: d };
   }
   async cancelOrder(session: BrokerSession, orderId: string): Promise<BrokerOrderAck> {
     const d = await this.request('/rest/secure/angelbroking/order/v1/cancelOrder', session, (session.raw as any).apiKey, 'POST', { variety: 'NORMAL', orderid: orderId });
