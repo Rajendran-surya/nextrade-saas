@@ -81,7 +81,14 @@ export class AngelOneAdapter implements BrokerAdapter {
       message: payload?.message ?? null, body: redact(payload),
     })}`);
     if (!response.ok || payload.status === false || payload.errorcode) {
-      const message = payload.message || payload.errorcode || `Angel One API returned HTTP ${response.status}`;
+      let message = payload.message || payload.errorcode || `Angel One API returned HTTP ${response.status}`;
+      if (response.status === 403) {
+        const errorCode = String(payload.errorcode ?? '').toUpperCase();
+        const diagnostic = errorCode === 'AG7002'
+          ? 'Angel One rejected the request because the outgoing public IP does not match the registered static IP. Verify the actual egress IP used by this backend/account route and the IP registered in SmartAPI.'
+          : 'Angel One denied access. Verify the SmartAPI API key and permissions, registered static IP versus the actual outgoing public IP, and that the broker session is valid.';
+        message = `${message}. ${diagnostic}`;
+      }
       if (response.status === 401 || response.status === 403) {
         throw new UnauthorizedException({
           message, broker: 'ANGELONE', endpoint: url, method,
