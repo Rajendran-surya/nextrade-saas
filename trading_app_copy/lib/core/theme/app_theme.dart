@@ -9,7 +9,6 @@ class AppTheme {
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: background,
-    dividerColor: const Color(0xFF1D2A3D),
     colorScheme: const ColorScheme.dark(
       primary: accent,
       secondary: Color(0xFFD8B56D),
