@@ -19,6 +19,9 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   List<dynamic> _trades = [];
   List<dynamic> _funds = [];
   List<dynamic> _executions = [];
+  List<dynamic> _apiErrors = [];
+  List<dynamic> _disconnectedAccounts = [];
+  double _realizedPnl = 0;
 
   @override
   void initState() { super.initState(); _tabController = TabController(length: 7, vsync: this); _load(); }
@@ -54,6 +57,9 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         _trades = _list(live is Map ? live['trades'] : null);
         _funds = _list(live is Map ? live['funds'] : null);
         _executions = _list(execs);
+        _realizedPnl = (live is Map ? live['realizedPnl'] : 0) is num ? ((live is Map ? live['realizedPnl'] : 0) as num).toDouble() : 0;
+        _apiErrors = _list(live is Map ? live['apiErrors'] : null);
+        _disconnectedAccounts = _list(live is Map ? live['disconnectedAccounts'] : null);
         _loading = false;
       });
     } on DioException catch (error) {
@@ -73,6 +79,20 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     return error.message ?? 'Unable to load live broker activity';
   }
   String _value(dynamic value) => value == null ? '—' : value.toString();
+
+  Widget _statusBadge(String status) {
+    final normalized = status.toUpperCase();
+    final color = const {'COMPLETE','COMPLETED','CONNECTED','AUTHENTICATED'}.contains(normalized)
+        ? Colors.green
+        : const {'REJECTED','FAILED','ERROR'}.contains(normalized)
+            ? Colors.redAccent
+            : const {'CANCELLED','DISCONNECTED','EXPIRED'}.contains(normalized)
+                ? Colors.blueGrey
+                : Colors.orange;
+    return Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(18)),
+      child: Text(status.replaceAll('_', ' '), style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.w900)));
+  }
 
   Widget _recordList(List<dynamic> rows, String emptyText) {
     if (_loading) return const Center(child: CircularProgressIndicator());
@@ -101,7 +121,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
             dense: true,
             title: Text(title.toString(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
             subtitle: Text(detail.isEmpty ? '—' : detail, style: const TextStyle(fontSize: 10)),
-            trailing: row['status']?.toString() == 'COMPLETED' ? const Icon(Icons.check_circle, color: Colors.green, size: 16) : null,
+            trailing: row['status'] != null ? _statusBadge(row['status'].toString()) : row['transactionType'] != null ? _statusBadge(row['transactionType'].toString()) : null,
           );
         },
       ),
@@ -114,15 +134,26 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     final positionPnl = _positions.fold<double>(0, (sum, row) => sum + ((row is Map ? row['unrealizedPnl'] : 0) as num? ?? 0).toDouble());
     final holdingPnl = _holdings.fold<double>(0, (sum, row) => sum + ((row is Map ? row['pnl'] : 0) as num? ?? 0).toDouble());
     final total = positionPnl + holdingPnl;
+    final net = total + _realizedPnl;
     return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(12), children: [
       Card(child: ListTile(
-        title: const Text('Group unrealized P&L'),
-        subtitle: const Text('Live broker positions + holdings'),
-        trailing: Text(total.toStringAsFixed(2), style: TextStyle(fontWeight: FontWeight.bold, color: total >= 0 ? Colors.green : Colors.red)),
+        title: const Text('Group net P&L'),
+        subtitle: const Text('Realized broker trades + current unrealized positions and holdings'),
+        trailing: Text(net.toStringAsFixed(2), style: TextStyle(fontWeight: FontWeight.w900, color: net >= 0 ? Colors.green : Colors.red)),
       )),
-      ListTile(title: const Text('Positions P&L'), trailing: Text(positionPnl.toStringAsFixed(2))),
-      ListTile(title: const Text('Holdings P&L'), trailing: Text(holdingPnl.toStringAsFixed(2))),
-      const Padding(padding: EdgeInsets.all(8), child: Text('Realized P&L is available from broker trade-book reconciliation; it is not estimated from local paper records.')),
+      Card(child: ListTile(title: const Text('Realized P&L'), subtitle: const Text('Calculated from executed broker trade book'), trailing: Text(_realizedPnl.toStringAsFixed(2), style: TextStyle(fontWeight: FontWeight.bold, color: _realizedPnl >= 0 ? Colors.green : Colors.red)))),
+      ListTile(title: const Text('Positions unrealized P&L'), trailing: Text(positionPnl.toStringAsFixed(2))),
+      ListTile(title: const Text('Holdings unrealized P&L'), trailing: Text(holdingPnl.toStringAsFixed(2))),
+      if (_disconnectedAccounts.isNotEmpty) ...[
+        const Divider(),
+        const Text('Broker accounts requiring login', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
+        for (final item in _disconnectedAccounts.whereType<Map>()) ListTile(dense: true, title: Text(item['accountName']?.toString() ?? 'Broker account'), trailing: _statusBadge(item['authStatus']?.toString() ?? 'DISCONNECTED')),
+      ],
+      if (_apiErrors.isNotEmpty) ...[
+        const Divider(),
+        const Text('Broker API warnings', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
+        for (final item in _apiErrors.whereType<Map>()) ListTile(dense: true, title: Text('${item['accountName'] ?? 'Account'} · ${item['api'] ?? 'API'}'), subtitle: Text(item['message']?.toString() ?? 'Request failed', style: const TextStyle(fontSize: 10))),
+      ],
     ]));
   }
 
