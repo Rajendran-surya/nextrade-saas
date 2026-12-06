@@ -119,7 +119,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       margin: EdgeInsets.fromLTRB(compact ? 12 : 20, 12, compact ? 12 : 20, 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: _terminalPanel,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(15),
         border: Border.all(color: _terminalLine),
       ),
