@@ -210,7 +210,7 @@ class _OverviewPageState extends State<OverviewPage> {
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
-      final paths = {'Broker accounts':'/api/v1/broker-accounts','Trading groups':'/api/v1/groups','Watchlists':'/api/v1/watchlists','Signals':'/api/v1/signals','Executions':'/api/v1/executions'};
+      final paths = {'Broker connections':'/api/v1/broker-accounts','Trading groups':'/api/v1/groups','Watchlists':'/api/v1/watchlists','Signals':'/api/v1/signals','Executions':'/api/v1/executions'};
       final errors = <String, String>{};
       final entries = await Future.wait(paths.entries.map((e) async { try { final r = await ApiClient.instance.get(e.value); return MapEntry(e.key, _listFrom(r.data).length); } on DioException catch (error) { errors[e.key] = _errorMessage(error); return MapEntry(e.key, -1); } catch (error) { errors[e.key] = error.toString(); return MapEntry(e.key, -1); } }));
       if (mounted) setState(() { _counts = Map.fromEntries(entries); _errors = errors; _loading = false; });
