@@ -9,6 +9,7 @@ class AppTheme {
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: background,
+    dividerColor: const Color(0xFF1D2A3D),
     colorScheme: const ColorScheme.dark(
       primary: accent,
       secondary: Color(0xFFD8B56D),
@@ -16,14 +17,19 @@ class AppTheme {
       error: Color(0xFFFF6B78),
     ),
     fontFamily: 'Inter',
+    dividerColor: const Color(0xFF1D2A3D),
+    dialogTheme: DialogThemeData(backgroundColor: surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+    popupMenuTheme: PopupMenuThemeData(color: surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
     cardTheme: CardThemeData(color: surface, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: const Color(0xFF172338),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF24334B))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF24334B))),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1D2A3D))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1D2A3D))),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: accent, width: 1.4)),
       labelStyle: const TextStyle(color: Color(0xFF91A0B8)),
+      hintStyle: const TextStyle(color: Color(0xFF71829B)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
     ),
   );
 
