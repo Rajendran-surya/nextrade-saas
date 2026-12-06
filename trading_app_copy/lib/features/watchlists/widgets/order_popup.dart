@@ -216,6 +216,56 @@ class _OrderPopupState extends State<OrderPopup> {
             ]),
           ),
           Divider(height: 1, color: theme.dividerColor.withOpacity(.5)),
+          if (_resultText != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+              child: Builder(builder: (context) {
+                final result = _resultText!.toUpperCase();
+                final failed = result.contains('FAILED') || result.contains('ERROR') || result.contains('REJECTED');
+                final confirmed = result.contains('BROKER CONFIRMED');
+                final acknowledged = result.contains('BROKER ACKNOWLEDGED');
+                final tone = failed ? const Color(0xFFB42332)
+                  : confirmed || acknowledged ? const Color(0xFF087A4B) : const Color(0xFF9A5B00);
+                final background = failed ? const Color(0xFFFFEEEE)
+                  : confirmed || acknowledged ? const Color(0xFFE9F8F0) : const Color(0xFFFFF5E5);
+                final heading = failed ? 'ORDER FAILED' : confirmed ? 'BROKER CONFIRMED'
+                  : acknowledged ? 'BROKER ACKNOWLEDGED' : 'BROKER RESPONSE';
+                final detail = _resultText!.split('\n').skip(1).take(2).join(' · ');
+                return Container(
+                  width: double.infinity,
+                  constraints: const BoxConstraints(maxHeight: 104),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: tone.withOpacity(.35))),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(failed ? Icons.error_rounded : Icons.info_rounded, color: tone, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(heading, style: TextStyle(color: tone, fontWeight: FontWeight.w900, letterSpacing: .6, fontSize: 12)),
+                      const SizedBox(height: 4),
+                      Text(detail.isEmpty ? _resultText! : detail,
+                        maxLines: 3, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFF20252D), fontSize: 11, height: 1.35)),
+                    ])),
+                    IconButton(
+                      tooltip: 'View full broker response',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: Text(heading),
+                          content: SizedBox(width: 520, child: SingleChildScrollView(
+                            child: SelectableText(_resultText!, style: const TextStyle(fontSize: 12, height: 1.5)),
+                          )),
+                          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+                        ),
+                      ),
+                      icon: const Icon(Icons.open_in_full_rounded, size: 18),
+                    ),
+                  ]),
+                );
+              }),
+            ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(26, 20, 26, 20),
@@ -340,31 +390,7 @@ class _OrderPopupState extends State<OrderPopup> {
                       )),
                     ]),
                   ),
-                  if (_resultText != null) ...[
-                    const SizedBox(height: 18),
-                    Builder(builder: (context) {
-                      final result = _resultText!.toUpperCase();
-                      final failed = result.contains('FAILED') || result.contains('ERROR') || result.contains('REJECTED');
-                      final confirmed = result.contains('BROKER CONFIRMED');
-                      final acknowledged = result.contains('BROKER ACKNOWLEDGED');
-                      final tone = failed ? const Color(0xFFB42332)
-                        : confirmed || acknowledged ? const Color(0xFF087A4B) : const Color(0xFF9A5B00);
-                      final background = failed ? const Color(0xFFFFEEEE)
-                        : confirmed || acknowledged ? const Color(0xFFE9F8F0) : const Color(0xFFFFF5E5);
-                      return Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(15),
-                          border: Border.all(color: tone.withOpacity(.35))),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(failed ? 'ORDER FAILED' : confirmed ? 'BROKER CONFIRMED' : acknowledged ? 'BROKER ACKNOWLEDGED' : 'BROKER RESPONSE',
-                            style: TextStyle(color: tone, fontWeight: FontWeight.w900, letterSpacing: .7)),
-                          const SizedBox(height: 10),
-                          SelectableText(_resultText!, style: const TextStyle(color: Color(0xFF20252D), fontSize: 12, height: 1.65)),
-                        ]),
-                      );
-                    }),
-                  ],
+
                 ]),
               ),
             ),
