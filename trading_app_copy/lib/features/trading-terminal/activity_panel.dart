@@ -18,6 +18,8 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   bool _refreshPending = false;
   String? _error;
   List<dynamic> _orders = [];
+  List<dynamic> _accountSnapshots = [];
+  String? _selectedAccountId;
   List<dynamic> _storedOrders = [];
   List<dynamic> _positions = [];
   List<dynamic> _holdings = [];
@@ -85,6 +87,8 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       }
       if (!mounted) return;
       setState(() {
+        _accountSnapshots = _list(live is Map ? live['accounts'] : null);
+        if (_selectedAccountId != null && !_accountSnapshots.any((a) => a is Map && a['accountId']?.toString() == _selectedAccountId)) _selectedAccountId = null;
         _orders = _list(live is Map ? live['orders'] : null);
         _storedOrders = _list(storedOrders);
         _positions = _list(live is Map ? live['positions'] : null);
@@ -125,6 +129,22 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     }
     return error.message ?? 'Unable to load live broker activity';
   }
+  List<dynamic> _forSelectedAccount(List<dynamic> rows) {
+    if (_selectedAccountId == null) return rows;
+    return rows.where((row) => row is Map && row['accountId']?.toString() == _selectedAccountId).toList();
+  }
+
+  double get _selectedRealizedPnl {
+    if (_selectedAccountId == null) return _realizedPnl;
+    for (final account in _accountSnapshots.whereType<Map>()) {
+      if (account['accountId']?.toString() == _selectedAccountId) {
+        final value = account['realizedPnl'];
+        return value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '') ?? 0;
+      }
+    }
+    return 0;
+  }
+
   String _value(dynamic value) => value == null ? '—' : value.toString();
 
   Widget _statusBadge(String status) {
@@ -341,28 +361,33 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   Widget _pnlView() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!, style: const TextStyle(color: Colors.redAccent)));
-    final positionPnl = _positions.fold<double>(0, (sum, row) => sum + ((row is Map ? row['unrealizedPnl'] : 0) as num? ?? 0).toDouble());
-    final holdingPnl = _holdings.fold<double>(0, (sum, row) => sum + ((row is Map ? row['pnl'] : 0) as num? ?? 0).toDouble());
+    final visiblePositions = _forSelectedAccount(_positions);
+    final visibleHoldings = _forSelectedAccount(_holdings);
+    final visibleDisconnected = _selectedAccountId == null ? _disconnectedAccounts : _disconnectedAccounts.where((a) => a is Map && a['id']?.toString() == _selectedAccountId).toList();
+    final visibleErrors = _selectedAccountId == null ? _apiErrors : _apiErrors.where((a) => a is Map && a['accountId']?.toString() == _selectedAccountId).toList();
+    final realized = _selectedRealizedPnl;
+    final positionPnl = visiblePositions.fold<double>(0, (sum, row) => sum + ((row is Map ? row['unrealizedPnl'] : 0) as num? ?? 0).toDouble());
+    final holdingPnl = visibleHoldings.fold<double>(0, (sum, row) => sum + ((row is Map ? row['pnl'] : 0) as num? ?? 0).toDouble());
     final total = positionPnl + holdingPnl;
-    final net = total + _realizedPnl;
+    final net = total + realized;
     return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(12), children: [
       Card(child: ListTile(
-        title: const Text('Group net P&L'),
+        title: Text(_selectedAccountId == null ? 'Group net P&L' : 'Selected account net P&L'),
         subtitle: const Text('Realized broker trades + current unrealized positions and holdings'),
         trailing: Text(net.toStringAsFixed(2), style: TextStyle(fontWeight: FontWeight.w900, color: net >= 0 ? Colors.green : Colors.red)),
       )),
-      Card(child: ListTile(title: const Text('Realized P&L'), subtitle: const Text('Calculated from executed broker trade book'), trailing: Text(_realizedPnl.toStringAsFixed(2), style: TextStyle(fontWeight: FontWeight.bold, color: _realizedPnl >= 0 ? Colors.green : Colors.red)))),
+      Card(child: ListTile(title: const Text('Realized P&L'), subtitle: const Text('Calculated from executed broker trade book'), trailing: Text(realized.toStringAsFixed(2), style: TextStyle(fontWeight: FontWeight.bold, color: realized >= 0 ? Colors.green : Colors.red)))),
       ListTile(title: const Text('Positions unrealized P&L'), trailing: Text(positionPnl.toStringAsFixed(2))),
       ListTile(title: const Text('Holdings unrealized P&L'), trailing: Text(holdingPnl.toStringAsFixed(2))),
-      if (_disconnectedAccounts.isNotEmpty) ...[
+      if (visibleDisconnected.isNotEmpty) ...[
         const Divider(),
         const Text('Broker accounts requiring login', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
-        for (final item in _disconnectedAccounts.whereType<Map>()) ListTile(dense: true, title: Text(item['accountName']?.toString() ?? 'Broker account'), trailing: _statusBadge(item['authStatus']?.toString() ?? 'DISCONNECTED')),
+        for (final item in visibleDisconnected.whereType<Map>()) ListTile(dense: true, title: Text(item['accountName']?.toString() ?? 'Broker account'), trailing: _statusBadge(item['authStatus']?.toString() ?? 'DISCONNECTED')),
       ],
-      if (_apiErrors.isNotEmpty) ...[
+      if (visibleErrors.isNotEmpty) ...[
         const Divider(),
         const Text('Broker API warnings', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
-        for (final item in _apiErrors.whereType<Map>()) ListTile(dense: true, title: Text('${item['accountName'] ?? 'Account'} · ${item['api'] ?? 'API'}'), subtitle: Text(item['message']?.toString() ?? 'Request failed', style: const TextStyle(fontSize: 10))),
+        for (final item in visibleErrors.whereType<Map>()) ListTile(dense: true, title: Text('${item['accountName'] ?? 'Account'} · ${item['api'] ?? 'API'}'), subtitle: Text(item['message']?.toString() ?? 'Request failed', style: const TextStyle(fontSize: 10))),
       ],
     ]));
   }
@@ -370,9 +395,10 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   Widget _fundsView() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!, style: const TextStyle(color: Colors.redAccent)));
-    if (_funds.isEmpty) return const Center(child: Text('No live funds data available for connected accounts'));
+    final funds = _forSelectedAccount(_funds);
+    if (funds.isEmpty) return const Center(child: Text('No live funds data available for this account'));
     return RefreshIndicator(onRefresh: _load, child: ListView(
-      children: _funds.map((raw) {
+      children: funds.map((raw) {
         final row = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
         return Card(child: ListTile(
           title: Text(row['accountName']?.toString() ?? 'Broker account'),
@@ -400,6 +426,20 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
           const Icon(Icons.monitor_heart_outlined, size: 17),
           const SizedBox(width: 8),
           const Expanded(child: Text('GROUP ACTIVITY', style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w900))),
+          if (_accountSnapshots.isNotEmpty)
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 190), child: DropdownButtonHideUnderline(child: DropdownButton<String?>(
+              isExpanded: true, isDense: true, value: _selectedAccountId,
+              hint: const Text('All accounts', style: TextStyle(fontSize: 10)),
+              style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurface),
+              items: [
+                const DropdownMenuItem<String?>(value: null, child: Text('All accounts')),
+                ..._accountSnapshots.whereType<Map>().map((a) => DropdownMenuItem<String?>(
+                  value: a['accountId']?.toString(),
+                  child: Text('${a['accountRole'] == 'MASTER' ? 'MASTER · ' : 'CHILD · '}${a['accountName'] ?? a['accountId'] ?? 'Account'}', overflow: TextOverflow.ellipsis),
+                )),
+              ],
+              onChanged: (value) => setState(() => _selectedAccountId = value),
+            ))),
           if (_loading) const Padding(padding: EdgeInsets.only(right: 8), child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5))),
           IconButton(onPressed: _loading ? null : () => _load(), tooltip: 'Refresh live activity', icon: const Icon(Icons.refresh, size: 18)),
         ]),
@@ -431,13 +471,13 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         ]),
       ),
       Expanded(child: TabBarView(controller: _tabController, children: [
-        _recordList(_orders, 'No live broker orders', isOrder: true),
-        _recordList(_positions, 'No live positions', isPosition: true),
-        _recordList(_holdings, 'No holdings'),
-        _recordList(_trades, 'No executed trades'),
+        _recordList(_forSelectedAccount(_orders), 'No live broker orders for this account', isOrder: true),
+        _recordList(_forSelectedAccount(_positions), 'No live positions for this account', isPosition: true),
+        _recordList(_forSelectedAccount(_holdings), 'No holdings for this account'),
+        _recordList(_forSelectedAccount(_trades), 'No executed trades for this account'),
         _pnlView(),
         _fundsView(),
-        _recordList(_executions, 'No group executions yet'),
+        _recordList(_selectedAccountId == null ? _executions : _executions.where((row) => row is Map && (row['brokerAccountId']?.toString() == _selectedAccountId || row['accountId']?.toString() == _selectedAccountId)).toList(), 'No executions for this account'),
       ])),
     ]);
   }
