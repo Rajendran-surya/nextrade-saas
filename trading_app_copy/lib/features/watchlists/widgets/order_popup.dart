@@ -120,8 +120,13 @@ class _OrderPopupState extends State<OrderPopup> {
         final accepted = (status == 'BROKER_ACKNOWLEDGED' || status == 'BROKER_ACCEPTED' || status == 'BROKER_CONFIRMED') && brokerSuccess && orderId != null && orderId.isNotEmpty;
         if (accepted) {
           brokerAccepted++;
-          brokerConfirmed++;
-          lines.add('BROKER CONFIRMED · $account\nAngel One order ID: $orderId\n$message');
+          if (status == 'BROKER_CONFIRMED' && item['orderBookVerified'] == true) {
+            brokerConfirmed++;
+            lines.add('BROKER CONFIRMED · $account\nAngel One order ID: $orderId\n$message');
+          } else {
+            pending++;
+            lines.add('BROKER ACKNOWLEDGED · $account\nAngel One order ID: $orderId\n$message\nOrder Book verification is still pending.');
+          }
           if (response != null) lines.add('Actual broker response: $response');
         } else if (status == 'FAILED') {
           rejected++;
@@ -134,7 +139,7 @@ class _OrderPopupState extends State<OrderPopup> {
           if (response != null) lines.add('Actual Angel One HTTP response: $response');
         }
       }
-      if (brokerAccepted > 0 && rejected == 0 && pending == 0 && brokerAccepted == results.length && results.isNotEmpty) {
+      if (brokerAccepted > 0 && rejected == 0 && brokerAccepted == results.length && results.isNotEmpty) {
         Navigator.of(context).pop(true);
         return;
       }
@@ -197,7 +202,7 @@ class _OrderPopupState extends State<OrderPopup> {
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: _productType, decoration: const InputDecoration(labelText: 'Product type'),
-            items: const [DropdownMenuItem(value: 'INTRADAY', child: Text('Intraday')), DropdownMenuItem(value: 'DELIVERY', child: Text('Delivery'))],
+            items: const [DropdownMenuItem(value: 'INTRADAY', child: Text('Intraday')), DropdownMenuItem(value: 'DELIVERY', child: Text('Delivery')), DropdownMenuItem(value: 'CARRYFORWARD', child: Text('Carry forward'))],
             onChanged: _loading ? null : (v) => setState(() => _productType = v ?? 'INTRADAY'),
           ),
           if (_resultText != null) ...[
@@ -209,9 +214,9 @@ class _OrderPopupState extends State<OrderPopup> {
             Expanded(child: OutlinedButton(onPressed: _loading ? null : () => Navigator.pop(context), child: Text(_resultText == null ? 'Close' : 'Done'))),
             const SizedBox(width: 12),
             Expanded(child: ElevatedButton(
-              onPressed: _loading ? null : _placeLiveOrder,
+              onPressed: _loading || _instrumentLoading ? null : _placeLiveOrder,
               style: ElevatedButton.styleFrom(backgroundColor: buy ? Colors.green : Colors.red),
-              child: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(_resultText == null ? 'Place LIVE ${widget.side.toUpperCase()}' : 'Submit another order'),
+              child: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(_instrumentLoading ? 'Loading contract…' : _resultText == null ? 'Place LIVE ${widget.side.toUpperCase()}' : 'Submit another order'),
             )),
           ]),
         ])),
