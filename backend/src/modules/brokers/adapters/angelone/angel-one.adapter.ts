@@ -34,6 +34,15 @@ export class AngelOneAdapter implements BrokerAdapter {
       ? Object.fromEntries(Object.entries(body as Record<string, unknown>).map(([key, value]) =>
           /password|pin|totp|token|secret|clientcode/i.test(key) ? [key, '[REDACTED]'] : [key, value]))
       : body;
+    const redact = (value: any): any => {
+      if (Array.isArray(value)) return value.map(redact);
+      if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) =>
+          /authorization|jwtToken|refreshToken|feedToken|apiKey|password|pin|totp|secret/i.test(key)
+            ? [key, '[REDACTED]'] : [key, redact(item)]));
+      }
+      return value;
+    };
     const startedAt = Date.now();
     this.logger.log(`Angel One request ${JSON.stringify({
       method, url, headers: {
@@ -69,7 +78,7 @@ export class AngelOneAdapter implements BrokerAdapter {
     this.logger.log(`Angel One response ${JSON.stringify({
       method, url, httpStatus: response.status, durationMs: Date.now() - startedAt,
       brokerStatus: payload?.status, errorCode: payload?.errorcode ?? null,
-      message: payload?.message ?? null, body: payload,
+      message: payload?.message ?? null, body: redact(payload),
     })}`);
     if (!response.ok || payload.status === false || payload.errorcode) {
       const message = payload.message || payload.errorcode || `Angel One API returned HTTP ${response.status}`;
@@ -189,6 +198,13 @@ export class AngelOneAdapter implements BrokerAdapter {
     if (!symbolToken) throw new BadRequestException('A valid instrument token from the daily scrip master is required');
     if (!session?.accessToken || !session.clientId || !(session.raw as any)?.apiKey) {
       throw new UnauthorizedException('Angel One account session is incomplete. Reconnect the broker account.');
+    }
+    const profile = await this.getProfile(session);
+    if (String(profile.clientId).trim().toUpperCase() !== String(session.clientId).trim().toUpperCase()) {
+      throw new UnauthorizedException({
+        message: 'The authenticated Angel One client code does not match the configured broker account.',
+        expectedClientCode: '[REDACTED]', actualClientCode: '[REDACTED]',
+      });
     }
     if (!Number.isInteger(quantity) || quantity <= 0) throw new BadRequestException('Angel One order quantity must be a positive whole number');
     if (!['BUY', 'SELL'].includes(transactionType)) throw new BadRequestException('Invalid Angel One transaction type');
