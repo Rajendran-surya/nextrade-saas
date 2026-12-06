@@ -100,6 +100,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           if (wide) AnimatedContainer(duration: const Duration(milliseconds: 180), width: _collapsed ? 78 : 252, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
           Expanded(child: Column(children: [
             _topbar(wide, auth.name ?? 'Trader', auth.user is Map ? auth.user['profileImageUrl']?.toString() : null),
+            if (MediaQuery.sizeOf(context).width < 1180) const SizedBox(height: 42, child: IndexTicker()),
             Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : _active == 'Trading groups' ? const TradingGroupsPage() : (_active == 'Broker connections') ? const BrokerAccountListPage() : _active == 'Server & Static IP' ? const StaticIpPage() : _active == 'Settings' ? const PlatformSettingsPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
           ])),
         ]),
