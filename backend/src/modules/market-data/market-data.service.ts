@@ -52,7 +52,16 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
     this.dailyImport.unref?.();
   }
 
-  onModuleDestroy() { if (this.dailyImport) clearInterval(this.dailyImport); }
+  onModuleDestroy() {
+    if (this.dailyImport) clearInterval(this.dailyImport);
+    for (const state of this.indexStreams.values()) {
+      state.stopped = true;
+      if (state.heartbeat) clearInterval(state.heartbeat);
+      if (state.reconnect) clearTimeout(state.reconnect);
+      state.socket?.close(1000, 'Market data service shutting down');
+    }
+    this.indexStreams.clear();
+  }
 
   async importScripMaster() {
     if (this.importing) throw new Error('Scrip master import is already running');
@@ -228,7 +237,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
   async subscribeIndexTicks(tenantId: string, onTick: (tick: Record<string, unknown>) => void, onStatus?: (status: Record<string, unknown>) => void): Promise<() => void> {
     const account = await this.prisma.brokerAccounts.findFirst({
       where: {
-        tenantId, deletedAt: null, authStatus: 'AUTHENTICATED',
+        tenantId, deletedAt: null, accountStatus: 'ACTIVE', authStatus: 'AUTHENTICATED',
         connectionStatus: 'CONNECTED', broker: { code: 'ANGELONE' },
       },
       orderBy: { lastLoginAt: 'desc' },
