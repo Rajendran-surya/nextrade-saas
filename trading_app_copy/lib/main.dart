@@ -132,7 +132,10 @@ class _TradingAppState extends ConsumerState<TradingApp> {
             child: Focus(
               autofocus: true,
               onKeyEvent: _onKeyEvent,
-              child: child ?? const SizedBox.shrink(),
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(AppPreferences.instance.fontScale)),
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         ),
