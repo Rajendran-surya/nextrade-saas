@@ -98,7 +98,7 @@ export interface BrokerQuote {
 }
 
 export interface BrokerOrderAck {
-  brokerOrderId: string;
+  brokerOrderId?: string;
   clientOrderId?: string;
   status: string;
   message?: string;
