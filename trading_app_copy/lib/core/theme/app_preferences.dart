@@ -51,14 +51,16 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> applyBranding({required String name, required String whatsapp, String? logo}) async {
+  Future<void> applyBranding({required String name, required String whatsapp, String? logo, bool clearLogo = false}) async {
     appName = name.trim().isEmpty ? 'NexTrade' : name.trim();
     whatsappNumber = whatsapp.replaceAll(RegExp(r'[^0-9]'), '');
     if (logo != null) logoBase64 = logo;
+    if (clearLogo) logoBase64 = null;
     final p = await SharedPreferences.getInstance();
     await p.setString('nextrade_brand_name', appName);
     await p.setString('nextrade_whatsapp', whatsappNumber);
     if (logo != null) await p.setString('nextrade_logo_base64', logo);
+    if (clearLogo) await p.remove('nextrade_logo_base64');
     notifyListeners();
   }
 }
