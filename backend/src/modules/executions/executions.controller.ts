@@ -40,6 +40,18 @@ export class ExecutionsController {
     return this.service.placePaperOrder(body, user.tenantId, user.userId);
   }
 
+  @Patch('orders/:id')
+  @Permissions('trades:execute')
+  modifyBrokerOrder(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    return this.service.modifyBrokerOrder(id, body, user.tenantId);
+  }
+
+  @Post('orders/:id/cancel')
+  @Permissions('trades:execute')
+  cancelBrokerOrder(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.cancelBrokerOrder(id, user.tenantId);
+  }
+
   @Get('positions')
   @Permissions('positions:read')
   positions(@CurrentUser() user: any) {
