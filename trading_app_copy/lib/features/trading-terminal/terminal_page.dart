@@ -251,7 +251,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
 
   Widget _mobileTerminal() => Column(children: [
     Container(margin: const EdgeInsets.fromLTRB(12, 0, 12, 9), padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: _terminalPanel, borderRadius: BorderRadius.circular(13), border: Border.all(color: _terminalLine)),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(13), border: Border.all(color: Theme.of(context).dividerColor)),
       child: TabBar(controller: _mobileTabs, dividerColor: Colors.transparent, indicatorSize: TabBarIndicatorSize.tab,
         indicator: BoxDecoration(color: _terminalBlue.withValues(alpha: .17), borderRadius: BorderRadius.circular(9)),
         tabs: const [Tab(icon: Icon(Icons.view_list_rounded, size: 17), text: 'Watchlist'), Tab(icon: Icon(Icons.show_chart_rounded, size: 17), text: 'Chart'), Tab(icon: Icon(Icons.receipt_long_rounded, size: 17), text: 'Activity')],
