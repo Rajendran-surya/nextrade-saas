@@ -6,6 +6,7 @@ import '../trading-terminal/terminal_page.dart';
 import '../trading-terminal/orders_page.dart';
 import '../broker-accounts/broker_account_list_page.dart';
 import '../groups/trading_groups_page.dart';
+import '../static-ip/static_ip_page.dart';
 import '../../core/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,6 +35,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     'Overview': '/api/v1/health',
     'Trading groups': '/api/v1/groups',
     'Broker connections': '/api/v1/broker-accounts',
+    'Server & Static IP': '/api/v1/static-ip/servers',
     'Watchlists': '/api/v1/watchlists',
     'Signals': '/api/v1/signals',
     'Executions': '/api/v1/executions',
@@ -62,7 +64,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (wide) AnimatedContainer(duration: const Duration(milliseconds: 180), width: _collapsed ? 78 : 252, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
         Expanded(child: Column(children: [
           _topbar(wide, auth.name ?? 'Trader', auth.user is Map ? auth.user['profileImageUrl']?.toString() : null),
-          Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : _active == 'Trading groups' ? const TradingGroupsPage() : (_active == 'Broker connections') ? const BrokerAccountListPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
+          Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : _active == 'Trading groups' ? const TradingGroupsPage() : (_active == 'Broker connections') ? const BrokerAccountListPage() : _active == 'Server & Static IP' ? const StaticIpPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
         ])),
       ]),
     );
@@ -113,7 +115,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final groups = <String, List<String>>{
-      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Trading terminal', 'Watchlists', 'Notifications'] : ['Overview', 'Trading terminal', 'Trading groups', 'Broker connections', 'Watchlists', 'Notifications'],
+      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Trading terminal', 'Watchlists', 'Notifications'] : ['Overview', 'Trading terminal', 'Trading groups', 'Broker connections', 'Server & Static IP', 'Watchlists', 'Notifications'],
       'EXECUTION': role == UserRole.viewer ? ['Executions', 'Orders', 'Positions', 'P&L'] : ['Signals', 'Executions', 'Orders', 'Positions', 'P&L'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': ['Users', 'Roles & access', 'Tenants', 'Subscriptions'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Settings', 'Menus & modules', 'Modules', 'Audit trail'],
@@ -154,7 +156,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _navItem(String label) {
     final selected = _active == label;
     final icon = switch (label) {
-      'Overview' => Icons.grid_view_rounded, 'Trading terminal' => Icons.candlestick_chart_rounded, 'Trading groups' => Icons.hub_rounded, 'Broker connections' => Icons.account_balance_rounded,
+      'Overview' => Icons.grid_view_rounded, 'Trading terminal' => Icons.candlestick_chart_rounded, 'Trading groups' => Icons.hub_rounded, 'Broker connections' => Icons.account_balance_rounded, 'Server & Static IP' => Icons.dns_rounded,
       'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, 'Executions' => Icons.receipt_long_rounded,
       'Orders' => Icons.shopping_bag_outlined, 'Positions' => Icons.account_balance_wallet_outlined, 'P&L' => Icons.query_stats_rounded,
       'Users' => Icons.people_alt_rounded, 'Roles & access' => Icons.admin_panel_settings_rounded, 'Tenants' => Icons.domain_rounded,
