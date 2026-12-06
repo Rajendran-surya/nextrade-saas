@@ -86,7 +86,8 @@ export class StaticIpService {
     if (!process.env.E2E_GATEWAY_SSH_PUBLIC_KEY?.trim()) {
       throw new ServiceUnavailableException('E2E_GATEWAY_SSH_PUBLIC_KEY is required before checkout. Configure the dedicated gateway SSH key first; no customer payment has been requested.');
     }
-    const phone = String(input?.phone ?? '').replace(/[^+\d]/g, '');
+    const phoneInput = String(input?.phone ?? '').replace(/\D/g, '');
+    const phone = phoneInput.startsWith('91') && phoneInput.length === 12 ? phoneInput.slice(2) : phoneInput;
     if (!/^\+?[1-9]\d{9,14}$/.test(phone)) {
       throw new BadRequestException('Enter a valid mobile number with country code.');
     }
