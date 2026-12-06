@@ -82,6 +82,16 @@ export class TradingGroupsService {
     const group = await this.findOne(groupId, tenantId);
     const acct = await this.prisma.brokerAccounts.findFirst({ where: { id: brokerAccountId, tenantId, deletedAt: null } });
     if (!acct) throw new NotFoundException('Broker account not found');
+    if (group.masterAccountId && group.masterAccountId === brokerAccountId) {
+      throw new ConflictException('The group master account cannot also be added as a child account');
+    }
+    const masterOfAnotherGroup = await this.prisma.tradingGroups.findFirst({
+      where: { tenantId, deletedAt: null, masterAccountId: brokerAccountId, id: { not: groupId } },
+      select: { id: true, name: true },
+    });
+    if (masterOfAnotherGroup) {
+      throw new ConflictException(`This broker account is already the master account of ${masterOfAnotherGroup.name}`);
+    }
 
     const count = await this.prisma.groupAccounts.count({ where: { groupId, tenantId, isMaster: false } });
     if (count >= (group.maxChildAccounts ?? 50)) throw new ConflictException('Max child accounts reached');
