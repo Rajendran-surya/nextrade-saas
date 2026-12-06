@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/trading_service.dart';
-import 'broker_login_page.dart';
 
 class BrokerAccountListPage extends ConsumerStatefulWidget {
   const BrokerAccountListPage({super.key});
@@ -244,11 +244,78 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
   }
 
   Future<void> _connect(Map account) async {
-    final connected = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => BrokerLoginPage(account: Map<String, dynamic>.from(account)),
+    final totp = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    bool connecting = false;
+    String? loginError;
+    final connected = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Connect Angel One'),
+          content: SizedBox(
+            width: 380,
+            child: Form(
+              key: formKey,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text((account['accountName'] ?? 'Angel One account').toString(),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text('Client ID · ${account['clientId'] ?? '—'}',
+                  style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
+                const SizedBox(height: 18),
+                TextFormField(
+                  controller: totp,
+                  autofocus: true,
+                  enabled: !connecting,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  maxLength: 6,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+                  decoration: const InputDecoration(
+                    labelText: '6-digit authenticator code',
+                    hintText: '000000',
+                    counterText: '',
+                  ),
+                  validator: (value) => value == null || !RegExp(r'^\d{6}$').hasMatch(value.trim())
+                    ? 'Enter the current 6-digit TOTP code' : null,
+                ),
+                if (loginError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(loginError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 11)),
+                ],
+                const SizedBox(height: 4),
+                Text('Your TOTP is used only for this login and is not saved.',
+                  style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor)),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: connecting ? null : () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: connecting ? null : () async {
+                if (!formKey.currentState!.validate()) return;
+                setDialogState(() { connecting = true; loginError = null; });
+                try {
+                  await _service.connectBrokerAccountWithTotp(account['id'].toString(), totp.text.trim());
+                  if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                } catch (error) {
+                  setDialogState(() { connecting = false; loginError = _message(error); });
+                }
+              },
+              child: connecting
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Connect'),
+            ),
+          ],
+        ),
       ),
     );
+    totp.dispose();
     if (connected == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Angel One connected successfully')),
@@ -277,7 +344,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
       width: double.infinity, padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: [cs.primary.withValues(alpha: .95), cs.primary.withValues(alpha: .68)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(children: [
         Container(width: 54, height: 54, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.account_balance, color: Colors.white, size: 28)),
@@ -307,7 +374,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
     final connected = _isConnectedToday(account);
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: .6))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: .6))),
       child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(width: 42, height: 42, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(12)), child: Icon(Icons.show_chart, color: Theme.of(context).colorScheme.primary)),
@@ -371,7 +438,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Broker Accounts'), actions: [
+      appBar: AppBar(title: const Text('Broker Connections'), actions: [
         IconButton(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh), tooltip: 'Refresh accounts'),
         const SizedBox(width: 8),
       ]),
