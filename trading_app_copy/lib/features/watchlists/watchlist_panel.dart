@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import '../../core/api/api_client.dart';
+import '../../core/api/api_client.dart';\nimport '../../core/api/trading_service.dart';
 import 'watchlist_list_page.dart';
 
 class WatchlistPanel extends StatefulWidget {
@@ -16,7 +16,7 @@ class WatchlistPanel extends StatefulWidget {
 class _WatchlistPanelState extends State<WatchlistPanel> {
   bool _loading = true;
   String? _error;
-  String? _watchlistName;
+  String? _watchlistName;\n  String? _watchlistId;\n  List<Map<String, dynamic>> _instrumentResults = [];\n  bool _searchingInstruments = false;\n  Timer? _searchTimer;
   List<Map<String, dynamic>> _symbols = [];
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -113,6 +113,62 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   @override
   void dispose() { _quoteTimer?.cancel(); _searchController.dispose(); super.dispose(); }
 
+  void _searchMarketSymbols(String value) {
+    _searchTimer?.cancel();
+    final query = value.trim();
+    setState(() { _searchQuery = query.toLowerCase(); _instrumentResults = []; });
+    if (query.length < 2) return;
+    _searchTimer = Timer(const Duration(milliseconds: 350), () async {
+      if (!mounted) return;
+      setState(() => _searchingInstruments = true);
+      try {
+        final response = await TradingService().searchInstruments(query);
+        final raw = _unwrap(response is Response ? response.data : response);
+        final list = raw is List ? raw : raw is Map && raw['items'] is List ? raw['items'] : <dynamic>[];
+        if (mounted) setState(() {
+          _instrumentResults = list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+          _searchingInstruments = false;
+        });
+      } catch (_) {
+        if (mounted) setState(() { _instrumentResults = []; _searchingInstruments = false; });
+      }
+    });
+  }
+
+  Future<void> _saveInstrument(Map<String, dynamic> instrument, {Map<String, dynamic>? editing}) async {
+    if (_watchlistId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Create a watchlist before adding symbols')));
+      return;
+    }
+    final instrumentId = instrument['id']?.toString();
+    if (instrumentId == null || instrumentId.isEmpty) return;
+    try {
+      if (editing == null) {
+        await TradingService().addWatchlistSymbol(_watchlistId!, {'instrumentId': instrumentId});
+      } else {
+        await TradingService().updateWatchlistSymbol(_watchlistId!, editing['id'].toString(), {'instrumentId': instrumentId});
+      }
+      if (!mounted) return;
+      _searchController.clear();
+      setState(() { _searchQuery = ''; _instrumentResults = []; });
+      await _load();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(editing == null ? 'Symbol added to watchlist' : 'Watchlist symbol updated')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _deleteInstrument(Map<String, dynamic> item) async {
+    final id = item['id']?.toString();
+    if (id == null) return;
+    try {
+      await TradingService().removeWatchlistSymbol(id);
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
   Future<void> _manageWatchlists() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WatchlistListPage()));
     if (mounted) _load();
@@ -136,7 +192,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
         child: TextField(
           controller: _searchController,
-          onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
+          onChanged: _searchMarketSymbols,
           decoration: InputDecoration(
             isDense: true, hintText: 'Search watchlist symbols…',
             prefixIcon: const Icon(Icons.search, size: 18),
@@ -145,6 +201,27 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
               onPressed: () { _searchController.clear(); setState(() => _searchQuery = ''); },
             ),
           ),
+        ),
+      ),
+      if (_searchingInstruments) const LinearProgressIndicator(minHeight: 2),
+      if (_instrumentResults.isNotEmpty) Container(
+        constraints: const BoxConstraints(maxHeight: 190),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
+        child: ListView.separated(
+          shrinkWrap: true, itemCount: _instrumentResults.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final instrument = _instrumentResults[index];
+            final symbol = (instrument['tradingSymbol'] ?? instrument['symbol'] ?? '').toString();
+            return ListTile(
+              dense: true, title: Text(symbol, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('${instrument['exchange'] ?? ''} · ${instrument['name'] ?? ''}'),
+              trailing: IconButton(
+                tooltip: 'Add symbol', icon: const Icon(Icons.add_circle_outline),
+                onPressed: () => _saveInstrument(instrument),
+              ),
+            );
+          },
         ),
       ),
       const Divider(height: 1),
@@ -183,6 +260,21 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                           title: Text(item['symbol'].toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace')),
                           subtitle: Text('${item['exchange']} · LTP ${item['ltp'] ?? '—'}'),
                           onTap: () => widget.onSymbolSelected?.call(item['symbol'].toString(), item['exchange'].toString()),
+                          trailing: PopupMenuButton<String>(
+                            tooltip: 'Manage symbol',
+                            onSelected: (action) {
+                              if (action == 'delete') _deleteInstrument(item);
+                              if (action == 'edit') {
+                                _searchController.text = item['symbol'].toString();
+                                _searchMarketSymbols(item['symbol'].toString());
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose a replacement instrument from the search results')));
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'edit', child: Text('Replace symbol')),
+                              PopupMenuItem(value: 'delete', child: Text('Remove symbol')),
+                            ],
+                          ),
                         ),
                       ]),
                     );
