@@ -528,7 +528,12 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   Widget build(BuildContext context) {
     final warning = _apiErrors.isEmpty ? null : _apiErrors.first;
     final warningText = warning is Map
-        ? (warning['message'] ?? warning['error'] ?? warning['api'] ?? 'Broker API warning').toString()
+        ? [
+            warning['api']?.toString(),
+            warning['httpStatus'] == null ? null : 'HTTP ${warning['httpStatus']}',
+            warning['errorCode'] == null ? null : 'Code ${warning['errorCode']}',
+            warning['message']?.toString() ?? warning['error']?.toString(),
+          ].whereType<String>().where((value) => value.isNotEmpty).join(' · ')
         : warning?.toString();
     return Column(children: [
       Container(
@@ -586,8 +591,21 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         child: Row(children: [
           Icon(Icons.warning_amber_rounded, size: 14, color: Theme.of(context).colorScheme.error),
           const SizedBox(width: 6),
-          Expanded(child: Text(warningText, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 9, color: Theme.of(context).colorScheme.onSurface))),
+          Expanded(child: InkWell(
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text('Broker API diagnostic'),
+                content: SingleChildScrollView(child: SelectableText(
+                  const JsonEncoder.withIndent('  ').convert(warning),
+                  style: const TextStyle(fontSize: 11, height: 1.5),
+                )),
+                actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+              ),
+            ),
+            child: Text(warningText, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 9, color: Theme.of(context).colorScheme.onSurface)),
+          )),
           IconButton(
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints.tightFor(width: 28, height: 24),
