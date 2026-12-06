@@ -386,9 +386,15 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     );
   }
 
-  Widget _watchlist() => WatchlistPanel(canTrade: false, onSymbolSelected: (symbol, exchange) => setState(() {
-    selectedSymbol = symbol; selectedExchange = exchange;
-  }));
+  Widget _watchlist() => WatchlistPanel(
+    canTrade: widget.canTrade,
+    groupId: selectedGroupId,
+    childAccounts: _childBrokerAccounts,
+    onOrderSubmitted: () => _activityRefresh.value++,
+    onSymbolSelected: (symbol, exchange) => setState(() {
+      selectedSymbol = symbol; selectedExchange = exchange;
+    }),
+  );
 
   Widget _chart() => ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId, childAccounts: _childBrokerAccounts, onOrderSubmitted: () => _activityRefresh.value++);
   Widget _activity() => ActivityPanel(groupId: selectedGroupId, refreshSignal: _activityRefresh);
