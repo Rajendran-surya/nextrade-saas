@@ -55,6 +55,11 @@ class _BrokerLoginPageState extends State<BrokerLoginPage> {
     final cs = Theme.of(context).colorScheme;
     final accountName = (widget.account['accountName'] ?? 'Angel One account').toString();
     final clientId = (widget.account['clientId'] ?? '—').toString();
+    final lastLogin = DateTime.tryParse(widget.account['lastLoginAt']?.toString() ?? '')?.toLocal();
+    final now = DateTime.now();
+    final connectedToday = widget.account['authStatus'] == 'AUTHENTICATED' &&
+        widget.account['connectionStatus'] == 'CONNECTED' &&
+        lastLogin != null && lastLogin.year == now.year && lastLogin.month == now.month && lastLogin.day == now.day;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Connect broker'),
@@ -116,8 +121,8 @@ class _BrokerLoginPageState extends State<BrokerLoginPage> {
                             ])),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                              decoration: BoxDecoration(color: Colors.orange.withValues(alpha: .10), borderRadius: BorderRadius.circular(20)),
-                              child: const Text('DISCONNECTED', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.orange)),
+                              decoration: BoxDecoration(color: (connectedToday ? Colors.green : Colors.orange).withValues(alpha: .10), borderRadius: BorderRadius.circular(20)),
+                              child: Text(connectedToday ? 'CONNECTED TODAY' : 'LOGIN REQUIRED', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: connectedToday ? Colors.green : Colors.orange)),
                             ),
                           ]),
                         ],
