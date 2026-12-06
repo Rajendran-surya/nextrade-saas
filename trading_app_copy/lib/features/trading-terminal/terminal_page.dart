@@ -5,7 +5,6 @@ import '../broker-accounts/broker_account_list_page.dart';
 import '../watchlists/watchlist_panel.dart';
 import 'chart_panel.dart';
 import 'activity_panel.dart';
-import 'index_ticker.dart';
 
 const _terminalBg = Color(0xFF080E19);
 const _terminalPanel = Color(0xFF101A2B);
@@ -32,7 +31,6 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   String? groupError;
   late final TabController _mobileTabs;
   final ValueNotifier<int> _activityRefresh = ValueNotifier<int>(0);
-  Axis _workspaceAxis = Axis.horizontal;
   final List<double> _panelFlex = [0.40, 0.20, 0.40];
 
   void _resizePanels(int divider, double delta, double extent) {
@@ -313,21 +311,6 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
             color: accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold)),
         ])),
         const SizedBox(width: 6),
-        if (!compact) ...[
-          const SizedBox(width: 8),
-          Tooltip(message: 'Horizontal panels', child: IconButton(
-            visualDensity: VisualDensity.compact,
-            onPressed: () => setState(() => _workspaceAxis = Axis.horizontal),
-            icon: Icon(Icons.view_column_rounded, size: 18,
-              color: _workspaceAxis == Axis.horizontal ? cs.primary : cs.onSurfaceVariant),
-          )),
-          Tooltip(message: 'Vertical panels', child: IconButton(
-            visualDensity: VisualDensity.compact,
-            onPressed: () => setState(() => _workspaceAxis = Axis.vertical),
-            icon: Icon(Icons.view_agenda_rounded, size: 18,
-              color: _workspaceAxis == Axis.vertical ? cs.primary : cs.onSurfaceVariant),
-          )),
-        ],
         IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh groups',
           onPressed: _loadGroups, icon: const Icon(Icons.refresh_rounded, size: 17)),
         IconButton(visualDensity: VisualDensity.compact, tooltip: 'Broker connections',
@@ -386,20 +369,11 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   Widget _workspace(double width, double height) {
     final panes = [_watchlist(), _chart(), _activity()];
     final flex = _panelFlex.map((v) => (v * 1000).round().clamp(1, 1000).toInt()).toList();
-    if (_workspaceAxis == Axis.horizontal) {
-      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(flex: flex[0], child: panes[0]),
-        _workspaceDivider(0, Axis.horizontal, width),
-        Expanded(flex: flex[1], child: panes[1]),
-        _workspaceDivider(1, Axis.horizontal, width),
-        Expanded(flex: flex[2], child: panes[2]),
-      ]);
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(flex: flex[0], child: panes[0]),
-      _workspaceDivider(0, Axis.vertical, height),
+      _workspaceDivider(0, Axis.horizontal, width),
       Expanded(flex: flex[1], child: panes[1]),
-      _workspaceDivider(1, Axis.vertical, height),
+      _workspaceDivider(1, Axis.horizontal, width),
       Expanded(flex: flex[2], child: panes[2]),
     ]);
   }
@@ -411,7 +385,6 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       final width = constraints.maxWidth;
       final compact = width < 620;
       return Column(children: [
-        const IndexTicker(),
         _terminalHeader(compact),
         Expanded(child: width >= 760
           ? _workspace(width, constraints.maxHeight - 120)
