@@ -7,9 +7,10 @@ class OrderPopup extends StatefulWidget {
   final String exchange;
   final String side;
   final String groupId;
+  final List<Map<String, dynamic>> childAccounts;
   final double? defaultPrice;
   final ValueChanged<Offset>? onDragUpdate;
-  const OrderPopup({super.key, required this.symbol, required this.exchange, required this.side, required this.groupId, this.defaultPrice, this.onDragUpdate});
+  const OrderPopup({super.key, required this.symbol, required this.exchange, required this.side, required this.groupId, this.childAccounts = const [], this.defaultPrice, this.onDragUpdate});
   @override
   State<OrderPopup> createState() => _OrderPopupState();
 }
@@ -24,6 +25,7 @@ class _OrderPopupState extends State<OrderPopup> {
   int _lotSize = 1;
   String? _instrumentName;
   String? _resultText;
+  String? _selectedBrokerAccountId;
   String _orderType = 'MARKET';
   late String _productType;
 
@@ -91,6 +93,7 @@ class _OrderPopupState extends State<OrderPopup> {
     try {
       final result = await TradingService().placeLiveGroupOrder({
         'groupId': widget.groupId,
+        if (_selectedBrokerAccountId != null) 'brokerAccountId': _selectedBrokerAccountId,
         'symbol': widget.symbol,
         'exchange': widget.exchange,
         'side': widget.side.toUpperCase(),
@@ -180,6 +183,19 @@ class _OrderPopupState extends State<OrderPopup> {
             IconButton(onPressed: _loading ? null : () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ])),
           Text('Group: ${widget.groupId}', style: const TextStyle(fontSize: 11)),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String?>(
+            value: _selectedBrokerAccountId,
+            decoration: const InputDecoration(labelText: 'Execution target', helperText: 'Choose all enabled child accounts or send only to one child account'),
+            items: [
+              const DropdownMenuItem<String?>(value: null, child: Text('All enabled child accounts')),
+              ...widget.childAccounts.map((account) => DropdownMenuItem<String?>(
+                value: account['id']?.toString(),
+                child: Text('${account['accountName'] ?? account['clientId'] ?? 'Child account'} · ${account['broker'] is Map ? account['broker']['displayName'] ?? account['broker']['name'] ?? '' : ''}', overflow: TextOverflow.ellipsis),
+              )),
+            ],
+            onChanged: _loading ? null : (value) => setState(() => _selectedBrokerAccountId = value),
+          ),
           Text('Symbol: ${widget.symbol} · ${widget.exchange}', style: const TextStyle(fontWeight: FontWeight.bold)),
           if (_instrumentName != null) Text(_instrumentName!, style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor)),
           Text('Side: ${widget.side.toUpperCase()}', style: TextStyle(color: buy ? Colors.green : Colors.red, fontWeight: FontWeight.bold)),
@@ -187,7 +203,9 @@ class _OrderPopupState extends State<OrderPopup> {
           Container(
             width: double.infinity, padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: Colors.red.withOpacity(.08), borderRadius: BorderRadius.circular(8)),
-            child: const Text('LIVE TRADING · Orders will be sent to enabled child broker accounts in this group. Real funds may be used. Verify account, symbol, quantity and order type before confirming.', style: TextStyle(fontSize: 11)),
+            child: Text(_selectedBrokerAccountId == null
+              ? 'LIVE TRADING · Orders will be sent to all enabled child broker accounts in this group. Real funds may be used.'
+              : 'LIVE TRADING · This order will be sent only to the selected child broker account. Real funds may be used. Verify account, symbol, quantity and order type before confirming.', style: const TextStyle(fontSize: 11)),
           ),
           const SizedBox(height: 12),
           TextFormField(controller: _quantity, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Quantity', helperText: _instrumentLoading ? 'Loading contract details…' : !_instrumentFound ? 'Instrument contract details unavailable. Refresh scrip master before trading.' : 'Lot size: $_lotSize  ·  Valid quantities: $_lotSize, ${_lotSize * 2}, ${_lotSize * 3}'),
