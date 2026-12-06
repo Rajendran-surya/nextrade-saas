@@ -140,8 +140,13 @@ class AuthNotifier extends Notifier<AuthState> {
       );
     } catch (_) {
       await StorageService.clear();
-      state = AuthState();
+      state = AuthState(error: 'Session expired. Please sign in again.');
     }
+  }
+
+  Future<void> expireSession() async {
+    await StorageService.clear();
+    state = AuthState(error: 'Session expired. Please sign in again.');
   }
 
   void applyProfile(Map<String, dynamic> profile) {
