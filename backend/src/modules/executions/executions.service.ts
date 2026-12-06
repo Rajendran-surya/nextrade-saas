@@ -187,10 +187,16 @@ export class ExecutionsService {
       include: { groupAccounts: { where: { isEnabled: true, isKillSwitched: false, isMaster: false }, include: { brokerAccount: { include: { broker: true } } } } },
     });
     if (!group) throw new NotFoundException('Active trading group not found or kill switch is enabled');
-    if (!group.groupAccounts.length) throw new BadRequestException('This trading group has no enabled child broker accounts');
+    const eligibleAccounts = input.brokerAccountId
+      ? group.groupAccounts.filter((link: any) => link.brokerAccountId === String(input.brokerAccountId))
+      : group.groupAccounts;
+    if (input.brokerAccountId && eligibleAccounts.length === 0) {
+      throw new BadRequestException('Selected broker account is not an enabled child account in this trading group');
+    }
+    if (!eligibleAccounts.length) throw new BadRequestException('This trading group has no enabled child broker accounts');
 
     const results: any[] = [];
-    for (const link of group.groupAccounts) {
+    for (const link of eligibleAccounts) {
       const account = link.brokerAccount;
       const accountQuantity = link.fixedQuantity ?? Math.floor(quantity * Number(link.quantityMultiplier ?? 1));
       if (accountQuantity <= 0) {
