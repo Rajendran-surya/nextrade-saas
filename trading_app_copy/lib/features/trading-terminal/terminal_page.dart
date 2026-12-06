@@ -234,6 +234,78 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     ]),
   );
 
+  Widget _terminalHeader(bool compact) {
+    final accounts = _groupBrokerAccounts;
+    final children = accounts.where((a) => a['groupRole'] != 'MASTER').toList();
+    final master = accounts.where((a) => a['groupRole'] == 'MASTER').toList();
+    final connected = _connectedCount;
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      height: 54,
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .7)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(children: [
+        Icon(Icons.account_tree_outlined, size: 16, color: cs.primary),
+        const SizedBox(width: 9),
+        Expanded(flex: compact ? 5 : 4, child: loadingGroups
+          ? const LinearProgressIndicator(minHeight: 2)
+          : groups.isEmpty
+            ? Text(groupError ?? 'No trading groups', maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11))
+            : DropdownButtonHideUnderline(child: DropdownButton<String>(
+                isExpanded: true,
+                value: groups.any((g) => g['id']?.toString() == selectedGroupId) ? selectedGroupId : null,
+                dropdownColor: cs.surface,
+                hint: const Text('Select group', style: TextStyle(fontSize: 11)),
+                items: groups.map((g) => DropdownMenuItem<String>(
+                  value: g['id'].toString(),
+                  child: Text(g['name']?.toString() ?? 'Trading group',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurface)),
+                )).toList(),
+                onChanged: (value) => setState(() => selectedGroupId = value),
+              ))),
+        const SizedBox(width: 12),
+        Container(width: 1, height: 25, color: Theme.of(context).dividerColor),
+        const SizedBox(width: 12),
+        Expanded(flex: compact ? 6 : 7, child: Row(children: [
+          if (!compact) ...[
+            Icon(Icons.workspace_premium_outlined, size: 15, color: _terminalGold),
+            const SizedBox(width: 5),
+            Flexible(child: Text(master.isEmpty ? 'Master: —' :
+              'Master: ${(master.first['accountName'] ?? master.first['clientId'] ?? 'Master').toString()}',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600))),
+            const SizedBox(width: 12),
+          ],
+          Icon(Icons.groups_2_outlined, size: 15, color: cs.primary),
+          const SizedBox(width: 5),
+          Text('${children.length} CHILD', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
+          if (!compact) ...[
+            const SizedBox(width: 7),
+            Expanded(child: Text(children.map((a) => (a['accountName'] ?? a['clientId'] ?? 'Account').toString()).join(' · '),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant))),
+          ] else const Spacer(),
+          Icon(Icons.circle, size: 7, color: accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold),
+          const SizedBox(width: 5),
+          Text('$connected/${accounts.length}', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900,
+            color: accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold)),
+        ])),
+        const SizedBox(width: 6),
+        IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh groups',
+          onPressed: _loadGroups, icon: const Icon(Icons.refresh_rounded, size: 17)),
+        IconButton(visualDensity: VisualDensity.compact, tooltip: 'Broker connections',
+          onPressed: _openBrokerLogin, icon: Icon(Icons.link_rounded, size: 17, color: cs.primary)),
+      ]),
+    );
+  }
+
   Widget _watchlist() => WatchlistPanel(canTrade: false, onSymbolSelected: (symbol, exchange) => setState(() {
     selectedSymbol = symbol; selectedExchange = exchange;
   }));
@@ -261,9 +333,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       final desktop = width >= 1050;
       final tablet = width >= 760 && width < 1050;
       return Column(children: [
-        _groupSelector(true),
-        _brokerStatusStrip(true),
-        const Divider(height: 1, color: _terminalLine),
+        _terminalHeader(compact),
         Expanded(child: desktop
           ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(flex: 4, child: _watchlist()),
