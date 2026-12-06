@@ -18,9 +18,52 @@ class _OrderPopupState extends State<OrderPopup> {
   final _quantity = TextEditingController(text: '1');
   final _price = TextEditingController();
   bool _loading = false;
+  bool _instrumentLoading = true;
+  int _lotSize = 1;
+  String? _instrumentName;
   String? _resultText;
   String _orderType = 'MARKET';
-  String _productType = 'INTRADAY';
+  late String _productType;
+
+  @override
+  void initState() {
+    super.initState();
+    _productType = const ['NFO', 'BFO', 'MCX'].contains(widget.exchange.toUpperCase()) ? 'CARRYFORWARD' : 'INTRADAY';
+    _loadInstrumentDefaults();
+  }
+
+  dynamic _unwrap(dynamic value) {
+    if (value is Response) return _unwrap(value.data);
+    if (value is Map && value.containsKey('data')) return _unwrap(value['data']);
+    return value;
+  }
+
+  Future<void> _loadInstrumentDefaults() async {
+    try {
+      final raw = _unwrap(await TradingService().searchInstruments(widget.symbol, exchange: widget.exchange));
+      final rows = raw is List ? raw.whereType<Map>().toList() : <Map>[];
+      Map? instrument;
+      for (final row in rows) {
+        final tradingSymbol = (row['tradingSymbol'] ?? '').toString().toUpperCase();
+        final symbol = (row['symbol'] ?? '').toString().toUpperCase();
+        if (tradingSymbol == widget.symbol.toUpperCase() || symbol == widget.symbol.toUpperCase()) {
+          instrument = row;
+          break;
+        }
+      }
+      instrument ??= rows.isNotEmpty ? rows.first : null;
+      final lot = int.tryParse(instrument?['lotSize']?.toString() ?? '') ?? 1;
+      if (!mounted) return;
+      setState(() {
+        _lotSize = lot > 0 ? lot : 1;
+        _instrumentName = instrument?['name']?.toString();
+        _quantity.text = _lotSize.toString();
+        _instrumentLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _instrumentLoading = false);
+    }
+  }
 
   @override
   void dispose() { _quantity.dispose(); _price.dispose(); super.dispose(); }
@@ -92,20 +135,7 @@ class _OrderPopupState extends State<OrderPopup> {
         }
       }
       if (brokerAccepted > 0 && rejected == 0 && pending == 0 && brokerAccepted == results.length && results.isNotEmpty) {
-        final messenger = ScaffoldMessenger.of(context);
-        messenger.showSnackBar(SnackBar(
-          duration: const Duration(milliseconds: 2600),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF116B43),
-          content: Row(children: [
-            TweenAnimationBuilder<double>(tween: Tween(begin: 0.0, end: 1.0), duration: const Duration(milliseconds: 650), builder: (context, value, child) => Transform.translate(offset: Offset(0, -18 * value), child: Opacity(opacity: value, child: child)), child: const Text('🚀', style: TextStyle(fontSize: 25))),
-            const SizedBox(width: 12),
-            const Expanded(child: Text('Order placed successfully!', style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white))),
-            const Icon(Icons.check_circle, color: Colors.white),
-          ]),
-        ));
-        await Future.delayed(const Duration(milliseconds: 2600));
-        if (mounted) Navigator.of(context).pop();
+        Navigator.of(context).pop(true);
         return;
       }
       setState(() {
@@ -142,6 +172,7 @@ class _OrderPopupState extends State<OrderPopup> {
           ])),
           Text('Group: ${widget.groupId}', style: const TextStyle(fontSize: 11)),
           Text('Symbol: ${widget.symbol} · ${widget.exchange}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          if (_instrumentName != null) Text(_instrumentName!, style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor)),
           Text('Side: ${widget.side.toUpperCase()}', style: TextStyle(color: buy ? Colors.green : Colors.red, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           Container(
@@ -150,8 +181,8 @@ class _OrderPopupState extends State<OrderPopup> {
             child: const Text('LIVE TRADING · Orders will be sent to enabled child broker accounts in this group. Real funds may be used. Verify account, symbol, quantity and order type before confirming.', style: TextStyle(fontSize: 11)),
           ),
           const SizedBox(height: 12),
-          TextFormField(controller: _quantity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity'),
-            validator: (v) { final n = int.tryParse(v?.trim() ?? ''); return n == null || n <= 0 ? 'Enter a positive whole quantity' : null; }),
+          TextFormField(controller: _quantity, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Quantity', helperText: _instrumentLoading ? 'Loading contract details…' : 'Lot size: $_lotSize  ·  Valid quantities: $_lotSize, ${_lotSize * 2}, ${_lotSize * 3}'),
+            validator: (v) { final n = int.tryParse(v?.trim() ?? ''); if (n == null || n <= 0) return 'Enter a positive whole quantity'; if (n % _lotSize != 0) return 'Quantity must be in multiples of $_lotSize'; return null; }),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: _orderType, decoration: const InputDecoration(labelText: 'Order type'),
