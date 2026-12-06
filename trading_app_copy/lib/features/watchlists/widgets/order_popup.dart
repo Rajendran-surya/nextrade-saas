@@ -172,18 +172,18 @@ class _OrderPopupState extends State<OrderPopup> {
       child: Padding(
         padding: MediaQuery.of(context).viewInsets,
         child: SingleChildScrollView(child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(26),
         child: Form(key: _formKey, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           GestureDetector(
             onPanUpdate: (details) => widget.onDragUpdate?.call(details.delta),
             child: Row(children: [
             const Icon(Icons.drag_indicator_rounded, size: 19),
             const SizedBox(width: 6),
-            Expanded(child: Text('Live order entry · drag to move', style: Theme.of(context).textTheme.titleLarge)),
+            Expanded(child: Text('Live order ticket', style: Theme.of(context).textTheme.titleLarge)),
             IconButton(onPressed: _loading ? null : () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ])),
-          Text('Group: ${widget.groupId}', style: const TextStyle(fontSize: 11)),
-          const SizedBox(height: 10),
+          Text('GROUP  ·  ${widget.groupId}', style: TextStyle(fontSize: 10, letterSpacing: 1, color: Theme.of(context).hintColor, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 16),
           DropdownButtonFormField<String?>(
             value: _selectedBrokerAccountId,
             decoration: const InputDecoration(labelText: 'Execution target', helperText: 'Choose all enabled child accounts or send only to one child account'),
@@ -196,13 +196,13 @@ class _OrderPopupState extends State<OrderPopup> {
             ],
             onChanged: _loading ? null : (value) => setState(() => _selectedBrokerAccountId = value),
           ),
-          Text('Symbol: ${widget.symbol} · ${widget.exchange}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text('${widget.symbol}  ·  ${widget.exchange}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: .2)),
           if (_instrumentName != null) Text(_instrumentName!, style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor)),
           Text('Side: ${widget.side.toUpperCase()}', style: TextStyle(color: buy ? Colors.green : Colors.red, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
+          const SizedBox(height: 22),
           Container(
-            width: double.infinity, padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Colors.red.withOpacity(.08), borderRadius: BorderRadius.circular(8)),
+            width: double.infinity, padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: Colors.red.withOpacity(.08), borderRadius: BorderRadius.circular(14)),
             child: Text(_selectedBrokerAccountId == null
               ? 'LIVE TRADING · Orders will be sent to all enabled child broker accounts in this group. Real funds may be used.'
               : 'LIVE TRADING · This order will be sent only to the selected child broker account. Real funds may be used. Verify account, symbol, quantity and order type before confirming.', style: const TextStyle(fontSize: 11)),
@@ -229,15 +229,15 @@ class _OrderPopupState extends State<OrderPopup> {
           ),
           if (_resultText != null) ...[
             const SizedBox(height: 12),
-            Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.blue.withOpacity(.10), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.blue.withOpacity(.25))), child: SelectableText(_resultText!, style: const TextStyle(fontSize: 11, height: 1.45))),
+            Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.blue.withOpacity(.10), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.blue.withOpacity(.25))), child: SelectableText(_resultText!, style: const TextStyle(fontSize: 12, height: 1.6))),
           ],
           const SizedBox(height: 18),
           Row(children: [
             Expanded(child: OutlinedButton(onPressed: _loading ? null : () => Navigator.pop(context), child: Text(_resultText == null ? 'Close' : 'Done'))),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(child: ElevatedButton(
               onPressed: _loading || _instrumentLoading || !_instrumentFound ? null : _placeLiveOrder,
-              style: ElevatedButton.styleFrom(backgroundColor: buy ? Colors.green : Colors.red),
+              style: ElevatedButton.styleFrom(backgroundColor: buy ? const Color(0xFF168653) : const Color(0xFFC43D4B)),
               child: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(_instrumentLoading ? 'Loading contract…' : !_instrumentFound ? 'Contract unavailable' : _resultText == null ? 'Place LIVE ${widget.side.toUpperCase()}' : 'Submit another order'),
             )),
           ]),
