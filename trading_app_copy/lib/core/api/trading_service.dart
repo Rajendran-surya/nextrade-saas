@@ -29,6 +29,8 @@ class TradingService {
       ApiClient.instance.delete(Endpoints.groups + '/$id');
   Future<dynamic> addGroupChild(String id, dynamic data) =>
       ApiClient.instance.post(Endpoints.groups + '/$id/children', data: data);
+  Future<dynamic> removeGroupChild(String groupAccountId) =>
+      ApiClient.instance.delete(Endpoints.groups + '/children/$groupAccountId');
 
   // Watchlists
   Future<dynamic> getWatchlists({Map<String, dynamic>? query}) =>
