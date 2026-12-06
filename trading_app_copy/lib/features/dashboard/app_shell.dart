@@ -56,8 +56,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     final auth = ref.watch(authProvider);
     final wide = MediaQuery.sizeOf(context).width >= 1000;
     return Scaffold(
-      backgroundColor: _bg,
-      drawer: wide ? null : Drawer(backgroundColor: _panel, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      drawer: wide ? null : Drawer(backgroundColor: Theme.of(context).colorScheme.surface, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
       body: Row(children: [
         if (wide) AnimatedContainer(duration: const Duration(milliseconds: 180), width: _collapsed ? 78 : 252, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
         Expanded(child: Column(children: [
@@ -116,7 +116,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': role == UserRole.superAdmin ? ['Users', 'Roles & access', 'Tenants', 'Subscriptions'] : ['Users', 'Roles & access', 'Tenants', 'Subscriptions'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Settings', 'Menus & modules', 'Modules', 'Audit trail'],
     };
-    return Container(color: _panel, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Container(color: Theme.of(context).colorScheme.surface, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 24, 16, 24), child: Row(children: [
         Container(width: 38, height: 38, decoration: BoxDecoration(gradient: const LinearGradient(colors: [_blue, _gold]), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.candlestick_chart_rounded, color: Colors.white)),
         if (!_collapsed) ...[const SizedBox(width: 12), const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('NEXTRADE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.5)), Text('ALGO PLATFORM', style: TextStyle(color: _muted, fontSize: 9, letterSpacing: 1.7))]))],
@@ -131,7 +131,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       const Divider(color: _line, height: 1),
       Padding(padding: const EdgeInsets.all(12), child: Row(children: [
         CircleAvatar(radius: 17, backgroundColor: _panel2, child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: const TextStyle(color: _gold, fontWeight: FontWeight.bold))),
-        if (!_collapsed) ...[const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)), Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10))])), IconButton(tooltip: 'Sign out', onPressed: () async { await ref.read(authProvider.notifier).logout(); if (mounted) context.go('/login'); }, icon: const Icon(Icons.logout_rounded, color: _muted, size: 18))]
+        if (!_collapsed) ...[const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12, fontWeight: FontWeight.w700)), Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10))])), IconButton(tooltip: 'Sign out', onPressed: () async { await ref.read(authProvider.notifier).logout(); if (mounted) context.go('/login'); }, icon: const Icon(Icons.logout_rounded, color: _muted, size: 18))]
       ])),
     ]));
   }
@@ -149,7 +149,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     return Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Tooltip(message: _collapsed ? label : '', child: InkWell(
       borderRadius: BorderRadius.circular(10), onTap: () => setState(() => _active = label),
       child: AnimatedContainer(duration: const Duration(milliseconds: 150), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), decoration: BoxDecoration(color: selected ? _blue.withOpacity(.15) : Colors.transparent, borderRadius: BorderRadius.circular(10), border: Border.all(color: selected ? _blue.withOpacity(.3) : Colors.transparent)),
-        child: Row(children: [Icon(icon, size: 18, color: selected ? _blue : _muted), if (!_collapsed) ...[const SizedBox(width: 12), Expanded(child: Text(label, style: TextStyle(color: selected ? Colors.white : _muted, fontSize: 12, fontWeight: selected ? FontWeight.w700 : FontWeight.w500))), if (selected) Container(width: 5, height: 5, decoration: const BoxDecoration(color: _blue, shape: BoxShape.circle))]]),
+        child: Row(children: [Icon(icon, size: 18, color: selected ? _blue : _muted), if (!_collapsed) ...[const SizedBox(width: 12), Expanded(child: Text(label, style: TextStyle(color: selected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).hintColor, fontSize: 12, fontWeight: selected ? FontWeight.w700 : FontWeight.w500))), if (selected) Container(width: 5, height: 5, decoration: const BoxDecoration(color: _blue, shape: BoxShape.circle))]]),
       ),
     )));
   }
