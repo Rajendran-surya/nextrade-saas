@@ -32,13 +32,13 @@ export class AngelOneAdapter implements BrokerAdapter {
     const url = BASE + path;
     const safeBody = body && typeof body === 'object'
       ? Object.fromEntries(Object.entries(body as Record<string, unknown>).map(([key, value]) =>
-          /password|pin|totp|token|secret|clientcode/i.test(key) ? [key, '[REDACTED]'] : [key, value]))
+          /password|pin|totp|jwtToken|refreshToken|feedToken|accessToken|apiKey|secret|clientcode/i.test(key) ? [key, '[REDACTED]'] : [key, value]))
       : body;
     const redact = (value: any): any => {
       if (Array.isArray(value)) return value.map(redact);
       if (value && typeof value === 'object') {
         return Object.fromEntries(Object.entries(value).map(([key, item]) =>
-          /authorization|jwtToken|refreshToken|feedToken|apiKey|password|pin|totp|secret/i.test(key)
+          /authorization|jwtToken|refreshToken|feedToken|accessToken|apiKey|password|pin|totp|secret|clientcode/i.test(key)
             ? [key, '[REDACTED]'] : [key, redact(item)]));
       }
       return value;
