@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { BrokerAccountsService } from '../broker-accounts/broker-accounts.service';
 
@@ -15,6 +15,17 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
   private lastImportError: string | null = null;
 
   constructor(private prisma: PrismaService, private brokerAccounts: BrokerAccountsService) {}
+  private readonly indexStreams = new Map<string, {
+    tenantId: string;
+    tokens: Map<string, string>;
+    subscribers: Set<(tick: Record<string, unknown>) => void>;
+    socket?: WebSocket;
+    heartbeat?: NodeJS.Timeout;
+    reconnect?: NodeJS.Timeout;
+    connecting: boolean;
+    stopped: boolean;
+  }>();
+
 
   private indiaClock() {
     const parts = new Intl.DateTimeFormat('en-GB', {
@@ -208,4 +219,165 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
     }
     return results;
   }
+
+  /**
+   * Fan out a single authenticated Angel One SmartAPI stream to all terminal
+   * sessions for the same broker account. No REST polling is used for ticks.
+   */
+  async subscribeIndexTicks(tenantId: string, onTick: (tick: Record<string, unknown>) => void): Promise<() => void> {
+    const account = await this.prisma.brokerAccounts.findFirst({
+      where: {
+        tenantId, deletedAt: null, authStatus: 'AUTHENTICATED',
+        connectionStatus: 'CONNECTED', broker: { code: 'ANGELONE' },
+      },
+      orderBy: { lastLoginAt: 'desc' },
+      select: { id: true, clientId: true },
+    });
+    if (!account) throw new ServiceUnavailableException('Connect an authenticated Angel One account to receive live index prices.');
+
+    const [nifty, bankNifty] = await Promise.all([
+      this.prisma.instruments.findFirst({
+        where: { exchange: 'NSE', isActive: true, instrumentToken: '99926000' },
+        select: { instrumentToken: true },
+      }),
+      this.prisma.instruments.findFirst({
+        where: { exchange: 'NSE', isActive: true, instrumentToken: '99926009' },
+        select: { instrumentToken: true },
+      }),
+    ]);
+    if (!nifty || !bankNifty) {
+      throw new ServiceUnavailableException('NIFTY 50 and BANKNIFTY index tokens are missing. Refresh the Angel One scrip master first.');
+    }
+
+    let state = this.indexStreams.get(account.id);
+    if (!state) {
+      state = {
+        tenantId,
+        tokens: new Map([[nifty.instrumentToken, 'NIFTY'], [bankNifty.instrumentToken, 'BANKNIFTY']]),
+        subscribers: new Set(),
+        connecting: false,
+        stopped: false,
+      };
+      this.indexStreams.set(account.id, state);
+    }
+    state.subscribers.add(onTick);
+    if (!state.socket && !state.connecting && !state.reconnect) void this.connectIndexStream(account.id, state);
+
+    return () => {
+      const current = this.indexStreams.get(account.id);
+      if (!current) return;
+      current.subscribers.delete(onTick);
+      if (current.subscribers.size === 0) {
+        current.stopped = true;
+        if (current.heartbeat) clearInterval(current.heartbeat);
+        if (current.reconnect) clearTimeout(current.reconnect);
+        current.socket?.close(1000, 'No active terminal subscribers');
+        this.indexStreams.delete(account.id);
+      }
+    };
+  }
+
+  private async connectIndexStream(accountId: string, state: {
+    tenantId: string;
+    tokens: Map<string, string>;
+    subscribers: Set<(tick: Record<string, unknown>) => void>;
+    socket?: WebSocket;
+    heartbeat?: NodeJS.Timeout;
+    reconnect?: NodeJS.Timeout;
+    connecting: boolean;
+    stopped: boolean;
+  }) {
+    if (state.stopped || state.connecting || state.subscribers.size === 0) return;
+    state.connecting = true;
+    try {
+      const live = await this.brokerAccounts.getLiveSession(accountId, state.tenantId);
+      const apiKey = String(live.session.raw?.apiKey ?? '');
+      const feedToken = String(live.session.raw?.feedToken ?? '');
+      if (!apiKey || !feedToken || !live.session.accessToken || !live.session.clientId) {
+        throw new ServiceUnavailableException('Angel One session is missing its feed token. Log in to the broker again.');
+      }
+      const url = new URL(live.adapter.getWebsocketUrl());
+      // Angel One documents query-string authentication for browser WebSocket clients.
+      url.searchParams.set('clientCode', live.session.clientId);
+      url.searchParams.set('feedToken', feedToken);
+      url.searchParams.set('apiKey', apiKey);
+      const socket = new WebSocket(url.toString());
+      state.socket = socket;
+      socket.binaryType = 'arraybuffer';
+
+      socket.addEventListener('open', () => {
+        state.connecting = false;
+        socket.send(JSON.stringify({
+          correlationID: 'NEXTRADE01',
+          action: 1,
+          params: {
+            mode: 1,
+            tokenList: [{ exchangeType: 1, tokens: Array.from(state.tokens.keys()) }],
+          },
+        }));
+        state.heartbeat = setInterval(() => {
+          if (socket.readyState === WebSocket.OPEN) socket.send('ping');
+        }, 25000);
+        this.logger.log(`Angel One index stream connected for account ${accountId}`);
+      });
+
+      socket.addEventListener('message', (event: MessageEvent) => {
+        const data = event.data;
+        if (typeof data === 'string') return; // heartbeat pong / text control response
+        let bytes: Uint8Array;
+        if (data instanceof ArrayBuffer) bytes = new Uint8Array(data);
+        else if (ArrayBuffer.isView(data)) bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        else return;
+        // SmartAPI LTP packet: 51 bytes, little-endian; LTP is int32 at byte offset 43, paise.
+        if (bytes.byteLength < 51) return;
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const mode = view.getUint8(0);
+        if (mode !== 1) return;
+        const tokenBytes = bytes.slice(2, 27);
+        const token = new TextDecoder().decode(tokenBytes).replace(/\0/g, '').trim();
+        const symbol = state.tokens.get(token);
+        if (!symbol) return;
+        const ltp = view.getInt32(43, true) / 100;
+        const exchangeTimestamp = Number(view.getBigInt64(35, true));
+        if (!Number.isFinite(ltp) || ltp <= 0) return;
+        const tick = {
+          symbol, exchange: 'NSE', instrumentToken: token, ltp,
+          timestamp: Number.isFinite(exchangeTimestamp) && exchangeTimestamp > 0
+            ? new Date(exchangeTimestamp).toISOString() : new Date().toISOString(),
+          receivedAt: new Date().toISOString(),
+          source: 'ANGELONE_WEBSOCKET',
+        };
+        for (const subscriber of state.subscribers) {
+          try { subscriber(tick); } catch (error) { this.logger.warn('Index tick subscriber failed'); }
+        }
+      });
+
+      socket.addEventListener('error', () => {
+        this.logger.warn(`Angel One index stream transport error for account ${accountId}`);
+      });
+      socket.addEventListener('close', () => {
+        if (state.heartbeat) clearInterval(state.heartbeat);
+        state.heartbeat = undefined;
+        state.socket = undefined;
+        state.connecting = false;
+        if (!state.stopped && state.subscribers.size > 0) {
+          state.reconnect = setTimeout(() => {
+            state.reconnect = undefined;
+            void this.connectIndexStream(accountId, state);
+          }, 5000);
+        }
+      });
+    } catch (error: any) {
+      state.connecting = false;
+      this.logger.error(`Unable to establish Angel One index stream: ${error?.message ?? error}`);
+      if (!state.stopped && state.subscribers.size > 0) {
+        state.reconnect = setTimeout(() => {
+          state.reconnect = undefined;
+          void this.connectIndexStream(accountId, state);
+        }, 10000);
+      }
+    }
+  }
+
+
 }
