@@ -5,6 +5,7 @@ import '../../core/services/storage_service.dart';
 
 const _tickerGreen = Color(0xFF20B889);
 const _tickerRed = Color(0xFFE45B68);
+const _tickerGold = Color(0xFFD4AF37);
 
 class IndexTicker extends StatefulWidget {
   const IndexTicker({super.key});
