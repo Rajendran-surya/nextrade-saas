@@ -122,7 +122,7 @@ class _OrdersPageState extends State<OrdersPage> {
     final canManage = isBrokerOrder && const {'ACKNOWLEDGED','SUBMITTED','OPEN','PENDING','PARTIAL','MODIFY_REQUESTED','CANCEL_REQUESTED'}.contains(status.toUpperCase());
     final sideColor = side == 'BUY' ? const Color(0xFF20B889) : const Color(0xFFE45F70);
     return Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: Theme.of(context).dividerColor.withOpacity(.5))),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(8), border: Border.all(color: Theme.of(context).dividerColor.withOpacity(.5))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(order['symbol']?.toString() ?? 'Unknown symbol', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900))),
