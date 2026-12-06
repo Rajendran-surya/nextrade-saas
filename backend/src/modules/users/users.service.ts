@@ -8,6 +8,7 @@ const SAFE_USER_SELECT = {
   email: true,
   firstName: true,
   lastName: true,
+  profileImageUrl: true,
   status: true,
   userRoles: {
     select: {
@@ -37,6 +38,22 @@ export class UsersService {
     });
     if (!user) throw new NotFoundException('User not found');
     return user;
+  }
+
+  async updateOwnProfile(id: string, tenantId: string, data: any) {
+    const user = await this.findOne(id, tenantId);
+    const firstName = data.firstName === undefined ? user.firstName : String(data.firstName).trim();
+    const lastName = data.lastName === undefined ? user.lastName : String(data.lastName).trim();
+    const profileImageUrl = data.profileImageUrl === undefined ? (user as any).profileImageUrl : String(data.profileImageUrl).trim();
+    if (data.firstName !== undefined && !firstName) throw new BadRequestException('First name is required');
+    if (profileImageUrl && !/^https:\/\//i.test(profileImageUrl)) {
+      throw new BadRequestException('Profile image must be a secure HTTPS image URL');
+    }
+    return this.prisma.users.update({
+      where: { id },
+      data: { firstName, lastName, profileImageUrl: profileImageUrl || null },
+      select: SAFE_USER_SELECT,
+    });
   }
 
   async create(data: any, tenantId: string) {
