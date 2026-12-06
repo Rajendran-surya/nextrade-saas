@@ -63,12 +63,15 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
 
   Future<void> _createGroup() async {
     final name = TextEditingController();
+    final description = TextEditingController();
     String? masterId;
     final form = GlobalKey<FormState>();
     final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
       title: const Text('Create trading group'),
       content: SizedBox(width: 420, child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Group name'), validator: (v) => v == null || v.trim().isEmpty ? 'Group name is required' : null),
+        const SizedBox(height: 12),
+        TextFormField(controller: description, maxLines: 2, decoration: const InputDecoration(labelText: 'Description (optional)')),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           value: masterId, decoration: const InputDecoration(labelText: 'Master broker account'),
@@ -82,10 +85,11 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
       ],
     )));
     if (saved == true) {
-      try { await _service.createGroup({'name': name.text.trim(), if (masterId != null) 'masterAccountId': masterId}); await _load(); }
+      try { await _service.createGroup({'name': name.text.trim(), 'description': description.text.trim(), if (masterId != null) 'masterAccountId': masterId}); await _load(); }
       catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e)))); }
     }
     name.dispose();
+    description.dispose();
   }
 
   Future<void> _editGroup(Map<String, dynamic> group) async {
@@ -94,6 +98,7 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
     final form = GlobalKey<FormState>();
     String status = group['status']?.toString() ?? 'ACTIVE';
     String masterId = group['masterAccountId']?.toString() ?? '';
+    if (!_accounts.any((account) => account['id']?.toString() == masterId)) masterId = '';
     final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDialog) => AlertDialog(
         title: const Text('Edit trading group'),
