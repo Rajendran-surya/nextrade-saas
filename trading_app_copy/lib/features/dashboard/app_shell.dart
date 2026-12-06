@@ -561,6 +561,28 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
     if (RegExp(r'^(hi|hello|hey|good morning|good afternoon)\b').hasMatch(q)) {
       return {'text':'Hi! What would you like to work on today? You can ask me to open a screen or explain a task.','action':null};
     }
+    if (q.contains('overflow') || q.contains('pixel') || q.contains('exception') || q.contains('crash') || q.contains('not working') || q.contains('blank screen')) {
+      final area = q.contains('terminal') || _lastTopic == 'terminal'
+          ? 'terminal'
+          : q.contains('overview') || _lastTopic == null ? 'overview' : _lastTopic!;
+      if (area == 'terminal') {
+        _lastTopic = 'terminal';
+        return {'text':'Let’s isolate the terminal issue. First check whether the group selector loads. If it says no groups, open Trading groups and create or select one. If the page opens but a panel is blank, tell me which one: Watchlist, Chart or Group Activity. Please include the exact error text, but never share broker secrets.','action':'Trading terminal'};
+      }
+      return {'text':'I can help diagnose that layout or screen error. Tell me the page name and the exact text shown (for example, “right overflowed by 12 pixels”). Also tell me whether it happens only after changing font size or layout density.','action':area == 'overview' ? 'Overview' : null};
+    }
+    if (q.contains('websocket') || q.contains('live price') || q.contains('market data') || q.contains('api connection')) {
+      _lastTopic = 'market';
+      return {'text':'Live prices use the market-data connection and your broker session. Check that the backend is running, the browser is using the correct API_BASE_URL, and the broker account is authenticated for today. If only NIFTY or BANKNIFTY is missing, share the displayed connection status and the non-sensitive backend error.','action':'Trading terminal'};
+    }
+    if (q.contains('payment') || q.contains('purchase') || q.contains('provision')) {
+      _lastTopic = 'ip';
+      return {'text':'For a server or static-IP purchase, check the payment status first, then the provider provisioning status and finally the verified egress-routing status. “Provisioned” alone does not mean broker traffic is using that IP. Open Server & Static IP to inspect the current stage.','action':'Server & Static IP'};
+    }
+    if (q.contains('signal')) {
+      _lastTopic = 'signals';
+      return {'text':'Open Signals to review the signal status and its linked instrument. Before a signal can result in a live broker order, confirm the selected group, connected accounts, risk settings and trading permission. A signal by itself is not proof that an order was sent.','action':'Signals'};
+    }
     if (q.contains('terminal') || q.contains('chart') || q.contains('watchlist panel')) {
       _lastTopic = 'terminal';
       return {'text':'The Trading terminal has three work areas: Watchlist on the left, the selected instrument chart in the centre, and Group Activity on the right. First choose a trading group, then select a symbol. If the workspace looks blank, refresh the group list and confirm that your broker account is connected for today.','action':'Trading terminal'};
@@ -593,11 +615,14 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
       _lastTopic = 'watchlist';
       return {'text':'In the terminal Watchlist panel, search by symbol, company name or contract details. Use the plus action to add an instrument to the selected watchlist. Selecting the row loads its chart. For F&O contracts, verify the expiry, strike and lot size before placing an order.','action':'Trading terminal'};
     }
-    if (q.contains('how') || q.contains('it') || q.contains('this') || q.contains('that')) {
+    if (q.contains('how') || q.contains('it') || q.contains('this') || q.contains('that') || q.contains('still') || q.contains('same issue')) {
       if (_lastTopic == 'broker') return {'text':'For broker login, open Broker connections, select the account, and follow the displayed login steps. What exact message or error do you see after submitting the login?','action':'Broker connections'};
       if (_lastTopic == 'orders') return {'text':'For an order issue, open Group Activity and check the broker response and order ID. Are you trying to place, modify, cancel or exit a position?','action':'Trading terminal'};
       if (_lastTopic == 'groups') return {'text':'For group setup, open Trading groups and check the master account and child account assignments. Which step is failing: create, add child, or select group?','action':'Trading groups'};
       if (_lastTopic == 'terminal') return {'text':'For a terminal issue, check that a group is selected and that at least one broker account is logged in today. Which panel is not loading: Watchlist, Chart or Group Activity?','action':'Trading terminal'};
+      if (_lastTopic == 'market') return {'text':'Is the market-data connection showing CONNECTING, RECONNECTING or UNAVAILABLE? Share that status and the non-sensitive error text so I can narrow it down.','action':'Trading terminal'};
+      if (_lastTopic == 'ip') return {'text':'Which stage is stuck: payment verification, server creation, static-IP reservation, or routing verification?','action':'Server & Static IP'};
+      if (_lastTopic == 'settings') return {'text':'Which setting is not applying: app name/logo, WhatsApp number, font family, font size or layout density?','action':'Settings'};
     }
     if (q.contains('help') || q.contains('what can')) {
       return {'text':'I can guide you through trading groups, broker login, terminal/watchlists, orders, positions, static IP, and application settings. Describe the task or paste the non-sensitive error message and I’ll suggest the next step.','action':null};
