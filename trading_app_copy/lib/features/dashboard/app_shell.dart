@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api_client.dart';
 import 'crud_resource_page.dart';
@@ -405,7 +406,7 @@ class _WhatsAppShortcut extends StatelessWidget {
       final uri = Uri.parse('https://wa.me/$number?text=Hello%20${Uri.encodeComponent(AppPreferences.instance.appName)}%20support');
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     },
-    child: const Icon(Icons.chat_rounded, size: 21),
+    child: const FaIcon(FontAwesomeIcons.whatsapp, size: 21),
   );
 }
 
