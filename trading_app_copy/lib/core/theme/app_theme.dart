@@ -22,7 +22,6 @@ class AppTheme {
     textTheme: GoogleFonts.manropeTextTheme(ThemeData.dark().textTheme).apply(
       bodyColor: const Color(0xFFDCE4EF),
       displayColor: const Color(0xFFEAF0F8),
-      fontFamily: 'Inter',
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: background, foregroundColor: Color(0xFFE8EEF8),
