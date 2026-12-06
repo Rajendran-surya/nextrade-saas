@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { BrokerAccountsService } from '../broker-accounts/broker-accounts.service';
 
@@ -72,7 +73,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
       const rows: any = await response.json();
       if (!Array.isArray(rows) || rows.length < 1000) throw new Error(`Angel One returned an invalid/incomplete scrip master (${Array.isArray(rows) ? rows.length : 0} rows)`);
 
-      const columns = ['symbol', 'exchange', 'name', 'instrumentToken', 'expiry', 'strike', 'lotSize', 'instrumentType', 'tickSize', 'tradingSymbol', 'source', 'updatedAt', 'isActive'];
+      const columns = ['id', 'symbol', 'exchange', 'name', 'instrumentToken', 'expiry', 'strike', 'lotSize', 'instrumentType', 'tickSize', 'tradingSymbol', 'source', 'updatedAt', 'isActive'];
       const batchSize = 1000;
       let processed = 0;
       let skipped = 0;
@@ -86,6 +87,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
           const lotSize = Number.parseInt(String(row.lotsize ?? '1'), 10);
           const tickSize = Number(row.tick_size);
           return [{
+            id: randomUUID(),
             symbol: tradingSymbol, exchange, name: String(row.name ?? tradingSymbol),
             instrumentToken: token, expiry: row.expiry ? String(row.expiry) : null,
             strike: Number.isFinite(strikeNumber) && strikeNumber >= 0 ? String(strikeNumber) : null,
@@ -101,13 +103,14 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
         const values: unknown[] = [];
         const valueSql = batch.map((item: any) => {
           const rowValues = columns.map((column) => item[column]);
-          const placeholders = rowValues.map((value) => {
+          const placeholders = rowValues.map((value, index) => {
             values.push(value);
-            return `$${values.length}`;
+            const placeholder = `$${values.length}`;
+            return ['strike', 'tickSize'].includes(columns[index]) ? `${placeholder}::numeric` : placeholder;
           });
           return `(${placeholders.join(', ')})`;
         }).join(', ');
-        const updates = columns.filter((column) => !['exchange', 'instrumentToken'].includes(column))
+        const updates = columns.filter((column) => !['id', 'exchange', 'instrumentToken'].includes(column))
           .map((column) => `"${column}" = EXCLUDED."${column}"`).join(', ');
         const sql = `INSERT INTO "instruments" (${columns.map((column) => `"${column}"`).join(', ')}) VALUES ${valueSql} ON CONFLICT ("exchange", "instrumentToken") DO UPDATE SET ${updates}`;
         await this.prisma.$executeRawUnsafe(sql, ...values);
