@@ -306,7 +306,14 @@ export class ExecutionsService {
       throw new BadRequestException(`Broker order status ${current.brokerStatus ?? current.status} is not modifiable`);
     }
     const ack = await live.adapter.modifyOrder(live.session, order.brokerOrderId, allowed);
-    return this.prisma.orders.update({ where: { id: order.id }, data: { quantity: allowed.quantity ?? order.quantity, price: allowed.price ?? order.price, status: ack.status } });
+    const savedOrder = await this.prisma.orders.update({
+      where: { id: order.id },
+      data: { quantity: allowed.quantity ?? order.quantity, price: allowed.price ?? order.price, status: ack.status },
+      include: { brokerAccount: { select: { id: true, accountName: true, broker: { select: { code: true, name: true } } } } },
+    });
+    return { order: savedOrder, brokerOrderId: ack.brokerOrderId ?? order.brokerOrderId, status: ack.status,
+      message: ack.message ?? 'Modify response received from broker.', brokerResponse: ack.raw ?? null,
+      brokerConfirmed: true, orderBookVerified: false };
   }
 
   async cancelBrokerOrder(orderId: string, tenantId: string) {
