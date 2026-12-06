@@ -146,8 +146,12 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
   }
 
   Widget _groupCard(Map<String, dynamic> group) {
-    final children = (group['groupAccounts'] is List ? group['groupAccounts'] as List : <dynamic>[]).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     final master = group['masterAccount'] is Map ? Map<String, dynamic>.from(group['masterAccount']) : null;
+    final masterId = group['masterAccountId']?.toString();
+    final children = (group['groupAccounts'] is List ? group['groupAccounts'] as List : <dynamic>[])
+        .whereType<Map>().map((e) => Map<String, dynamic>.from(e))
+        .where((link) => link['isMaster'] != true && link['brokerAccountId']?.toString() != masterId)
+        .toList();
     return Card(margin: const EdgeInsets.only(bottom: 14), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
