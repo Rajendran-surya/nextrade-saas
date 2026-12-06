@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'core/api/api_client.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_controller.dart';
@@ -43,9 +47,11 @@ class TradingApp extends ConsumerStatefulWidget {
 }
 
 class _TradingAppState extends ConsumerState<TradingApp> {
+  static const _idleLimit = Duration(minutes: 15);
   late final ValueNotifier<int> _routerRefresh;
   late final GoRouter _router;
   ProviderSubscription<AuthState>? _authSubscription;
+  Timer? _idleTimer;
 
   @override
   void initState() {
@@ -56,18 +62,46 @@ class _TradingAppState extends ConsumerState<TradingApp> {
       isAuthenticated: () => ref.read(authProvider).isAuthenticated,
       refreshListenable: _routerRefresh,
     );
+    ApiClient.onSessionExpired = _expireSession;
     _authSubscription = ref.listenManual<AuthState>(authProvider, (previous, next) {
       if (previous?.isAuthenticated != next.isAuthenticated) {
         _routerRefresh.value++;
       }
+      if (next.isAuthenticated) {
+        _resetIdleTimer();
+      } else {
+        _idleTimer?.cancel();
+      }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await ref.read(authProvider.notifier).restoreSession();
+      if (ref.read(authProvider).isAuthenticated) _resetIdleTimer();
     });
+  }
+
+  void _resetIdleTimer() {
+    _idleTimer?.cancel();
+    if (!ref.read(authProvider).isAuthenticated) return;
+    _idleTimer = Timer(_idleLimit, _expireSession);
+  }
+
+  Future<void> _expireSession() async {
+    _idleTimer?.cancel();
+    if (!ref.read(authProvider).isAuthenticated) return;
+    await ref.read(authProvider.notifier).expireSession();
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is KeyDownEvent || event is KeyRepeatEvent) {
+      _resetIdleTimer();
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
   void dispose() {
+    _idleTimer?.cancel();
+    ApiClient.onSessionExpired = null;
     _authSubscription?.close();
     _router.dispose();
     _routerRefresh.dispose();
@@ -85,6 +119,16 @@ class _TradingAppState extends ConsumerState<TradingApp> {
         darkTheme: AppTheme.dark(context),
         themeMode: mode,
         routerConfig: _router,
+        builder: (context, child) => Listener(
+          onPointerDown: (_) => _resetIdleTimer(),
+          onPointerMove: (_) => _resetIdleTimer(),
+          onPointerSignal: (_) => _resetIdleTimer(),
+          child: Focus(
+            autofocus: true,
+            onKeyEvent: _onKeyEvent,
+            child: child ?? const SizedBox.shrink(),
+          ),
+        ),
       ),
     );
   }
