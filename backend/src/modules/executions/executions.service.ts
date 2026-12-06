@@ -235,9 +235,9 @@ export class ExecutionsService {
             tenantId, userId, brokerAccountId: account.id, jobId: job.id,
             symbol: instrument.tradingSymbol ?? instrument.symbol, exchange, side, quantity: accountQuantity,
             price: orderType === 'MARKET' ? null : price, status: ack.status,
-            brokerOrderId: ack.brokerOrderId, clientOrderId: key.slice(0, 19),
+            brokerOrderId: ack.brokerOrderId || null, clientOrderId: key.slice(0, 19),
           } }),
-          this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: ack.status, payload: { symbol, exchange, side, orderType, productType, brokerOrderId: ack.brokerOrderId, brokerStatus: ack.status, brokerResponse: ack.raw ?? null, message: ack.message } } }),
+          this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: ack.status, payload: { symbol, exchange, side, orderType, productType, brokerOrderId: ack.brokerOrderId ?? null, brokerStatus: ack.status, brokerResponse: ack.raw ?? null, message: ack.message } } }),
         ]);
         results.push({ accountId: account.id, accountName: account.accountName, executionId: job.id, brokerOrderId: ack.brokerOrderId, status: ack.status, brokerConfirmed: ack.status === 'BROKER_CONFIRMED', message: ack.message ?? 'Broker response received; verify the broker order book.', brokerResponse: ack.raw ?? null });
       } catch (error: any) {
