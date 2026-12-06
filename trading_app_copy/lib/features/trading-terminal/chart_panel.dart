@@ -191,30 +191,44 @@ class _ChartPanelState extends State<ChartPanel> {
           ]),
         ),
         const SizedBox(height: 12),
-        Row(children: [
-          const Expanded(child: Text('PRICE ACTION', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 1.1))),
-          IconButton(tooltip: 'Zoom out', visualDensity: VisualDensity.compact, onPressed: _zoom <= 1 ? null : () => _setZoom(_zoom - .5), icon: const Icon(Icons.remove_circle_outline, size: 18)),
-          IconButton(tooltip: 'Reset zoom', visualDensity: VisualDensity.compact, onPressed: _zoom == 1 ? null : () => _setZoom(1), icon: const Icon(Icons.center_focus_strong, size: 17)),
-          IconButton(tooltip: 'Zoom in', visualDensity: VisualDensity.compact, onPressed: _zoom >= 5 ? null : () => _setZoom(_zoom + .5), icon: const Icon(Icons.add_circle_outline, size: 18)),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(color: cs.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(20)),
-            child: Text('${_candles.length} BARS', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .6, color: cs.primary)),
-          ),
-          const SizedBox(width: 8),
-          DropdownButtonHideUnderline(child: DropdownButton<String>(
-            value: _interval,
-            borderRadius: BorderRadius.circular(12),
-            items: const [
-              DropdownMenuItem(value: 'ONE_MINUTE', child: Text('1 min')),
-              DropdownMenuItem(value: 'FIVE_MINUTE', child: Text('5 min')),
-              DropdownMenuItem(value: 'FIFTEEN_MINUTE', child: Text('15 min')),
-              DropdownMenuItem(value: 'ONE_HOUR', child: Text('1 hour')),
-              DropdownMenuItem(value: 'ONE_DAY', child: Text('1 day')),
+        LayoutBuilder(builder: (context, constraints) {
+          final tight = constraints.maxWidth < 430;
+          return Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 4,
+            runSpacing: 2,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: Text('PRICE ACTION', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 1.1)),
+              ),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(tooltip: 'Zoom out', visualDensity: VisualDensity.compact, onPressed: _zoom <= 1 ? null : () => _setZoom(_zoom - .5), icon: const Icon(Icons.remove_circle_outline, size: 18)),
+                IconButton(tooltip: 'Reset zoom', visualDensity: VisualDensity.compact, onPressed: _zoom == 1 ? null : () => _setZoom(1), icon: const Icon(Icons.center_focus_strong, size: 17)),
+                IconButton(tooltip: 'Zoom in', visualDensity: VisualDensity.compact, onPressed: _zoom >= 5 ? null : () => _setZoom(_zoom + .5), icon: const Icon(Icons.add_circle_outline, size: 18)),
+              ]),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(20)),
+                child: Text('${_candles.length} BARS', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .4, color: cs.primary)),
+              ),
+              DropdownButtonHideUnderline(child: DropdownButton<String>(
+                value: _interval,
+                isDense: true,
+                borderRadius: BorderRadius.circular(12),
+                items: const [
+                  DropdownMenuItem(value: 'ONE_MINUTE', child: Text('1 min')),
+                  DropdownMenuItem(value: 'FIVE_MINUTE', child: Text('5 min')),
+                  DropdownMenuItem(value: 'FIFTEEN_MINUTE', child: Text('15 min')),
+                  DropdownMenuItem(value: 'ONE_HOUR', child: Text('1 hour')),
+                  DropdownMenuItem(value: 'ONE_DAY', child: Text('1 day')),
+                ],
+                onChanged: (value) { if (value != null) setState(() { _interval = value; }); _loadCandles(); },
+              )),
             ],
-            onChanged: (value) { if (value != null) setState(() { _interval = value; }); _loadCandles(); },
-          )),
-        ]),
+          );
+        }),
         const SizedBox(height: 5),
         Expanded(child: Container(
           width: double.infinity,
