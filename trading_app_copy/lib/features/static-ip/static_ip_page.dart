@@ -156,7 +156,7 @@ class _StaticIpPageState extends State<StaticIpPage> {
           data: {'publicIpv4': ip.text.trim(), 'externalOrderRef': order.text.trim()},
         );
         await _load();
-        _showMessage('VPS IP registered. Verify it from the VPS before assignment.');
+        _showMessage('VPS IP registered. Verify the live E2E node and reserved IP attachment.');
       } on DioException catch (e) {
         _showMessage(_errorMessage(e), isError: true);
       }
@@ -166,39 +166,13 @@ class _StaticIpPageState extends State<StaticIpPage> {
   }
 
   Future<void> _verifyIp(Map<String, dynamic> server) async {
-    final observed = TextEditingController();
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Verify VPS outgoing IPv4'),
-        content: SizedBox(width: 440, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Connect to the VPS using SSH and run this command:', style: TextStyle(fontSize: 12)),
-          const SizedBox(height: 8),
-          SelectableText('curl -4 https://api.ipify.org', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontFamily: 'monospace', fontSize: 12)),
-          const SizedBox(height: 14),
-          TextField(controller: observed, decoration: const InputDecoration(labelText: 'IPv4 returned by the command')),
-          const SizedBox(height: 8),
-          const Text('This checks the VPS own outgoing address. It does not yet prove NexTrade broker traffic is routed through it.', style: TextStyle(color: _gold, fontSize: 11)),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Verify IP')),
-        ],
-      ),
-    );
-    if (accepted == true) {
-      try {
-        await ApiClient.instance.post(
-          '/api/v1/static-ip/servers/${server['id']}/verify-ip',
-          data: {'observedIpv4': observed.text.trim()},
-        );
-        await _load();
-        _showMessage('VPS public IPv4 verified. You can now assign it to a broker account.');
-      } on DioException catch (e) {
-        _showMessage(_errorMessage(e), isError: true);
-      }
+    try {
+      await ApiClient.instance.post('/api/v1/static-ip/servers/${server['id']}/verify-ip');
+      await _load();
+      _showMessage('E2E confirmed the VPS is running and its reserved IPv4 is attached. Dedicated broker routing is still pending.');
+    } on DioException catch (e) {
+      _showMessage(_errorMessage(e), isError: true);
     }
-    observed.dispose();
   }
 
   Future<void> _assign(Map<String, dynamic> server) async {
