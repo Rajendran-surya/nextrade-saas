@@ -64,18 +64,19 @@ class _PlatformSettingsPageState extends State<PlatformSettingsPage> {
   }
 
   Future<void> _chooseLogo() async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-    final bytes = file.bytes;
-    if (bytes == null) {
-      _notice('The selected image could not be read in this browser.');
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return;
+    final length = await file.length();
+    if (length != null && length > 60 * 1024) {
+      _notice('Please choose a compressed PNG, JPG or WebP logo under 60 KB.');
       return;
     }
+    final bytes = await file.readAsBytes();
     if (bytes.length > 60 * 1024) {
       _notice('Please choose a compressed PNG, JPG or WebP logo under 60 KB.');
       return;
     }
+    if (!mounted) return;
     setState(() => _logo = base64Encode(bytes));
   }
 
