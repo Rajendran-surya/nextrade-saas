@@ -58,10 +58,17 @@
         var name = readPreference('nextrade_brand_name').trim();
         var faviconData = readPreference('nextrade_favicon_base64').trim();
 
-        if (name && name !== lastName) {
-          document.title = name + ' | Multi-Broker Trading';
+        if (name) {
+          var desiredTitle = name + ' | Multi-Broker Trading';
+          if (document.title !== desiredTitle) document.title = desiredTitle;
           var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
           if (appleTitle) appleTitle.setAttribute('content', name);
+          var appNameMeta = document.querySelector('meta[name="application-name"]');
+          if (!appNameMeta) { appNameMeta = document.createElement('meta'); appNameMeta.name = 'application-name'; document.head.appendChild(appNameMeta); }
+          appNameMeta.setAttribute('content', name);
+          var ogSiteName = document.querySelector('meta[property="og:site_name"]');
+          if (!ogSiteName) { ogSiteName = document.createElement('meta'); ogSiteName.setAttribute('property', 'og:site_name'); document.head.appendChild(ogSiteName); }
+          ogSiteName.setAttribute('content', name);
           lastName = name;
         }
 
