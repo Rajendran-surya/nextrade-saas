@@ -33,6 +33,11 @@ export class UsersController {
     return this.service.create(body, targetTenantId);
   }
 
+  @Patch('me/profile')
+  updateOwnProfile(@Body() body: any, @CurrentUser() user: any) {
+    return this.service.updateOwnProfile(user.userId, user.tenantId, body);
+  }
+
   @Patch(':id')
   @Permissions('users:update')
   update(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
