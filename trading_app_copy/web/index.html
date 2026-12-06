@@ -26,7 +26,16 @@
           for (var i = 0; i < localStorage.length; i++) {
             var key = localStorage.key(i);
             if (key && key.slice(-suffix.length) === suffix) {
-              return localStorage.getItem(key) || '';
+              var stored = localStorage.getItem(key) || '';
+              // SharedPreferences versions differ: some store raw strings, while
+              // others JSON-encode them. Accept both formats.
+              if (stored.charAt(0) === '"') {
+                try {
+                  var decoded = JSON.parse(stored);
+                  if (typeof decoded === 'string') stored = decoded;
+                } catch (_) {}
+              }
+              return stored;
             }
           }
         } catch (_) {}
@@ -50,25 +59,36 @@
 
       function setBrowserIcon(source) {
         var current = document.getElementById('nextrade-favicon');
-        if (current && current.getAttribute('href') === source.href &&
-            current.getAttribute('type') === source.mime) return;
+        var currentMatches = current &&
+          current.getAttribute('href') === source.href &&
+          current.getAttribute('type') === source.mime;
 
-        document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach(function (link) {
-          link.parentNode.removeChild(link);
-        });
+        if (!currentMatches) {
+          document.querySelectorAll('link[rel~="icon"]').forEach(function (link) {
+            link.parentNode.removeChild(link);
+          });
+          current = document.createElement('link');
+          current.id = 'nextrade-favicon';
+          current.rel = 'icon';
+          current.type = source.mime;
+          current.sizes = '32x32';
+          current.href = source.href;
+          document.head.appendChild(current);
+        } else {
+          // Flutter can append its default icon after startup. Remove every
+          // competing icon so the uploaded brand icon remains authoritative.
+          document.querySelectorAll('link[rel~="icon"]').forEach(function (link) {
+            if (link !== current) link.parentNode.removeChild(link);
+          });
+        }
 
-        var primary = document.createElement('link');
-        primary.id = 'nextrade-favicon';
-        primary.rel = 'icon';
-        primary.type = source.mime;
-        primary.sizes = '32x32';
-        primary.href = source.href;
-        document.head.appendChild(primary);
-
-        var apple = document.createElement('link');
-        apple.rel = 'apple-touch-icon';
-        apple.href = source.href;
-        document.head.appendChild(apple);
+        var apple = document.querySelector('link[rel="apple-touch-icon"]');
+        if (!apple) {
+          apple = document.createElement('link');
+          apple.rel = 'apple-touch-icon';
+          document.head.appendChild(apple);
+        }
+        if (apple.getAttribute('href') !== source.href) apple.href = source.href;
       }
 
       function syncBranding() {
@@ -103,6 +123,14 @@
 
       syncBranding();
       window.addEventListener('storage', syncBranding);
+      // Re-apply the saved icon if Flutter injects its generated favicon later.
+      if (window.MutationObserver) {
+        var headObserver = new MutationObserver(function () {
+          var source = faviconSource(readPreference('nextrade_favicon_base64'));
+          setBrowserIcon(source);
+        });
+        headObserver.observe(document.head, { childList: true });
+      }
       window.setInterval(syncBranding, 700);
     })();
   </script>
