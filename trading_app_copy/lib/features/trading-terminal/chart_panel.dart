@@ -118,6 +118,7 @@ class _ChartPanelState extends State<ChartPanel> {
           child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520, maxHeight: 760),
             child: OrderPopup(
               symbol: widget.symbol, exchange: widget.exchange, side: side, groupId: widget.groupId!,
+              defaultPrice: (_quote['ltp'] as num?)?.toDouble(),
               onDragUpdate: (delta) => setDialogState(() => dragOffset += delta),
             )),
         ),
