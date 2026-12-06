@@ -61,21 +61,6 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
             ),
           ),
         ),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  const Color(0xFF07101E).withValues(alpha: .78),
-                  const Color(0xFF0B1A30).withValues(alpha: .56),
-                  const Color(0xFF07101E).withValues(alpha: .88),
-                ],
-              ),
-            ),
-          ),
-        ),
         SafeArea(
           child: Column(children: [
             Padding(
@@ -244,7 +229,7 @@ class _TradingVisualPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * .70, size.height * .48);
+    final center = Offset(size.width * .29, size.height * .48);
     final radius = math.min(size.width, size.height) * .24;
     final glow = Paint()..shader = RadialGradient(colors: [
       const Color(0xFF397BDB).withValues(alpha: .22),
