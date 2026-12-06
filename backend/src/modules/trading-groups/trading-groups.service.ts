@@ -8,7 +8,7 @@ export class TradingGroupsService {
   findAll(tenantId: string) {
     return this.prisma.tradingGroups.findMany({
       where: { tenantId, deletedAt: null },
-      include: { masterAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, broker: true } }, groupAccounts: { include: { brokerAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, broker: true } } } } },
+      include: { masterAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, authStatus: true, connectionStatus: true, lastLoginAt: true, broker: true } }, groupAccounts: { include: { brokerAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, authStatus: true, connectionStatus: true, lastLoginAt: true, broker: true } } } } },
       orderBy: { createdAt: 'desc' },
     });
   }
