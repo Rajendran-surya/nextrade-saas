@@ -313,19 +313,21 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
             color: accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold)),
         ])),
         const SizedBox(width: 6),
-        const SizedBox(width: 8),
-        Tooltip(message: 'Horizontal panels', child: IconButton(
-          visualDensity: VisualDensity.compact,
-          onPressed: () => setState(() => _workspaceAxis = Axis.horizontal),
-          icon: Icon(Icons.view_column_rounded, size: 18,
-            color: _workspaceAxis == Axis.horizontal ? cs.primary : cs.onSurfaceVariant),
-        )),
-        Tooltip(message: 'Vertical panels', child: IconButton(
-          visualDensity: VisualDensity.compact,
-          onPressed: () => setState(() => _workspaceAxis = Axis.vertical),
-          icon: Icon(Icons.view_agenda_rounded, size: 18,
-            color: _workspaceAxis == Axis.vertical ? cs.primary : cs.onSurfaceVariant),
-        )),
+        if (!compact) ...[
+          const SizedBox(width: 8),
+          Tooltip(message: 'Horizontal panels', child: IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: () => setState(() => _workspaceAxis = Axis.horizontal),
+            icon: Icon(Icons.view_column_rounded, size: 18,
+              color: _workspaceAxis == Axis.horizontal ? cs.primary : cs.onSurfaceVariant),
+          )),
+          Tooltip(message: 'Vertical panels', child: IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: () => setState(() => _workspaceAxis = Axis.vertical),
+            icon: Icon(Icons.view_agenda_rounded, size: 18,
+              color: _workspaceAxis == Axis.vertical ? cs.primary : cs.onSurfaceVariant),
+          )),
+        ],
         IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh groups',
           onPressed: _loadGroups, icon: const Icon(Icons.refresh_rounded, size: 17)),
         IconButton(visualDensity: VisualDensity.compact, tooltip: 'Broker connections',
@@ -383,7 +385,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
 
   Widget _workspace(double width, double height) {
     final panes = [_watchlist(), _chart(), _activity()];
-    final flex = _panelFlex.map((v) => (v * 1000).round().clamp(1, 1000)).toList();
+    final flex = _panelFlex.map((v) => (v * 1000).round().clamp(1, 1000).toInt()).toList();
     if (_workspaceAxis == Axis.horizontal) {
       return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(flex: flex[0], child: panes[0]),
