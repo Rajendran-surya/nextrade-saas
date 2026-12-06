@@ -155,6 +155,12 @@ class _IndexTickerState extends State<IndexTicker> with SingleTickerProviderStat
     final down = direction == 'DOWN';
     final change = ltp is num && previous is num ? ltp - previous : null;
     final color = up ? _tickerGreen : down ? _tickerRed : colors.onSurfaceVariant;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final badgeLabelColor = isDark ? const Color(0xFFB7C8E2) : const Color(0xFF526176);
+    final badgePriceColor = isDark ? Colors.white : const Color(0xFF17263B);
+    final badgeGradient = isDark
+        ? [const Color(0xFF1B2B42), const Color(0xFF142238)]
+        : [const Color(0xFFF8FAFE), const Color(0xFFEDF3FC)];
     return Expanded(
       child: AnimatedBuilder(
         animation: _pulse,
@@ -165,10 +171,7 @@ class _IndexTickerState extends State<IndexTicker> with SingleTickerProviderStat
             padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 9, vertical: 4),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [
-                  const Color(0xFF1B2B42).withValues(alpha: .96),
-                  const Color(0xFF142238).withValues(alpha: .96),
-                ],
+                colors: badgeGradient,
               ),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
@@ -178,7 +181,7 @@ class _IndexTickerState extends State<IndexTicker> with SingleTickerProviderStat
               boxShadow: [
                 BoxShadow(
                   color: (up ? _tickerGreen : down ? _tickerRed : const Color(0xFF6388C7))
-                      .withValues(alpha: glow),
+                      .withValues(alpha: isDark ? glow : .035),
                   blurRadius: 10,
                   spreadRadius: .2,
                 ),
@@ -189,13 +192,13 @@ class _IndexTickerState extends State<IndexTicker> with SingleTickerProviderStat
               children: [
                 Flexible(
                   child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: const Color(0xFFB7C8E2),
+                    style: TextStyle(color: badgeLabelColor,
                       fontSize: compact ? 9 : 10, fontWeight: FontWeight.w900,
                       letterSpacing: .25)),
                 ),
                 const SizedBox(width: 7),
                 Text(_price(ltp), style: TextStyle(
-                  color: ltp == null ? colors.onSurfaceVariant : Colors.white,
+                  color: ltp == null ? colors.onSurfaceVariant : badgePriceColor,
                   fontSize: compact ? 10 : 12,
                   fontWeight: FontWeight.w900,
                   fontFeatures: const [FontFeature.tabularFigures()],
