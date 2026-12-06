@@ -187,7 +187,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                     : TextFormField(
                         controller: controllers[field['name']]!,
                         obscureText: field['type'] == 'password',
-                        style: const TextStyle(color: Colors.white),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                         decoration: InputDecoration(
                           labelText: _label(field['name']!),
                           labelStyle: const TextStyle(color: _crudMuted),
@@ -263,7 +263,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
           backgroundColor: Theme.of(context).colorScheme.surface,
-          title: const Text('Assign subscription plan', style: TextStyle(color: Colors.white)),
+          title: Text('Assign subscription plan', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           content: SizedBox(
             width: 420,
             child: DropdownButtonFormField<String>(
@@ -301,7 +301,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        title: const Text('Delete record?', style: TextStyle(color: Colors.white)),
+        title: Text('Delete record?', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
         content: const Text('This action will remove or deactivate this record according to the API rules.', style: TextStyle(color: _crudMuted)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -340,7 +340,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
             final available = accounts.where((item) => !linkedIds.contains(item['id']?.toString())).toList();
             return AlertDialog(
               backgroundColor: Theme.of(context).colorScheme.surface,
-              title: const Text('Group child accounts', style: TextStyle(color: Colors.white)),
+              title: Text('Group child accounts', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
               content: SizedBox(
                 width: 520,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -435,7 +435,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
             final remaining = options.where((item) => !assignedIds.contains(item['id']?.toString())).toList();
             return AlertDialog(
               backgroundColor: Theme.of(context).colorScheme.surface,
-              title: const Text('Role permissions', style: TextStyle(color: Colors.white)),
+              title: Text('Role permissions', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
               content: SizedBox(
                 width: 520,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -516,7 +516,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
           backgroundColor: Theme.of(context).colorScheme.surface,
-          title: const Text('Watchlist instruments', style: TextStyle(color: Colors.white)),
+          title: Text('Watchlist instruments', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           content: SizedBox(
             width: 480,
             height: 320,
@@ -531,7 +531,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                       final exchange = (instrument['exchange'] ?? item['exchange'] ?? '').toString();
                       return ListTile(
                         dense: true,
-                        title: Text(symbol, style: const TextStyle(color: Colors.white, fontSize: 12)),
+                        title: Text(symbol, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12)),
                         subtitle: Text(exchange, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 10)),
                         trailing: IconButton(
                           tooltip: 'Remove instrument',
@@ -581,7 +581,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
           backgroundColor: Theme.of(context).colorScheme.surface,
-          title: const Text('Find instrument', style: TextStyle(color: Colors.white)),
+          title: Text('Find instrument', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           content: SizedBox(
             width: 480,
             child: Column(
@@ -590,7 +590,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                 Row(children: [
                   Expanded(child: TextField(
                     controller: searchController,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                     decoration: const InputDecoration(labelText: 'Symbol or company name', labelStyle: TextStyle(color: _crudMuted)),
                     onSubmitted: (_) async {
                       final query = searchController.text.trim();
@@ -650,7 +650,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                           value: itemId,
                           groupValue: selectedId,
                           onChanged: (value) => setDialogState(() => selectedId = value),
-                          title: Text('$symbol · $exchange', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                          title: Text('$symbol · $exchange', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12)),
                           subtitle: Text(name, style: const TextStyle(color: _crudMuted, fontSize: 10)),
                         );
                       }).toList(),
@@ -703,7 +703,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
         padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.title, style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
+            Text(widget.title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 23, fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
             Text(_canCreate ? 'Manage records connected to the live API' : 'Live records · read-only API access', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
           ])),
@@ -719,7 +719,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
           ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.cloud_off, color: _crudRed, size: 32),
               const SizedBox(height: 12),
-              Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+              Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
               const SizedBox(height: 12),
               OutlinedButton(onPressed: _load, child: const Text('Retry')),
             ])))
