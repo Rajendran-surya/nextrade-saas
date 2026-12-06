@@ -335,7 +335,14 @@ export class ExecutionsService {
       throw new BadRequestException(`Broker order status ${current.brokerStatus ?? current.status} is not cancellable`);
     }
     const ack = await live.adapter.cancelOrder(live.session, order.brokerOrderId);
-    return this.prisma.orders.update({ where: { id: order.id }, data: { status: ack.status } });
+    const savedOrder = await this.prisma.orders.update({
+      where: { id: order.id },
+      data: { status: ack.status },
+      include: { brokerAccount: { select: { id: true, accountName: true, broker: { select: { code: true, name: true } } } } },
+    });
+    return { order: savedOrder, brokerOrderId: ack.brokerOrderId ?? order.brokerOrderId, status: ack.status,
+      message: ack.message ?? 'Cancel response received from broker.', brokerResponse: ack.raw ?? null,
+      brokerConfirmed: true, orderBookVerified: false };
   }
 
 
