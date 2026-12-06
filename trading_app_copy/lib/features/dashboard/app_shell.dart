@@ -20,11 +20,8 @@ import 'platform_settings_page.dart';
 
 const _bg = Color(0xFF0B1018);
 const _panel = Color(0xFF121A24);
-const _panel2 = Color(0xFF182332);
-const _line = Color(0xFF263548);
 const _blue = Color(0xFF4C8DFF);
 const _gold = Color(0xFFD8B56D);
-const _muted = Color(0xFF91A0B8);
 const _green = Color(0xFF27C99A);
 const _red = Color(0xFFFF6B78);
 
