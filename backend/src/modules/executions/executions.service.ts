@@ -355,8 +355,8 @@ export class ExecutionsService {
         const live = await this.brokerAccounts.getLiveSession(accountId, tenantId);
         const rows = await live.adapter.getOrders(live.session);
         brokerOrders.set(accountId, new Map(rows.map((row) => [row.brokerOrderId, row])));
-      } catch (error: any) {
-        this.logger?.warn?.(`Order book refresh failed for broker account ${accountId}: ${error?.message ?? error}`);
+      } catch (_) {
+        // Preserve the last saved broker acknowledgement when a session is offline.
       }
     }));
     return stored.map((order) => {
