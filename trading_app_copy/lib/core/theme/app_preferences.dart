@@ -15,8 +15,8 @@ class AppPreferences extends ChangeNotifier {
   String? logoBase64;
 
   double get fontScale => switch (fontSize) {
-    'Small' => 0.92,
-    'Large' => 1.08,
+    'Small' => 0.94,
+    'Large' => 1.04,
     _ => 1.0,
   };
 
