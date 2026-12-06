@@ -121,13 +121,13 @@ export class ExecutionsService {
       const account = link.brokerAccount;
       const accountQuantity = link.fixedQuantity ?? Math.floor(quantity * Number(link.quantityMultiplier ?? 1));
       if (accountQuantity <= 0) {
-        results.push({ accountId: account.id, status: 'SKIPPED', message: 'Calculated account quantity is zero' });
+        results.push({ accountId: account.id, accountName: account.accountName, status: 'SKIPPED', message: 'Calculated account quantity is zero' });
         continue;
       }
       const key = `${idempotencyKey}:${account.id}`;
       const existing = await this.prisma.signalExecutionJobs.findFirst({ where: { tenantId, idempotencyKey: key } });
       if (existing) {
-        results.push({ accountId: account.id, executionId: existing.id, status: existing.status, message: 'Duplicate request ignored' });
+        results.push({ accountId: account.id, accountName: account.accountName, executionId: existing.id, status: existing.status, message: 'Duplicate request ignored' });
         continue;
       }
       const job = await this.prisma.signalExecutionJobs.create({
@@ -166,10 +166,10 @@ export class ExecutionsService {
           } }),
           this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: 'ACKNOWLEDGED', payload: { symbol, exchange, side, orderType, productType, brokerOrderId: ack.brokerOrderId, brokerStatus: ack.status, message: ack.message } } }),
         ]);
-        results.push({ accountId: account.id, executionId: job.id, brokerOrderId: ack.brokerOrderId, status: 'ACKNOWLEDGED', message: ack.message ?? 'Broker acknowledged the request; check order book for final status.' });
+        results.push({ accountId: account.id, accountName: account.accountName, executionId: job.id, brokerOrderId: ack.brokerOrderId, status: 'ACKNOWLEDGED', message: ack.message ?? 'Broker acknowledged the request; check order book for final status.' });
       } catch (error: any) {
         await this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: 'FAILED', payload: { symbol, exchange, side, error: error?.message ?? 'Broker request failed' } } });
-        results.push({ accountId: account.id, executionId: job.id, status: 'FAILED', message: error?.message ?? 'Broker request failed' });
+        results.push({ accountId: account.id, accountName: account.accountName, executionId: job.id, status: 'FAILED', message: error?.message ?? 'Broker request failed' });
       }
     }
     return { groupId, symbol, exchange, side, results, submitted: results.filter((r) => r.status === 'SUBMITTED').length, failed: results.filter((r) => r.status === 'FAILED').length };
