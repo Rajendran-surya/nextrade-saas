@@ -66,7 +66,7 @@ export class BrokerAccountsService {
     if (broker.code === 'ANGELONE') {
       const ip = String(data.staticIp ?? '').trim();
       const parts = ip.split('.');
-      if (parts.length !== 4 || parts.some((part) => !/^\\d{1,3}$/.test(part) || Number(part) > 255)) {
+      if (parts.length !== 4 || parts.some((part) => !/^\d{1,3}$/.test(part) || Number(part) > 255)) {
         throw new ConflictException('A valid registered Primary Static Public IPv4 address is required for Angel One accounts');
       }
     }
