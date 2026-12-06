@@ -131,8 +131,11 @@ export class BrokerAccountsService {
   }
 
   async testConnection(id: string, tenantId: string, totp: string) {
-    const account: any = await this.prisma.brokerAccounts.findFirst({ where: { id, tenantId, deletedAt: null }, include: { broker: true } });
+    const account: any = await this.prisma.brokerAccounts.findFirst({ where: { id, tenantId, deletedAt: null }, include: { broker: true, staticIpServer: true } });
     if (!account) throw new NotFoundException('Broker account not found');
+    if (account.staticIpServer && account.staticIpServer.routeStatus !== 'READY') {
+      throw new ConflictException('A Square Brothers IP is assigned, but its dedicated egress gateway is not configured and verified. Broker login is blocked to prevent requests leaving through the wrong IP.');
+    }
     if (account.broker.code !== 'ANGELONE') throw new NotImplementedException('Live connection is currently enabled for Angel One only');
     if (!account.encryptedApiKey || !account.encryptedApiSecret) throw new ConflictException('Save the Angel One API key and PIN before connecting');
     if (!/^\d{6}$/.test(String(totp ?? ''))) throw new ConflictException('Enter the current 6-digit authenticator TOTP');
@@ -172,8 +175,11 @@ export class BrokerAccountsService {
   }
 
   async getLiveSession(id: string, tenantId: string) {
-    const account: any = await this.prisma.brokerAccounts.findFirst({ where: { id, tenantId, deletedAt: null }, include: { broker: true } });
+    const account: any = await this.prisma.brokerAccounts.findFirst({ where: { id, tenantId, deletedAt: null }, include: { broker: true, staticIpServer: true } });
     if (!account) throw new NotFoundException('Broker account not found');
+    if (account.staticIpServer && account.staticIpServer.routeStatus !== 'READY') {
+      throw new ConflictException('A Square Brothers IP is assigned, but its dedicated egress gateway is not configured and verified. Broker API requests are blocked to prevent use of the wrong public IP.');
+    }
     if (account.authStatus !== 'AUTHENTICATED' || !account.encryptedAccessToken || !account.encryptedApiKey) {
       throw new ConflictException('Connect this broker account before using live APIs');
     }
