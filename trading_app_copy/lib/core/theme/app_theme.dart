@@ -124,6 +124,8 @@ class AppTheme {
       secondary: Color(0xFF9B742F),
       surface: Colors.white,
       error: Color(0xFFB9384B),
+      outline: Color(0xFFF0F2F6),
+      outlineVariant: Color(0xFFF5F6F9),
     ),
     textTheme: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF26364A), const Color(0xFF142236)),
     appBarTheme: const AppBarTheme(
@@ -174,7 +176,7 @@ class AppTheme {
       margin: const EdgeInsets.all(6),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
-    dividerColor: const Color(0xFFE1E7F0),
+    dividerColor: const Color(0xFFF0F2F6),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: const Color(0xFFF7F9FD),
