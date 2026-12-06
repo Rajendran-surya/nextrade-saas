@@ -56,7 +56,7 @@ class _PlatformSettingsPageState extends State<PlatformSettingsPage> {
             _name.text = (config['appName'] ?? _name.text).toString();
             _whatsapp.text = (config['whatsappNumber'] ?? _whatsapp.text).toString();
             _logo = config['logoBase64']?.toString() ?? _logo;
-            _favicon = config['faviconBase64']?.toString() ?? _favicon;
+            _favicon = config['faviconBase64']?.toString();
           }
         }
       }
