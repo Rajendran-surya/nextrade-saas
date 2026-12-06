@@ -100,7 +100,6 @@ class _AppShellState extends ConsumerState<AppShell> {
           if (wide) AnimatedContainer(duration: const Duration(milliseconds: 180), width: _collapsed ? 78 : 252, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
           Expanded(child: Column(children: [
             _topbar(wide, auth.name ?? 'Trader', auth.user is Map ? auth.user['profileImageUrl']?.toString() : null),
-            const SizedBox(height: 42, child: IndexTicker()),
             Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : _active == 'Trading groups' ? const TradingGroupsPage() : (_active == 'Broker connections') ? const BrokerAccountListPage() : _active == 'Server & Static IP' ? const StaticIpPage() : _active == 'Settings' ? const PlatformSettingsPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
           ])),
         ]),
@@ -211,37 +210,63 @@ class _AppShellState extends ConsumerState<AppShell> {
     )));
   }
 
-  Widget _topbar(bool wide, String name, String? avatarUrl) => Container(
-    height: 72,
-    padding: const EdgeInsets.symmetric(horizontal: 20),
-    decoration: BoxDecoration(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
-    ),
-    child: Row(children: [
-      if (!wide)
-        Builder(builder: (context) => IconButton(onPressed: () => Scaffold.of(context).openDrawer(), icon: const Icon(Icons.menu)))
-      else
-        IconButton(onPressed: () => setState(() => _collapsed = !_collapsed), icon: const Icon(Icons.menu_open_rounded)),
-      const SizedBox(width: 8),
-      Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_active, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17, fontWeight: FontWeight.w800)),
-        Text('ALGORITHMIC TRADING WORKSPACE', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 9, letterSpacing: 1.3)),
-      ])),
-      IconButton(
-        tooltip: themeModeController.value == ThemeMode.dark ? 'Switch to light mode' : 'Switch to dark mode',
-        onPressed: () => themeModeController.toggle(),
-        icon: Icon(themeModeController.value == ThemeMode.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
+  Widget _topbar(bool wide, String name, String? avatarUrl) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final showBrand = screenWidth >= 1100;
+    final tickerWidth = screenWidth >= 1550 ? 500.0 : screenWidth >= 1300 ? 400.0 : 0.0;
+    final logo = AppPreferences.instance.logoBytes;
+    return Container(
+      height: 72,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
       ),
-      IconButton(tooltip: 'Profile settings', onPressed: _editProfile, icon: const Icon(Icons.manage_accounts_outlined)),
-      CircleAvatar(
-        radius: 17,
-        backgroundColor: _panel2,
-        foregroundImage: avatarUrl != null && avatarUrl.startsWith('https://') ? NetworkImage(avatarUrl) : null,
-        child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: const TextStyle(color: _gold, fontSize: 12)),
-      ),
-    ]),
-  );
+      child: Row(children: [
+        if (!wide)
+          Builder(builder: (context) => IconButton(onPressed: () => Scaffold.of(context).openDrawer(), icon: const Icon(Icons.menu)))
+        else
+          IconButton(onPressed: () => setState(() => _collapsed = !_collapsed), icon: const Icon(Icons.menu_open_rounded)),
+        if (showBrand) ...[
+          const SizedBox(width: 4),
+          Container(
+            width: 32, height: 32,
+            decoration: BoxDecoration(color: _blue.withValues(alpha: .12), borderRadius: BorderRadius.circular(9)),
+            child: logo == null
+                ? const Icon(Icons.candlestick_chart_rounded, color: _blue, size: 19)
+                : ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.memory(logo, fit: BoxFit.contain)),
+          ),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 104),
+            child: Text(AppPreferences.instance.appName, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12, fontWeight: FontWeight.w900)),
+          ),
+          const SizedBox(width: 10),
+        ],
+        if (tickerWidth > 0) SizedBox(width: tickerWidth, height: 48, child: const IndexTicker()),
+        const SizedBox(width: 8),
+        Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_active, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w800)),
+          Text('ALGORITHMIC TRADING WORKSPACE', maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Theme.of(context).hintColor, fontSize: 8, letterSpacing: 1.0)),
+        ])),
+        IconButton(
+          tooltip: themeModeController.value == ThemeMode.dark ? 'Switch to light mode' : 'Switch to dark mode',
+          onPressed: () => themeModeController.toggle(),
+          icon: Icon(themeModeController.value == ThemeMode.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
+        ),
+        IconButton(tooltip: 'Profile settings', onPressed: _editProfile, icon: const Icon(Icons.manage_accounts_outlined)),
+        CircleAvatar(
+          radius: 16,
+          backgroundColor: _panel2,
+          foregroundImage: avatarUrl != null && avatarUrl.startsWith('https://') ? NetworkImage(avatarUrl) : null,
+          child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: const TextStyle(color: _gold, fontSize: 12)),
+        ),
+      ]),
+    );
+  }
 }
 
 class OverviewPage extends StatefulWidget { final ValueChanged<String>? onNavigate; const OverviewPage({super.key, this.onNavigate}); @override State<OverviewPage> createState() => _OverviewPageState(); }
@@ -258,16 +283,69 @@ class _OverviewPageState extends State<OverviewPage> {
       if (mounted) setState(() { _counts = Map.fromEntries(entries); _errors = errors; _loading = false; });
     } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
   }
-  @override Widget build(BuildContext context) => RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(24), children: [
-    Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Market overview', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 24, fontWeight: FontWeight.w900)), const SizedBox(height: 5), Text('Your trading infrastructure at a glance', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12))])), OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: _muted, side: const BorderSide(color: _line))) ]),
-    const SizedBox(height: 22),
-    if (_loading) const LinearProgressIndicator(minHeight: 2, color: _blue, backgroundColor: _line) else if (_error != null) _errorCard(_error!) else const SizedBox.shrink(),
-    LayoutBuilder(builder: (context, c) { final cols = c.maxWidth > 1050 ? 5 : c.maxWidth > 650 ? 3 : 2; final items = _counts.entries.toList(); return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: items.length, gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 118), itemBuilder: (_, i) { final e = items[i]; return _MetricCard(title: e.key, value: e.value < 0 ? '—' : '${e.value}', icon: _metricIcon(e.key), foot: e.value < 0 ? (_errors[e.key] ?? 'Request failed') : 'Live from platform API'); }); }),
-    const SizedBox(height: 18),
-    LayoutBuilder(builder: (context, c) => c.maxWidth > 850 ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Expanded(flex: 3, child: _Panel(title: 'Execution pipeline', child: _Pipeline())), const SizedBox(width: 14), Expanded(flex: 2, child: _Panel(title: 'Platform status', child: _StatusList(counts: _counts)))]) : const Column(children: [ _Panel(title: 'Execution pipeline', child: _Pipeline()) ])),
-    const SizedBox(height: 18), _Panel(title: 'Quick access', child: _QuickAccess(onSelect: widget.onNavigate)),
-    const SizedBox(height: 20), const Text('Data shown here is fetched from your connected backend. Live market prices and broker execution require configured provider credentials.', style: TextStyle(color: _muted, fontSize: 10)),
-  ]));
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, page) {
+    final narrow = page.maxWidth < 520;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: EdgeInsets.all(narrow ? 14 : 24),
+        children: [
+          LayoutBuilder(builder: (context, c) {
+            final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Market overview', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: narrow ? 21 : 24, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 5),
+              Text('Your trading infrastructure at a glance', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+            ]);
+            final refresh = OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: _muted, side: const BorderSide(color: _line)));
+            if (c.maxWidth < 520) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              heading, const SizedBox(height: 10), Align(alignment: Alignment.centerLeft, child: refresh),
+            ]);
+            return Row(children: [Expanded(child: heading), refresh]);
+          }),
+          const SizedBox(height: 22),
+          if (_loading) const LinearProgressIndicator(minHeight: 2, color: _blue, backgroundColor: _line)
+          else if (_error != null) _errorCard(_error!)
+          else const SizedBox.shrink(),
+          LayoutBuilder(builder: (context, c) {
+            final cols = c.maxWidth > 1050 ? 5 : c.maxWidth > 650 ? 3 : c.maxWidth > 420 ? 2 : 1;
+            final items = _counts.entries.toList();
+            return GridView.builder(
+              shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: items.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols, crossAxisSpacing: 12, mainAxisSpacing: 12,
+                mainAxisExtent: c.maxWidth < 420 ? 112 : 118,
+              ),
+              itemBuilder: (_, i) {
+                final e = items[i];
+                return _MetricCard(title: e.key, value: e.value < 0 ? '—' : '${e.value}',
+                  icon: _metricIcon(e.key), foot: e.value < 0 ? (_errors[e.key] ?? 'Request failed') : 'Live from platform API');
+              },
+            );
+          }),
+          const SizedBox(height: 18),
+          LayoutBuilder(builder: (context, c) {
+            if (c.maxWidth > 850) return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Expanded(flex: 3, child: _Panel(title: 'Execution pipeline', child: _Pipeline())),
+              const SizedBox(width: 14),
+              Expanded(flex: 2, child: _Panel(title: 'Platform status', child: _StatusList(counts: _counts))),
+            ]);
+            return Column(children: [
+              const _Panel(title: 'Execution pipeline', child: _Pipeline()),
+              const SizedBox(height: 14),
+              _Panel(title: 'Platform status', child: _StatusList(counts: _counts)),
+            ]);
+          }),
+          const SizedBox(height: 18),
+          _Panel(title: 'Quick access', child: _QuickAccess(onSelect: widget.onNavigate)),
+          const SizedBox(height: 20),
+          const Text('Data shown here is fetched from your connected backend. Live market prices and broker execution require configured provider credentials.',
+            style: TextStyle(color: _muted, fontSize: 10)),
+        ],
+      ),
+    );
+  });
 }
 
 class ResourcePage extends StatefulWidget { final String title; final String endpoint; const ResourcePage({super.key, required this.title, required this.endpoint}); @override State<ResourcePage> createState() => _ResourcePageState(); }
@@ -353,7 +431,7 @@ class _QuickAccess extends StatelessWidget {
   @override Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Wrap(spacing: 10, runSpacing: 10, children: [
-      for (final item in ['Trading terminal', 'Trading groups', 'Broker accounts', 'Watchlists', 'Signals', 'Executions'])
+      for (final item in ['Trading terminal', 'Trading groups', 'Broker connections', 'Watchlists', 'Signals', 'Executions'])
         ActionChip(
           avatar: Icon(Icons.arrow_outward, size: 14, color: cs.primary),
           label: Text(item, style: TextStyle(color: cs.onSurface, fontSize: 11)),
@@ -386,7 +464,7 @@ Widget _errorCard(String message) => Builder(builder: (context) { final cs = The
 Widget _emptyCard(String title) => Builder(builder: (context) { final cs = Theme.of(context).colorScheme; return Container(padding: const EdgeInsets.all(32), decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: Theme.of(context).dividerColor)), child: Column(children: [Icon(Icons.inbox_outlined, color: Theme.of(context).hintColor, size: 30), const SizedBox(height: 10), Text('No $title found', style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w700)), const SizedBox(height: 5), Text('This view is connected to the backend. Create records through the configured API to see them here.', textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 10))])); });
 List<dynamic> _listFrom(dynamic response) { dynamic value = response; if (value is Map && value.containsKey('data')) value = value['data']; if (value is Map && value['items'] is List) value = value['items']; if (value is List) return value; if (value is Map) return [value]; return []; }
 String _errorMessage(DioException error) { final body = error.response?.data; if (body is Map) { final nested = body['error']; if (nested is Map && nested['message'] != null) return nested['message'].toString(); if (body['message'] != null) return body['message'].toString(); } return error.message ?? 'Request failed'; }
-IconData _metricIcon(String title) => switch (title) { 'Broker accounts' => Icons.account_balance_rounded, 'Trading groups' => Icons.hub_rounded, 'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, _ => Icons.receipt_long_rounded };
+IconData _metricIcon(String title) => switch (title) { 'Broker connections' => Icons.account_balance_rounded, 'Trading groups' => Icons.hub_rounded, 'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, _ => Icons.receipt_long_rounded };
 
 
 class _WhatsAppShortcut extends StatelessWidget {
