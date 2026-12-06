@@ -32,8 +32,11 @@ export class StaticIpController {
 
   @Post('purchase-requests')
   @Permissions('broker-accounts:create')
-  createPurchaseRequest(@Body() body: { planCode: string }, @CurrentUser() user: any) {
-    return this.service.createPurchaseRequest(user.tenantId, body?.planCode);
+  createPurchaseRequest(
+    @Body() body: { planCode: string; phone: string },
+    @CurrentUser() user: any,
+  ) {
+    return this.service.createPurchaseRequest(user.tenantId, user.id ?? user.sub, body);
   }
 
   @Patch('servers/:id/provision')
