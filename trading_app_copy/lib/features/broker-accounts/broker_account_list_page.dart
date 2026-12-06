@@ -343,20 +343,21 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
     return Container(
       width: double.infinity, padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [cs.primary.withValues(alpha: .95), cs.primary.withValues(alpha: .68)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        color: cs.surface,
         borderRadius: BorderRadius.circular(8),
+        border: Border(left: BorderSide(color: cs.primary, width: 3)),
       ),
       child: Row(children: [
-        Container(width: 54, height: 54, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.account_balance, color: Colors.white, size: 28)),
-        const SizedBox(width: 16),
+        Container(width: 42, height: 42, decoration: BoxDecoration(color: cs.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(7)), child: Icon(Icons.account_balance, color: cs.primary, size: 22)),
+        const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Broker connections', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+          Text('Broker connections', style: TextStyle(color: cs.onSurface, fontSize: 17, fontWeight: FontWeight.w800)),
           const SizedBox(height: 5),
-          Text('Connect Angel One securely to access live market data and group trading.', style: TextStyle(color: Colors.white.withValues(alpha: .84), fontSize: 12)),
+          Text('Manage account credentials, daily authentication and connection status.', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
         ])),
         const SizedBox(width: 10),
         if (MediaQuery.sizeOf(context).width > 560)
-          FilledButton.icon(onPressed: _createAccount, style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: cs.primary), icon: const Icon(Icons.add), label: const Text('Add account')),
+          FilledButton.icon(onPressed: _createAccount, icon: const Icon(Icons.add, size: 16), label: const Text('Add account')),
       ]),
     );
   }
