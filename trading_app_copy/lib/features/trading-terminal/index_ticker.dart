@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../../core/services/storage_service.dart';
 
+const _tickerGreen = Color(0xFF20B889);
+const _tickerRed = Color(0xFFE45B68);
+const _tickerGold = Color(0xFFD5A64C);
+
 class IndexTicker extends StatefulWidget {
   const IndexTicker({super.key});
 
@@ -11,15 +15,18 @@ class IndexTicker extends StatefulWidget {
   State<IndexTicker> createState() => _IndexTickerState();
 }
 
-class _IndexTickerState extends State<IndexTicker> {
+class _IndexTickerState extends State<IndexTicker> with SingleTickerProviderStateMixin {
   IO.Socket? _socket;
   final Map<String, Map<String, dynamic>> _quotes = {};
   String _status = 'CONNECTING';
   String? _error;
+  late final AnimationController _pulse;
 
   @override
   void initState() {
     super.initState();
+    _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1350))
+      ..repeat(reverse: true);
     _connect();
   }
 
@@ -60,7 +67,7 @@ class _IndexTickerState extends State<IndexTicker> {
         final data = value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
         if (!mounted) return;
         setState(() {
-          _status = (data['status'] ?? 'UNAVAILABLE').toString();
+          _status = (data['status'] ?? 'UNAVAILABLE').toString().toUpperCase();
           _error = data['message']?.toString();
         });
       });
@@ -103,14 +110,38 @@ class _IndexTickerState extends State<IndexTicker> {
 
   @override
   void dispose() {
+    _pulse.dispose();
     _socket?.dispose();
     _socket = null;
     super.dispose();
   }
 
+  bool get _regularSessionOpen {
+    final now = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    final weekday = now.weekday >= DateTime.monday && now.weekday <= DateTime.friday;
+    final minuteOfDay = now.hour * 60 + now.minute;
+    return weekday && minuteOfDay >= (9 * 60 + 15) && minuteOfDay < (15 * 60 + 30);
+  }
+
+  String get _marketLabel {
+    if (_status == 'LIVE') return 'LIVE MARKET';
+    if (_status == 'LOGIN REQUIRED') return 'LOGIN REQUIRED';
+    if (_status == 'RECONNECTING' || _status == 'CONNECTING') {
+      return _regularSessionOpen ? 'CONNECTING' : 'MARKET CLOSED';
+    }
+    if (!_regularSessionOpen) return 'MARKET CLOSED';
+    return 'DATA UNAVAILABLE';
+  }
+
+  Color get _marketColor => _status == 'LIVE'
+      ? _tickerGreen
+      : _marketLabel == 'MARKET CLOSED'
+          ? _tickerGold
+          : _tickerRed;
+
   String _price(dynamic value) => value is num
       ? value.toStringAsFixed(2).replaceAllMapped(
-          RegExp(r'\B(?=(\d{3})+(?!\d))'),
+          RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),
           (match) => ',',
         )
       : '—';
@@ -123,37 +154,67 @@ class _IndexTickerState extends State<IndexTicker> {
     final up = direction == 'UP';
     final down = direction == 'DOWN';
     final change = ltp is num && previous is num ? ltp - previous : null;
-    final color = up
-        ? const Color(0xFF20B889)
-        : down
-            ? const Color(0xFFE45B68)
-            : colors.onSurfaceVariant;
+    final color = up ? _tickerGreen : down ? _tickerRed : colors.onSurfaceVariant;
     return Expanded(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(label, style: TextStyle(
-            color: colors.onSurfaceVariant,
-            fontSize: compact ? 9 : 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: .35,
-          )),
-          const SizedBox(width: 9),
-          Text(_price(ltp), style: TextStyle(
-            color: ltp == null ? colors.onSurfaceVariant : colors.onSurface,
-            fontSize: compact ? 11 : 13,
-            fontWeight: FontWeight.w900,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          )),
-          const SizedBox(width: 5),
-          if (!compact && (up || down))
-            Icon(up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-              size: 12, color: color),
-          if (!compact && change != null)
-            Text(change.toStringAsFixed(2), style: TextStyle(
-              color: color, fontSize: 9, fontWeight: FontWeight.w700,
-            )),
-        ],
+      child: AnimatedBuilder(
+        animation: _pulse,
+        builder: (context, child) {
+          final glow = .10 + (_pulse.value * .12);
+          return Container(
+            margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 9, vertical: 4),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  const Color(0xFF1B2B42).withValues(alpha: .96),
+                  const Color(0xFF142238).withValues(alpha: .96),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: (up ? _tickerGreen : down ? _tickerRed : const Color(0xFF6388C7))
+                    .withValues(alpha: glow + .12),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: (up ? _tickerGreen : down ? _tickerRed : const Color(0xFF6388C7))
+                      .withValues(alpha: glow),
+                  blurRadius: 10,
+                  spreadRadius: .2,
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: const Color(0xFFB7C8E2),
+                      fontSize: compact ? 9 : 10, fontWeight: FontWeight.w900,
+                      letterSpacing: .25)),
+                ),
+                const SizedBox(width: 7),
+                Text(_price(ltp), style: TextStyle(
+                  color: ltp == null ? colors.onSurfaceVariant : Colors.white,
+                  fontSize: compact ? 10 : 12,
+                  fontWeight: FontWeight.w900,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                )),
+                if (!compact && (up || down)) ...[
+                  const SizedBox(width: 4),
+                  Icon(up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                    size: 13, color: color),
+                ],
+                if (!compact && change != null) ...[
+                  const SizedBox(width: 3),
+                  Text(change.toStringAsFixed(2), style: TextStyle(
+                    color: color, fontSize: 9, fontWeight: FontWeight.w800,
+                  )),
+                ],
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -161,45 +222,45 @@ class _IndexTickerState extends State<IndexTicker> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final live = _status == 'LIVE';
     return LayoutBuilder(builder: (context, constraints) {
       final compact = constraints.maxWidth < 520;
+      final marketColor = _marketColor;
       return Container(
         height: 42,
         margin: EdgeInsets.fromLTRB(compact ? 3 : 8, 3, compact ? 3 : 8, 3),
-        padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 10),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 8),
         decoration: BoxDecoration(
           color: colors.surface,
           border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .65)),
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(9),
         ),
         child: Row(children: [
           if (!compact) ...[
-            Icon(Icons.show_chart_rounded, size: 15,
-              color: live ? const Color(0xFF20B889) : colors.onSurfaceVariant),
-            const SizedBox(width: 7),
+            Icon(Icons.show_chart_rounded, size: 15, color: marketColor),
+            const SizedBox(width: 5),
           ],
           _index('NIFTY', compact ? 'NIFTY' : 'NIFTY 50', colors, compact: compact),
-          Container(width: 1, height: 22, color: Theme.of(context).dividerColor),
-          _index('BANKNIFTY', compact ? 'BANK NIFTY' : 'BANK NIFTY', colors, compact: compact),
-          if (!compact) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+          _index('BANKNIFTY', 'BANK NIFTY', colors, compact: compact),
+          const SizedBox(width: 4),
+          AnimatedBuilder(
+            animation: _pulse,
+            builder: (context, child) => Container(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 7, vertical: 5),
               decoration: BoxDecoration(
-                color: (live ? const Color(0xFF20B889) : const Color(0xFFD5A64C)).withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(4),
+                color: marketColor.withValues(alpha: .12 + (_pulse.value * .07)),
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(color: marketColor.withValues(alpha: .35 + (_pulse.value * .25))),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.circle, size: 6,
-                  color: live ? const Color(0xFF20B889) : const Color(0xFFD5A64C)),
-                const SizedBox(width: 5),
-                Text(live ? 'LIVE' : _status,
-                  style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900,
-                    color: live ? const Color(0xFF20B889) : const Color(0xFFD5A64C))),
+                Icon(_marketLabel == 'MARKET CLOSED' ? Icons.lock_clock_rounded : Icons.circle,
+                  size: 8, color: marketColor),
+                const SizedBox(width: 4),
+                Text(_marketLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: compact ? 7 : 8, fontWeight: FontWeight.w900,
+                    color: marketColor, letterSpacing: .15)),
               ]),
             ),
-          ],
+          ),
         ]),
       );
     });
