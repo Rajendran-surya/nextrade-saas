@@ -127,7 +127,16 @@ class AppTheme {
       outline: Color(0xFFF0F2F6),
       outlineVariant: Color(0xFFF5F6F9),
     ),
-    textTheme: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF26364A), const Color(0xFF142236)),
+    textTheme: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF1D2B40), const Color(0xFF101D30)).copyWith(
+      bodyLarge: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF1D2B40), const Color(0xFF101D30)).bodyLarge?.copyWith(fontSize: 14, height: 1.4, letterSpacing: 0, fontWeight: FontWeight.w500),
+      bodyMedium: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF1D2B40), const Color(0xFF101D30)).bodyMedium?.copyWith(fontSize: 13, height: 1.4, letterSpacing: 0, fontWeight: FontWeight.w500),
+      bodySmall: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF43536A), const Color(0xFF101D30)).bodySmall?.copyWith(fontSize: 12, height: 1.35, letterSpacing: 0, fontWeight: FontWeight.w500),
+      labelLarge: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF1D2B40), const Color(0xFF101D30)).labelLarge?.copyWith(letterSpacing: 0, fontWeight: FontWeight.w600),
+      labelMedium: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF43536A), const Color(0xFF101D30)).labelMedium?.copyWith(letterSpacing: 0, fontWeight: FontWeight.w600),
+      labelSmall: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF526176), const Color(0xFF101D30)).labelSmall?.copyWith(fontSize: 11, letterSpacing: 0, fontWeight: FontWeight.w600),
+      titleMedium: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF1D2B40), const Color(0xFF101D30)).titleMedium?.copyWith(letterSpacing: -.1, fontWeight: FontWeight.w700),
+    ),
+    hintColor: const Color(0xFF526176),
     appBarTheme: const AppBarTheme(
       backgroundColor: Color(0xFFF4F7FC), foregroundColor: Color(0xFF18263B),
       elevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent,
