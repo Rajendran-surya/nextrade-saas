@@ -70,7 +70,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     if (mounted) setState(() => loadingGroups = true);
     try {
       final raw = _unwrap(await TradingService().getGroups());
-      final list = raw is List ? raw : <dynamic>[];
+      final list = raw is List ? raw : raw is Map && raw['items'] is List ? raw['items'] as List : <dynamic>[];
       if (!mounted) return;
       setState(() {
         groups = list.whereType<Map>().map((e) => Map<String, dynamic>.from(e))
