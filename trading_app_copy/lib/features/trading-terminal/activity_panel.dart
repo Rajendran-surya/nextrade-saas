@@ -196,7 +196,8 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   }
 
   Future<void> _exitPosition(Map<String, dynamic> row) async {
-    final quantity = (row['quantity'] as num?)?.toDouble() ?? double.tryParse(row['quantity']?.toString() ?? '') ?? 0;
+    final quantityValue = row['quantity'];
+    final quantity = quantityValue is num ? quantityValue.toDouble() : double.tryParse(quantityValue?.toString() ?? '') ?? 0;
     if (quantity == 0) { _showActionMessage('No open net quantity to exit', error: true); return; }
     final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('Exit live broker position?'),
