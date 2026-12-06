@@ -342,11 +342,35 @@ export class ExecutionsService {
   }
 
   async getOrders(tenantId: string) {
-    return this.prisma.orders.findMany({
+    const stored = await this.prisma.orders.findMany({
       where: { tenantId },
       include: { brokerAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, authStatus: true, connectionStatus: true, broker: { select: { id: true, code: true, name: true, displayName: true } } } } },
       orderBy: { createdAt: 'desc' },
       take: 200,
+    });
+    const accountIds = Array.from(new Set(stored.filter((order) => order.brokerAccountId && order.brokerOrderId).map((order) => order.brokerAccountId!)));
+    const brokerOrders = new Map<string, Map<string, any>>();
+    await Promise.all(accountIds.map(async (accountId) => {
+      try {
+        const live = await this.brokerAccounts.getLiveSession(accountId, tenantId);
+        const rows = await live.adapter.getOrders(live.session);
+        brokerOrders.set(accountId, new Map(rows.map((row) => [row.brokerOrderId, row])));
+      } catch (error: any) {
+        this.logger?.warn?.(`Order book refresh failed for broker account ${accountId}: ${error?.message ?? error}`);
+      }
+    }));
+    return stored.map((order) => {
+      const live = order.brokerAccountId && order.brokerOrderId
+        ? brokerOrders.get(order.brokerAccountId)?.get(order.brokerOrderId)
+        : null;
+      return live ? {
+        ...order,
+        status: live.status,
+        brokerStatus: live.brokerStatus,
+        filledQuantity: live.filledQuantity,
+        averagePrice: live.averagePrice,
+        brokerUpdatedAt: live.placedAt,
+      } : order;
     });
   }
 
