@@ -164,15 +164,76 @@ export class ExecutionsService {
             price: orderType === 'MARKET' ? null : price, status: ack.status,
             brokerOrderId: ack.brokerOrderId, clientOrderId: key.slice(0, 19),
           } }),
-          this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: 'SUBMITTED', payload: { symbol, exchange, side, orderType, productType, brokerOrderId: ack.brokerOrderId, message: ack.message } } }),
+          this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: 'ACKNOWLEDGED', payload: { symbol, exchange, side, orderType, productType, brokerOrderId: ack.brokerOrderId, brokerStatus: ack.status, message: ack.message } } }),
         ]);
-        results.push({ accountId: account.id, executionId: job.id, brokerOrderId: ack.brokerOrderId, status: 'SUBMITTED' });
+        results.push({ accountId: account.id, executionId: job.id, brokerOrderId: ack.brokerOrderId, status: 'ACKNOWLEDGED', message: ack.message ?? 'Broker acknowledged the request; check order book for final status.' });
       } catch (error: any) {
         await this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: 'FAILED', payload: { symbol, exchange, side, error: error?.message ?? 'Broker request failed' } } });
         results.push({ accountId: account.id, executionId: job.id, status: 'FAILED', message: error?.message ?? 'Broker request failed' });
       }
     }
     return { groupId, symbol, exchange, side, results, submitted: results.filter((r) => r.status === 'SUBMITTED').length, failed: results.filter((r) => r.status === 'FAILED').length };
+  }
+
+  async modifyBrokerOrder(orderId: string, changes: any, tenantId: string) {
+    const order: any = await this.prisma.orders.findFirst({
+      where: { id: orderId, tenantId },
+      include: { brokerAccount: { include: { broker: true } } },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    if (!order.brokerAccountId || !order.brokerOrderId || !order.brokerAccount) {
+      throw new BadRequestException('This is not a broker-submitted order and cannot be modified through the broker API');
+    }
+    if (!['ACKNOWLEDGED', 'SUBMITTED', 'OPEN', 'PENDING', 'PARTIAL'].includes(String(order.status).toUpperCase())) {
+      throw new BadRequestException(`Order status ${order.status} is not modifiable`);
+    }
+    if (order.brokerAccount.broker.code !== 'ANGELONE') {
+      throw new BadRequestException(`Order modification is not enabled for ${order.brokerAccount.broker.code}`);
+    }
+    const allowed: any = {};
+    if (changes.quantity !== undefined) {
+      const quantity = Number(changes.quantity);
+      if (!Number.isInteger(quantity) || quantity <= 0) throw new BadRequestException('Quantity must be a positive whole number');
+      allowed.quantity = quantity;
+    }
+    if (changes.price !== undefined) {
+      const price = Number(changes.price);
+      if (!Number.isFinite(price) || price <= 0) throw new BadRequestException('Price must be positive');
+      allowed.price = price;
+    }
+    if (changes.triggerPrice !== undefined) {
+      const triggerPrice = Number(changes.triggerPrice);
+      if (!Number.isFinite(triggerPrice) || triggerPrice < 0) throw new BadRequestException('Trigger price must be zero or positive');
+      allowed.triggerPrice = triggerPrice;
+    }
+    if (changes.orderType !== undefined) {
+      if (!['LIMIT', 'MARKET', 'STOPLOSS_LIMIT', 'STOPLOSS_MARKET'].includes(String(changes.orderType).toUpperCase())) throw new BadRequestException('Unsupported order type');
+      allowed.orderType = String(changes.orderType).toUpperCase();
+    }
+    if (Object.keys(allowed).length === 0) throw new BadRequestException('Provide at least one supported order change');
+    const live = await this.brokerAccounts.getLiveSession(order.brokerAccountId, tenantId);
+    const ack = await live.adapter.modifyOrder(live.session, order.brokerOrderId, allowed);
+    return this.prisma.orders.update({ where: { id: order.id }, data: { quantity: allowed.quantity ?? order.quantity, price: allowed.price ?? order.price, status: ack.status } });
+  }
+
+  async cancelBrokerOrder(orderId: string, tenantId: string) {
+    const order: any = await this.prisma.orders.findFirst({
+      where: { id: orderId, tenantId },
+      include: { brokerAccount: { include: { broker: true } } },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    if (!order.brokerAccountId || !order.brokerOrderId || !order.brokerAccount) {
+      throw new BadRequestException('This is not a broker-submitted order and cannot be cancelled through the broker API');
+    }
+    if (!['ACKNOWLEDGED', 'SUBMITTED', 'OPEN', 'PENDING', 'PARTIAL'].includes(String(order.status).toUpperCase())) {
+      throw new BadRequestException(`Order status ${order.status} is not cancellable`);
+    }
+    if (order.brokerAccount.broker.code !== 'ANGELONE') {
+      throw new BadRequestException(`Order cancellation is not enabled for ${order.brokerAccount.broker.code}`);
+    }
+    const live = await this.brokerAccounts.getLiveSession(order.brokerAccountId, tenantId);
+    const ack = await live.adapter.cancelOrder(live.session, order.brokerOrderId);
+    return this.prisma.orders.update({ where: { id: order.id }, data: { status: ack.status } });
   }
 
   async placePaperOrder(input: PaperOrderInput, tenantId: string, userId: string) {
