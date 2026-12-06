@@ -325,6 +325,49 @@ export class ExecutionsService {
     return this.prisma.orders.update({ where: { id: order.id }, data: { status: ack.status } });
   }
 
+
+  async exitBrokerPosition(input: any, tenantId: string, userId: string) {
+    const brokerAccountId = String(input.brokerAccountId ?? '');
+    const symbol = String(input.symbol ?? '').trim().toUpperCase();
+    const exchange = String(input.exchange ?? 'NSE').trim().toUpperCase();
+    if (!brokerAccountId || !symbol) throw new BadRequestException('Broker account and symbol are required');
+    const account: any = await this.prisma.brokerAccounts.findFirst({
+      where: { id: brokerAccountId, tenantId, accountStatus: 'ACTIVE', authStatus: 'AUTHENTICATED', connectionStatus: 'CONNECTED' },
+      include: { broker: true },
+    });
+    if (!account) throw new BadRequestException('Broker account is not connected');
+    if (account.broker.code !== 'ANGELONE') throw new BadRequestException(`Position exit is not enabled for ${account.broker.code}`);
+    const live = await this.brokerAccounts.getLiveSession(account.id, tenantId);
+    const position = (await live.adapter.getPositions(live.session)).find((item) =>
+      String(item.symbol).toUpperCase() === symbol && String(item.exchange).toUpperCase() === exchange,
+    );
+    const netQuantity = Number(position?.quantity ?? 0);
+    if (!position || !Number.isInteger(netQuantity) || netQuantity === 0) {
+      throw new BadRequestException('No open net position was found at the broker');
+    }
+    const instrument = await this.prisma.instruments.findFirst({
+      where: { isActive: true, exchange, OR: [{ symbol: { equals: symbol, mode: 'insensitive' } }, { tradingSymbol: { equals: symbol, mode: 'insensitive' } }] },
+    });
+    if (!instrument?.instrumentToken) throw new NotFoundException('Instrument token not found for this position');
+    const quantity = Math.abs(netQuantity);
+    const side = netQuantity > 0 ? 'SELL' : 'BUY';
+    const productType = String(position.productType ?? 'INTRADAY').toUpperCase();
+    const ack = await live.adapter.placeOrder(live.session, {
+      symbol: instrument.tradingSymbol ?? instrument.symbol,
+      exchange, transactionType: side, orderType: 'MARKET',
+      productType: ['INTRADAY', 'DELIVERY', 'CARRYFORWARD'].includes(productType) ? productType : 'INTRADAY',
+      quantity, price: 0, validity: 'DAY', symbolToken: instrument.instrumentToken,
+    } as any);
+    const saved = await this.prisma.orders.create({
+      data: {
+        tenantId, userId, brokerAccountId: account.id,
+        symbol: instrument.tradingSymbol ?? instrument.symbol, exchange, side, quantity,
+        status: ack.status, brokerOrderId: ack.brokerOrderId || null,
+      },
+    });
+    return { order: saved, brokerOrderId: ack.brokerOrderId ?? null, status: ack.status, message: ack.message ?? 'Broker response received; verify the broker order book.', brokerResponse: ack.raw ?? null };
+  }
+
   async placePaperOrder(input: PaperOrderInput, tenantId: string, userId: string) {
     const symbol = String(input.symbol ?? '').trim().toUpperCase();
     const side = String(input.side ?? '').trim().toUpperCase();
