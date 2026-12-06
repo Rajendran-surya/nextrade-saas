@@ -245,9 +245,17 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
     );
   }
 
+  bool _isConnectedToday(Map<String, dynamic> account) {
+    if (account['authStatus'] != 'AUTHENTICATED' || account['connectionStatus'] != 'CONNECTED' || account['accountStatus'] != 'ACTIVE') return false;
+    final lastLogin = DateTime.tryParse(account['lastLoginAt']?.toString() ?? '')?.toLocal();
+    if (lastLogin == null) return false;
+    final now = DateTime.now();
+    return lastLogin.year == now.year && lastLogin.month == now.month && lastLogin.day == now.day;
+  }
+
   Widget _accountCard(Map<String, dynamic> account) {
     final broker = account['broker'] is Map ? account['broker'] as Map : {};
-    final connected = account['authStatus'] == 'AUTHENTICATED' && account['connectionStatus'] == 'CONNECTED';
+    final connected = _isConnectedToday(account);
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: .6))),
