@@ -161,7 +161,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                 final pnlValue = row['unrealizedPnl'] ?? row['pnl'] ?? row['realizedPnl'];
                 final pnl = pnlValue is num ? pnlValue.toDouble() : double.tryParse(pnlValue?.toString() ?? '');
                 final broker = row['brokerCode'] ?? row['brokerName'] ?? (row['broker'] is Map ? row['broker']['code'] : null);
-                final orderId = row['brokerOrderId'] ?? row['orderId'] ?? row['id'];
+                final orderId = row['brokerOrderId'] ?? row['orderId'] ?? row['clientOrderId'];
                 final response = row['message'] ?? row['statusMessage'] ?? row['error'] ?? row['brokerStatus'];
                 final time = row['placedAt'] ?? row['tradedAt'] ?? row['updatedAt'] ?? row['timestamp'];
                 final timeText = time == null ? '—' : time.toString().replaceFirst('T', ' ').split('.').first;
