@@ -10,8 +10,9 @@ class ChartPanel extends StatefulWidget {
   final String exchange;
   final bool canTrade;
   final String? groupId;
+  final List<Map<String, dynamic>> childAccounts;
   final VoidCallback? onOrderSubmitted;
-  const ChartPanel({super.key, required this.symbol, required this.exchange, this.canTrade = false, this.groupId, this.onOrderSubmitted});
+  const ChartPanel({super.key, required this.symbol, required this.exchange, this.canTrade = false, this.groupId, this.childAccounts = const [], this.onOrderSubmitted});
   @override
   State<ChartPanel> createState() => _ChartPanelState();
 }
@@ -143,6 +144,7 @@ class _ChartPanelState extends State<ChartPanel> {
           child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520, maxHeight: 760),
             child: OrderPopup(
               symbol: widget.symbol, exchange: widget.exchange, side: side, groupId: widget.groupId!,
+              childAccounts: widget.childAccounts,
               defaultPrice: (_quote['ltp'] as num?)?.toDouble(),
               onDragUpdate: (delta) => setDialogState(() => dragOffset += delta),
             )),
