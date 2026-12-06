@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_mode_controller.dart';
 import 'core/providers/auth_provider.dart';
 
 void main() {
@@ -49,6 +50,7 @@ class _TradingAppState extends ConsumerState<TradingApp> {
   @override
   void initState() {
     super.initState();
+    themeModeController.load();
     _routerRefresh = ValueNotifier<int>(0);
     _router = AppRouter.create(
       isAuthenticated: () => ref.read(authProvider).isAuthenticated,
@@ -74,13 +76,16 @@ class _TradingAppState extends ConsumerState<TradingApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'NextraTrade',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(context),
-      darkTheme: AppTheme.dark(context),
-      themeMode: ThemeMode.dark,
-      routerConfig: _router,
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeModeController,
+      builder: (context, mode, _) => MaterialApp.router(
+        title: 'NextraTrade',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(context),
+        darkTheme: AppTheme.dark(context),
+        themeMode: mode,
+        routerConfig: _router,
+      ),
     );
   }
 }
