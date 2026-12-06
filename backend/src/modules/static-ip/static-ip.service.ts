@@ -270,14 +270,49 @@ export class StaticIpService {
     });
   }
 
-  async verifyServerIp(id: string, tenantId: string, observedIpv4: string) {
+  async verifyServerIp(id: string, tenantId: string, observedIpv4?: string) {
     const server = await this.findServer(id, tenantId);
     if (!server.publicIpv4) throw new ConflictException('The provider has not returned a public IPv4 yet.');
-    const observed = String(observedIpv4 ?? '').trim();
-    if (isIP(observed) !== 4 || observed !== server.publicIpv4) {
-      throw new ConflictException('The observed outgoing IPv4 does not match the provisioned public IPv4.');
+
+    if (server.provider === 'E2E_NETWORKS') {
+      if (!server.providerResourceId) throw new ConflictException('E2E node ID is missing; provider verification cannot continue.');
+      const [nodes, reservedIps] = await Promise.all([
+        this.e2e.listNodes(),
+        this.e2e.getReservedIps(),
+      ]);
+      const node = nodes.find((item: any) =>
+        String(item?.id ?? item?.vm_id ?? item?.node_id ?? '') === String(server.providerResourceId),
+      );
+      const reserved = reservedIps.find((item: any) =>
+        String(item?.ip_address ?? item?.ip ?? '') === server.publicIpv4,
+      );
+      const nodeStatus = String(node?.status ?? node?.state ?? '').toLowerCase();
+      const ipStatus = String(reserved?.status ?? '').toLowerCase();
+      const attachedNodeId = reserved?.vm_id ?? reserved?.node_id ?? reserved?.resource_id;
+      const nodeIp = String(node?.public_ip ?? node?.public_ipv4 ?? node?.ip_address ?? '');
+      if (!node || !['running', 'active'].includes(nodeStatus)) {
+        throw new ConflictException('E2E has not confirmed that this VPS is running yet. Refresh and retry after the provider reports Running.');
+      }
+      if (!reserved || !['attached', 'assigned', 'in-use', 'in_use'].includes(ipStatus)) {
+        throw new ConflictException('E2E has not confirmed that the reserved IPv4 is attached to the VPS.');
+      }
+      if (attachedNodeId != null && String(attachedNodeId) !== String(server.providerResourceId)) {
+        throw new ConflictException('E2E reports that this reserved IPv4 is attached to a different resource.');
+      }
+      if (nodeIp && nodeIp !== server.publicIpv4) {
+        throw new ConflictException('E2E node public IPv4 does not match the reserved IPv4 stored in NexTrade.');
+      }
+    } else {
+      const observed = String(observedIpv4 ?? '').trim();
+      if (isIP(observed) !== 4 || observed !== server.publicIpv4) {
+        throw new ConflictException('The observed outgoing IPv4 does not match the registered public IPv4.');
+      }
     }
-    return this.prisma.staticIpServers.update({ where: { id }, data: { ipVerifiedAt: new Date(), status: 'IP_VERIFIED' } });
+
+    return this.prisma.staticIpServers.update({
+      where: { id },
+      data: { ipVerifiedAt: new Date(), status: 'IP_VERIFIED' },
+    });
   }
 
   async assignServer(id: string, tenantId: string, brokerAccountId: string) {
