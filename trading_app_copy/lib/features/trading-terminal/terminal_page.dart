@@ -143,7 +143,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     final connected = _connectedCount;
     final cs = Theme.of(context).colorScheme;
     return Container(
-      height: 42,
+      constraints: const BoxConstraints(minHeight: 42),
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(9),
@@ -279,7 +279,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     final selected = _selectedGroup;
     if (compact) {
       return Container(
-        height: 54,
+        constraints: const BoxConstraints(minHeight: 54),
         margin: const EdgeInsets.fromLTRB(10, 7, 10, 7),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
@@ -315,7 +315,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       );
     }
     return Container(
-      height: 58,
+      constraints: const BoxConstraints(minHeight: 58),
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
@@ -447,11 +447,16 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     color: Theme.of(context).scaffoldBackgroundColor,
     child: LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
+      final height = constraints.maxHeight;
       final compact = width < 1450;
+      // Keep the three-pane workspace only when each panel has enough room.
+      // Short viewports use the tabbed layout so the chart and activity controls
+      // never compete for a fixed vertical height.
+      final useDesktopWorkspace = width >= 1500 && height >= 620;
       return Column(children: [
         _terminalHeader(compact),
-        Expanded(child: width >= 1500
-          ? _workspace(width, constraints.maxHeight - 120)
+        Expanded(child: useDesktopWorkspace
+          ? _workspace(width, height - 120)
           : _mobileTerminal()),
       ]);
     }),
