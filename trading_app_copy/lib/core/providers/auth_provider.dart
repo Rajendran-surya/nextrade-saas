@@ -19,6 +19,7 @@ extension UserRoleExtension on UserRole {
 
 class AuthState {
   final bool isAuthenticated;
+  final bool isInitializing;
   final UserRole? role;
   final String? name;
   final String? email;
@@ -30,6 +31,7 @@ class AuthState {
 
   AuthState({
     this.isAuthenticated = false,
+    this.isInitializing = false,
     this.role,
     this.name,
     this.email,
@@ -42,6 +44,7 @@ class AuthState {
 
   AuthState copyWith({
     bool? isAuthenticated,
+    bool? isInitializing,
     UserRole? role,
     String? name,
     String? email,
@@ -52,6 +55,7 @@ class AuthState {
     dynamic user,
   }) => AuthState(
     isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+    isInitializing: isInitializing ?? this.isInitializing,
     role: role ?? this.role,
     name: name ?? this.name,
     email: email ?? this.email,
@@ -67,7 +71,7 @@ final authProvider = NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new)
 
 class AuthNotifier extends Notifier<AuthState> {
   @override
-  AuthState build() => AuthState();
+  AuthState build() => AuthState(isInitializing: true);
 
   UserRole _parseRole(dynamic value) {
     final role = (value ?? '').toString().toLowerCase();
@@ -122,14 +126,18 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<void> restoreSession() async {
-    final token = await StorageService.getAccessToken();
-    if (token == null || token.isEmpty) return;
     try {
+      final token = await StorageService.getAccessToken();
+      if (token == null || token.isEmpty) {
+        state = AuthState(isInitializing: false);
+        return;
+      }
       final response = await ApiClient.instance.get(Endpoints.authMe);
       final raw = response.data is Map ? response.data['data'] : null;
       final user = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
       final roles = user['roles'] is List ? user['roles'] as List : <dynamic>[];
       state = AuthState(
+        isInitializing: false,
         isAuthenticated: true,
         role: _parseRole(user['role'] ?? (roles.isNotEmpty ? roles.first : null)),
         name: user['name']?.toString() ?? user['email']?.toString().split('@').first,
@@ -140,7 +148,7 @@ class AuthNotifier extends Notifier<AuthState> {
       );
     } catch (_) {
       await StorageService.clear();
-      state = AuthState(error: 'Session expired. Please sign in again.');
+      state = AuthState(isInitializing: false, error: 'Session expired. Please sign in again.');
     }
   }
 
