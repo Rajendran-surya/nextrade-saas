@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/api/trading_service.dart';
 import '../broker-accounts/broker_account_list_page.dart';
+import '../groups/trading_groups_page.dart';
 import '../watchlists/watchlist_panel.dart';
 import 'chart_panel.dart';
 import 'activity_panel.dart';
@@ -127,6 +128,11 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   Future<void> _openBrokerLogin() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrokerAccountListPage()));
     _loadGroups();
+  }
+
+  Future<void> _openGroups() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TradingGroupsPage()));
+    if (mounted) _loadGroups();
   }
 
 
@@ -285,12 +291,12 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
           Icon(Icons.account_tree_rounded, size: 16, color: cs.primary),
           const SizedBox(width: 8),
           Expanded(child: InkWell(
-            onTap: loadingGroups || groups.isEmpty ? null : _openGroupPicker,
+            onTap: loadingGroups ? null : groups.isEmpty ? _openGroups : _openGroupPicker,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(selected == null ? (groupError ?? 'Select trading group') : (selected['name'] ?? 'Trading group').toString(),
+              Text(selected == null ? (groupError ?? (groups.isEmpty ? 'Create your first trading group' : 'Select trading group')) : (selected['name'] ?? 'Trading group').toString(),
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: cs.onSurface)),
-              Text(selected == null ? 'Tap to choose workspace' : '${children.length} child accounts · $connected online',
+              Text(selected == null ? (groups.isEmpty ? 'Tap to create a trading group' : 'Tap to choose workspace') : '${children.length} child accounts · $connected online',
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 9, color: cs.onSurfaceVariant)),
             ]),
@@ -330,7 +336,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
                 Text(selected == null ? (groupError ?? 'Select trading group') : (selected['name'] ?? 'Trading group').toString(),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurface)),
-                Text(selected == null ? 'Search and choose a workspace' : (selected['groupCode'] ?? 'ACTIVE WORKSPACE').toString(),
+                Text(selected == null ? (groups.isEmpty ? 'Open group setup to enable trading' : 'Search and choose a workspace') : (selected['groupCode'] ?? 'ACTIVE WORKSPACE').toString(),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 9, color: cs.onSurfaceVariant)),
               ])),
@@ -444,7 +450,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       final compact = width < 1450;
       return Column(children: [
         _terminalHeader(compact),
-        Expanded(child: width >= 1760
+        Expanded(child: width >= 1500
           ? _workspace(width, constraints.maxHeight - 120)
           : _mobileTerminal()),
       ]);
