@@ -88,6 +88,83 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
     name.dispose();
   }
 
+  Future<void> _editGroup(Map<String, dynamic> group) async {
+    final name = TextEditingController(text: group['name']?.toString() ?? '');
+    final description = TextEditingController(text: group['description']?.toString() ?? '');
+    final form = GlobalKey<FormState>();
+    String status = group['status']?.toString() ?? 'ACTIVE';
+    String masterId = group['masterAccountId']?.toString() ?? '';
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialog) => AlertDialog(
+        title: const Text('Edit trading group'),
+        content: SizedBox(width: 440, child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Group name'),
+            validator: (v) => v == null || v.trim().isEmpty ? 'Group name is required' : null),
+          const SizedBox(height: 10),
+          TextFormField(controller: description, maxLines: 2, decoration: const InputDecoration(labelText: 'Description')),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: masterId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Master broker account'),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('No master account')),
+              ..._accounts.map((a) => DropdownMenuItem(value: a['id'].toString(),
+                child: Text(_accountLabel(a), overflow: TextOverflow.ellipsis))),
+            ],
+            onChanged: (v) => setDialog(() => masterId = v ?? ''),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: status,
+            decoration: const InputDecoration(labelText: 'Group status'),
+            items: const [
+              DropdownMenuItem(value: 'ACTIVE', child: Text('Active')),
+              DropdownMenuItem(value: 'INACTIVE', child: Text('Inactive')),
+            ],
+            onChanged: (v) => setDialog(() => status = v ?? 'ACTIVE'),
+          ),
+        ]))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); },
+            child: const Text('Save changes')),
+        ],
+      ),
+    ));
+    if (saved == true) {
+      try {
+        await _service.updateGroup(group['id'].toString(), {
+          'name': name.text.trim(),
+          'description': description.text.trim(),
+          'status': status,
+          'masterAccountId': masterId.isEmpty ? null : masterId,
+        });
+        await _load();
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+      }
+    }
+    name.dispose();
+    description.dispose();
+  }
+
+  Future<void> _deleteGroup(Map<String, dynamic> group) async {
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Delete trading group?'),
+      content: Text('Delete "${group['name'] ?? 'this group'}"? This removes the group from the active workspace.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true),
+          style: FilledButton.styleFrom(backgroundColor: Colors.redAccent), child: const Text('Delete group')),
+      ],
+    ));
+    if (yes == true) {
+      try { await _service.deleteGroup(group['id'].toString()); await _load(); }
+      catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e)))); }
+    }
+  }
+
   Future<void> _addChild(Map<String, dynamic> group) async {
     final masterId = group['masterAccountId']?.toString();
     final children = (group['groupAccounts'] is List ? group['groupAccounts'] as List : <dynamic>[])
@@ -160,6 +237,8 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
           Text('${group['groupCode'] ?? ''} · ${children.length} child accounts', style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor)),
         ])),
         _status(group['status']?.toString() ?? 'UNKNOWN'),
+        IconButton(tooltip: 'Edit group', onPressed: () => _editGroup(group), icon: const Icon(Icons.edit_outlined, size: 18)),
+        IconButton(tooltip: 'Delete group', onPressed: () => _deleteGroup(group), icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent)),
         IconButton(tooltip: 'Add child account', onPressed: () => _addChild(group), icon: const Icon(Icons.person_add_alt_1_rounded)),
       ]),
       const Divider(height: 18),
