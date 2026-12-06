@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -195,6 +196,29 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     ));
   }
 
+  Future<void> _showBrokerResponse(dynamic response, {required String action}) async {
+    if (!mounted) return;
+    final payload = response is Map ? Map<String, dynamic>.from(response) : <String, dynamic>{'response': response};
+    final brokerResponse = payload['brokerResponse'] ?? payload;
+    final pretty = const JsonEncoder.withIndent('  ').convert(brokerResponse);
+    await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      title: Text('Angel One · $action response'),
+      content: SizedBox(width: 520, child: SingleChildScrollView(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Status: ${payload['status'] ?? 'RESPONSE_RECEIVED'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          if (payload['message'] != null) ...[const SizedBox(height: 6), Text(payload['message'].toString())],
+          if (payload['brokerOrderId'] != null) ...[const SizedBox(height: 6), SelectableText('Broker order ID: ${payload['brokerOrderId']}')],
+          const SizedBox(height: 12), const Text('Raw broker response', style: TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6), SelectableText(pretty, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+          const SizedBox(height: 8),
+          const Text('A successful API acknowledgement is not proof that the order is finally modified/cancelled. Refresh the broker Order Book to verify.', style: TextStyle(fontSize: 11)),
+        ],
+      ))),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+    ));
+  }
+
   Future<void> _modifyOrder(Map<String, dynamic> liveRow, Map<String, dynamic> stored) async {
     final quantity = TextEditingController(text: (liveRow['quantity'] ?? stored['quantity'] ?? '').toString());
     final price = TextEditingController(text: (liveRow['price'] ?? stored['price'] ?? '').toString());
@@ -222,7 +246,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     try {
       final response = await ApiClient.instance.patch('/api/v1/executions/orders/${stored['id']}', data: changes);
       final body = _unwrap(response.data);
-      _showActionMessage(body is Map ? (body['message']?.toString() ?? 'Modify request accepted by broker') : 'Modify request sent to broker');
+      await _showBrokerResponse(body, action: 'Modify');
       await _load(silent: true);
     } on DioException catch (e) { _showActionMessage(_message(e), error: true); }
     catch (e) { _showActionMessage(e.toString(), error: true); }
@@ -237,8 +261,9 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     ));
     if (confirmed != true) return;
     try {
-      await ApiClient.instance.post('/api/v1/executions/orders/${stored['id']}/cancel');
-      _showActionMessage('Cancellation request acknowledged. Refreshing broker order status.');
+      final response = await ApiClient.instance.post('/api/v1/executions/orders/${stored['id']}/cancel');
+      final body = _unwrap(response.data);
+      await _showBrokerResponse(body, action: 'Cancel');
       await _load(silent: true);
     } on DioException catch (e) { _showActionMessage(_message(e), error: true); }
     catch (e) { _showActionMessage(e.toString(), error: true); }
