@@ -277,16 +277,16 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
           ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(flex: 4, child: _watchlist()),
               const VerticalDivider(width: 1, color: _terminalLine),
-              Expanded(flex: 4, child: _activity()),
-              const VerticalDivider(width: 1, color: _terminalLine),
               Expanded(flex: 2, child: _chart()),
+              const VerticalDivider(width: 1, color: _terminalLine),
+              Expanded(flex: 4, child: _activity()),
             ])
           : tablet
             ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 SizedBox(width: (width * .30).clamp(245.0, 320.0), child: _watchlist()),
                 const VerticalDivider(width: 1, color: _terminalLine),
-                Expanded(child: Column(children: [
-                  Expanded(flex: 6, child: _chart()), const Divider(height: 1, color: _terminalLine), Expanded(flex: 4, child: _activity()),
+                Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(flex: 2, child: _chart()), const VerticalDivider(width: 1, color: _terminalLine), Expanded(flex: 4, child: _activity()),
                 ])),
               ])
             : _mobileTerminal()),
