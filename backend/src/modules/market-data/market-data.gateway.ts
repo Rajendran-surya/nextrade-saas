@@ -2,7 +2,7 @@ import {
   Logger, OnModuleDestroy,
 } from '@nestjs/common';
 import {
-  ConnectedSocket, OnGatewayConnection, OnGatewayDisconnect,
+  OnGatewayConnection, OnGatewayDisconnect,
   WebSocketGateway,
 } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
@@ -22,7 +22,7 @@ export class MarketDataGateway implements OnGatewayConnection, OnGatewayDisconne
     private readonly marketData: MarketDataService,
   ) {}
 
-  async handleConnection(@ConnectedSocket() client: Socket) {
+  async handleConnection(client: Socket) {
     this.clients.add(client);
     try {
       const authToken = String(client.handshake.auth?.token ?? '').replace(/^Bearer\s+/i, '');
@@ -48,7 +48,7 @@ export class MarketDataGateway implements OnGatewayConnection, OnGatewayDisconne
     }
   }
 
-  handleDisconnect(@ConnectedSocket() client: Socket) {
+  handleDisconnect(client: Socket) {
     this.clients.delete(client);
     const unsubscribe = client.data?.unsubscribeMarketData;
     if (typeof unsubscribe === 'function') unsubscribe();
