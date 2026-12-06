@@ -14,6 +14,8 @@ class ActivityPanel extends StatefulWidget {
 class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _loading = true;
+  bool _loadInFlight = false;
+  bool _refreshPending = false;
   String? _error;
   List<dynamic> _orders = [];
   List<dynamic> _positions = [];
@@ -47,11 +49,13 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   List<dynamic> _list(dynamic value) => value is List ? value : <dynamic>[];
 
   Future<void> _load({bool silent = false}) async {
+    if (_loadInFlight) { _refreshPending = true; return; }
     if (mounted && !silent) setState(() { _loading = true; _error = null; });
     if (widget.groupId == null) {
       if (mounted) setState(() { _orders = []; _positions = []; _holdings = []; _trades = []; _funds = []; _executions = []; _loading = false; });
       return;
     }
+    _loadInFlight = true;
     try {
       final results = await Future.wait([
         ApiClient.instance.get('/api/v1/executions/live-activity', queryParameters: {'groupId': widget.groupId}),
@@ -76,6 +80,12 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       if (mounted) setState(() { _error = _message(error); _loading = false; });
     } catch (error) {
       if (mounted) setState(() { _error = error.toString(); _loading = false; });
+    } finally {
+      _loadInFlight = false;
+      if (_refreshPending && mounted) {
+        _refreshPending = false;
+        _load(silent: true);
+      }
     }
   }
 
