@@ -32,6 +32,20 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   String? groupError;
   late final TabController _mobileTabs;
   final ValueNotifier<int> _activityRefresh = ValueNotifier<int>(0);
+  Axis _workspaceAxis = Axis.horizontal;
+  final List<double> _panelFlex = [0.40, 0.20, 0.40];
+
+  void _resizePanels(int divider, double delta, double extent) {
+    if (extent <= 0) return;
+    final change = delta / extent;
+    final left = _panelFlex[divider] + change;
+    final right = _panelFlex[divider + 1] - change;
+    if (left < 0.14 || right < 0.14) return;
+    setState(() {
+      _panelFlex[divider] = left;
+      _panelFlex[divider + 1] = right;
+    });
+  }
 
   @override
   void initState() {
@@ -299,6 +313,19 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
             color: accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold)),
         ])),
         const SizedBox(width: 6),
+        const SizedBox(width: 8),
+        Tooltip(message: 'Horizontal panels', child: IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: () => setState(() => _workspaceAxis = Axis.horizontal),
+          icon: Icon(Icons.view_column_rounded, size: 18,
+            color: _workspaceAxis == Axis.horizontal ? cs.primary : cs.onSurfaceVariant),
+        )),
+        Tooltip(message: 'Vertical panels', child: IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: () => setState(() => _workspaceAxis = Axis.vertical),
+          icon: Icon(Icons.view_agenda_rounded, size: 18,
+            color: _workspaceAxis == Axis.vertical ? cs.primary : cs.onSurfaceVariant),
+        )),
         IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh groups',
           onPressed: _loadGroups, icon: const Icon(Icons.refresh_rounded, size: 17)),
         IconButton(visualDensity: VisualDensity.compact, tooltip: 'Broker connections',
@@ -325,34 +352,68 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     Expanded(child: TabBarView(controller: _mobileTabs, children: [_watchlist(), _chart(), _activity()])),
   ]);
 
+  Widget _workspaceDivider(int index, Axis axis, double extent) {
+    final horizontal = axis == Axis.horizontal;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onPanUpdate: (details) => _resizePanels(
+        index,
+        horizontal ? details.delta.dx : details.delta.dy,
+        extent,
+      ),
+      child: MouseRegion(
+        cursor: horizontal ? SystemMouseCursors.resizeColumn : SystemMouseCursors.resizeRow,
+        child: SizedBox(
+          width: horizontal ? 9 : double.infinity,
+          height: horizontal ? double.infinity : 9,
+          child: Center(
+            child: Container(
+              width: horizontal ? 2 : 34,
+              height: horizontal ? 34 : 2,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _workspace(double width, double height) {
+    final panes = [_watchlist(), _chart(), _activity()];
+    final flex = _panelFlex.map((v) => (v * 1000).round().clamp(1, 1000)).toList();
+    if (_workspaceAxis == Axis.horizontal) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(flex: flex[0], child: panes[0]),
+        _workspaceDivider(0, Axis.horizontal, width),
+        Expanded(flex: flex[1], child: panes[1]),
+        _workspaceDivider(1, Axis.horizontal, width),
+        Expanded(flex: flex[2], child: panes[2]),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(flex: flex[0], child: panes[0]),
+      _workspaceDivider(0, Axis.vertical, height),
+      Expanded(flex: flex[1], child: panes[1]),
+      _workspaceDivider(1, Axis.vertical, height),
+      Expanded(flex: flex[2], child: panes[2]),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => Container(
     color: Theme.of(context).scaffoldBackgroundColor,
     child: LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
       final compact = width < 620;
-      final desktop = width >= 1050;
-      final tablet = width >= 760 && width < 1050;
       return Column(children: [
         const IndexTicker(),
         _terminalHeader(compact),
-        Expanded(child: desktop
-          ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(flex: 4, child: _watchlist()),
-              const VerticalDivider(width: 1, color: _terminalLine),
-              Expanded(flex: 2, child: _chart()),
-              const VerticalDivider(width: 1, color: _terminalLine),
-              Expanded(flex: 4, child: _activity()),
-            ])
-          : tablet
-            ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                SizedBox(width: (width * .40).clamp(245.0, 360.0), child: _watchlist()),
-                const VerticalDivider(width: 1, color: _terminalLine),
-                Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Expanded(flex: 1, child: _chart()), const VerticalDivider(width: 1, color: _terminalLine), Expanded(flex: 2, child: _activity()),
-                ])),
-              ])
-            : _mobileTerminal()),
+        Expanded(child: width >= 760
+          ? _workspace(width, constraints.maxHeight - 120)
+          : _mobileTerminal()),
       ]);
     }),
   );
