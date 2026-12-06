@@ -457,7 +457,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       return Column(children: [
         _terminalHeader(compact),
         Expanded(child: useDesktopWorkspace
-          ? _workspace(width, height - 120)
+          ? _workspace(width, constraints.maxHeight - 120)
           : _mobileTerminal()),
       ]);
     }),
