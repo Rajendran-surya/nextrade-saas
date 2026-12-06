@@ -144,6 +144,18 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
+  void applyProfile(Map<String, dynamic> profile) {
+    final current = state.user is Map ? Map<String, dynamic>.from(state.user as Map) : <String, dynamic>{};
+    current.addAll(profile);
+    final first = (current['firstName'] ?? '').toString().trim();
+    final last = (current['lastName'] ?? '').toString().trim();
+    final displayName = [first, last].where((part) => part.isNotEmpty).join(' ');
+    state = state.copyWith(
+      name: displayName.isEmpty ? state.name : displayName,
+      user: current,
+    );
+  }
+
   Future<void> logout() async {
     try {
       await ApiClient.instance.post(Endpoints.authLogout);
