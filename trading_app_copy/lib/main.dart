@@ -8,6 +8,7 @@ import 'core/api/api_client.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_controller.dart';
+import 'core/theme/app_preferences.dart';
 import 'core/providers/auth_provider.dart';
 
 void main() {
@@ -57,6 +58,7 @@ class _TradingAppState extends ConsumerState<TradingApp> {
   void initState() {
     super.initState();
     themeModeController.load();
+    AppPreferences.instance.load();
     _routerRefresh = ValueNotifier<int>(0);
     _router = AppRouter.create(
       isAuthenticated: () => ref.read(authProvider).isAuthenticated,
@@ -112,23 +114,26 @@ class _TradingAppState extends ConsumerState<TradingApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: themeModeController,
-      builder: (context, mode, _) => MaterialApp.router(
-        title: 'NextraTrade',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(context),
-        darkTheme: AppTheme.dark(context),
-        themeMode: mode,
-        routerConfig: _router,
-        builder: (context, child) => Listener(
-          onPointerDown: (_) => _resetIdleTimer(),
-          onPointerMove: (_) => _resetIdleTimer(),
-          onPointerSignal: (_) => _resetIdleTimer(),
-          child: Focus(
-            autofocus: true,
-            onKeyEvent: _onKeyEvent,
-            child: child ?? const SizedBox.shrink(),
+    return AnimatedBuilder(
+      animation: AppPreferences.instance,
+      builder: (context, _) => ValueListenableBuilder<ThemeMode>(
+        valueListenable: themeModeController,
+        builder: (context, mode, _) => MaterialApp.router(
+          title: AppPreferences.instance.appName,
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(context, preferences: AppPreferences.instance),
+          darkTheme: AppTheme.dark(context, preferences: AppPreferences.instance),
+          themeMode: mode,
+          routerConfig: _router,
+          builder: (context, child) => Listener(
+            onPointerDown: (_) => _resetIdleTimer(),
+            onPointerMove: (_) => _resetIdleTimer(),
+            onPointerSignal: (_) => _resetIdleTimer(),
+            child: Focus(
+              autofocus: true,
+              onKeyEvent: _onKeyEvent,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),
