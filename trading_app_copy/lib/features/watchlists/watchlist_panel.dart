@@ -68,11 +68,20 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     try {
       final response = await ApiClient.instance.get('/api/v1/watchlists');
       final data = _unwrap(response.data);
-      final lists = data is List ? data : <dynamic>[];
-      final validLists = lists.whereType<Map>().toList();
+      var lists = data is List ? data : <dynamic>[];
+      var validLists = lists.whereType<Map>().toList();
+      // A terminal watchlist is created automatically for a new user; adding a symbol never requires leaving the terminal.
+      if (validLists.isEmpty) {
+        await TradingService().createWatchlist({'name': 'My Watchlist', 'isDefault': true});
+        final refreshed = await ApiClient.instance.get('/api/v1/watchlists');
+        final refreshedData = _unwrap(refreshed.data);
+        lists = refreshedData is List ? refreshedData : <dynamic>[];
+        validLists = lists.whereType<Map>().toList();
+      }
       final selected = validLists.isEmpty ? null : validLists.first;
       final symbols = <Map<String, dynamic>>[];
       if (selected != null) {
+        _watchlistId = selected['id']?.toString();
         _watchlistName = selected['name']?.toString();
         final rawSymbols = selected['symbols'];
         if (rawSymbols is List) {
@@ -243,7 +252,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             ])))
           : _symbols.isEmpty
             ? Center(child: Padding(padding: const EdgeInsets.all(18), child: Text(
-                'No saved instruments. Create a watchlist and add instruments from Watchlists in the workspace.',
+                'No saved instruments yet. Search above and tap + to add directly to this terminal watchlist.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
               )))
