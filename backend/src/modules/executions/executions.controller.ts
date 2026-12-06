@@ -58,6 +58,13 @@ export class ExecutionsController {
     return this.service.getPositions(user.tenantId);
   }
 
+
+  @Post('positions/exit')
+  @Permissions('trades:execute')
+  exitPosition(@Body() body: any, @CurrentUser() user: any) {
+    return this.service.exitBrokerPosition(body, user.tenantId, user.userId);
+  }
+
   @Get('pnl')
   @Permissions('pnl:read')
   pnl(@CurrentUser() user: any) {
