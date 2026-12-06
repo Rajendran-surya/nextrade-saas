@@ -228,8 +228,50 @@ class _OrderPopupState extends State<OrderPopup> {
             onChanged: _loading ? null : (v) => setState(() => _productType = v ?? 'INTRADAY'),
           ),
           if (_resultText != null) ...[
-            const SizedBox(height: 12),
-            Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.blue.withOpacity(.10), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.blue.withOpacity(.25))), child: SelectableText(_resultText!, style: const TextStyle(fontSize: 12, height: 1.6))),
+            const SizedBox(height: 16),
+            Builder(builder: (context) {
+              final text = _resultText!.toUpperCase();
+              final failed = text.contains('FAILED') || text.contains('ERROR') || text.contains('REJECTED');
+              final confirmed = text.contains('BROKER CONFIRMED');
+              final acknowledged = text.contains('BROKER ACKNOWLEDGED');
+              final tone = failed
+                  ? const Color(0xFFB42332)
+                  : confirmed
+                      ? const Color(0xFF087A4B)
+                      : acknowledged
+                          ? const Color(0xFF176B45)
+                          : const Color(0xFF9A5B00);
+              final background = failed
+                  ? const Color(0xFFFFEEEE)
+                  : confirmed || acknowledged
+                      ? const Color(0xFFE9F8F0)
+                      : const Color(0xFFFFF5E5);
+              final heading = failed
+                  ? 'ORDER FAILED'
+                  : confirmed
+                      ? 'BROKER CONFIRMED'
+                      : acknowledged
+                          ? 'BROKER ACKNOWLEDGED'
+                          : 'BROKER RESPONSE';
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: background,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: tone.withOpacity(.35), width: 1.2),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(failed ? Icons.error_outline_rounded : confirmed || acknowledged ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded, color: tone, size: 20),
+                    const SizedBox(width: 9),
+                    Expanded(child: Text(heading, style: TextStyle(color: tone, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .8))),
+                  ]),
+                  const SizedBox(height: 12),
+                  SelectableText(_resultText!, style: const TextStyle(color: Color(0xFF20252D), fontSize: 12, height: 1.65, fontWeight: FontWeight.w500)),
+                ]),
+              );
+            }),
           ],
           const SizedBox(height: 18),
           Row(children: [
