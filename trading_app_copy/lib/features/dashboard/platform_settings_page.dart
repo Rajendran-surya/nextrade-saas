@@ -107,7 +107,7 @@ class _PlatformSettingsPageState extends State<PlatformSettingsPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Widget _section(String title, String subtitle, Widget child, IconData icon) => Container(
+  Widget _section(String title, String subtitle, IconData icon, Widget child) => Container(
     margin: const EdgeInsets.only(bottom: 16),
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
