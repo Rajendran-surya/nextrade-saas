@@ -27,6 +27,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   Timer? _quoteTimer;
+  bool _quotesLoading = false;
 
   dynamic _unwrap(dynamic value) {
     if (value is Map && value.containsKey('data')) return _unwrap(value['data']);
@@ -34,32 +35,42 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   }
 
   Future<void> _refreshQuotes() async {
-    if (_symbols.isEmpty) return;
-    final byExchange = <String, List<String>>{};
-    for (final item in _symbols) {
-      final exchange = item['exchange'].toString();
-      (byExchange[exchange] ??= []).add(item['symbol'].toString());
-    }
-    for (final entry in byExchange.entries) {
-      try {
-        final response = await ApiClient.instance.get('/api/v1/market-data/quotes', queryParameters: {
-          'symbols': entry.value.join(','), 'exchange': entry.key,
-        });
-        final raw = _unwrap(response.data);
-        if (raw is List && mounted) {
-          final prices = <String, dynamic>{};
-          for (final item in raw.whereType<Map>()) {
-            prices[item['symbol']?.toString() ?? ''] = item['ltp'];
-          }
-          setState(() {
-            for (final item in _symbols) {
-              if (item['exchange'] == entry.key && prices.containsKey(item['symbol'])) item['ltp'] = prices[item['symbol']];
-            }
-          });
-        }
-      } catch (_) {
-        // Keep the last quote and show an em dash until the broker feed responds.
+    if (_symbols.isEmpty || _quotesLoading) return;
+    _quotesLoading = true;
+    try {
+      final byExchange = <String, List<String>>{};
+      for (final item in _symbols) {
+        final exchange = item['exchange'].toString();
+        (byExchange[exchange] ??= []).add(item['symbol'].toString());
       }
+      final results = await Future.wait(byExchange.entries.map((entry) async {
+        try {
+          final response = await ApiClient.instance.get('/api/v1/market-data/quotes',
+            queryParameters: {'symbols': entry.value.join(','), 'exchange': entry.key});
+          final raw = _unwrap(response.data);
+          final prices = <String, dynamic>{};
+          if (raw is List) {
+            for (final item in raw.whereType<Map>()) {
+              prices[item['symbol']?.toString() ?? ''] = item['ltp'];
+            }
+          }
+          return MapEntry(entry.key, prices);
+        } catch (_) {
+          return MapEntry(entry.key, <String, dynamic>{});
+        }
+      }));
+      if (!mounted) return;
+      setState(() {
+        for (final result in results) {
+          for (final item in _symbols) {
+            if (item['exchange'] == result.key && result.value.containsKey(item['symbol'])) {
+              item['ltp'] = result.value[item['symbol']];
+            }
+          }
+        }
+      });
+    } finally {
+      _quotesLoading = false;
     }
   }
 
