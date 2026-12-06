@@ -44,7 +44,6 @@ class _IndexTickerState extends State<IndexTicker> {
           'transports': ['websocket'],
           'autoConnect': false,
           'reconnection': true,
-          'reconnectionAttempts': 0,
           'reconnectionDelay': 1500,
           'timeout': 10000,
           'auth': {'token': token},
