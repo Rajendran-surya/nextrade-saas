@@ -19,6 +19,49 @@ class AppTheme {
       surfaceTint: Colors.transparent,
     ),
     fontFamily: 'Inter',
+    appBarTheme: const AppBarTheme(
+      backgroundColor: background, foregroundColor: Color(0xFFE8EEF8),
+      elevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent,
+      titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFFE8EEF8)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
+      minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+    )),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 42), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      side: const BorderSide(color: Color(0xFF2A3B53)),
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+    )),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+    )),
+    tabBarTheme: const TabBarThemeData(
+      dividerColor: Colors.transparent, labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+      unselectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+      indicatorSize: TabBarIndicatorSize.label,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: const Color(0xFF172338), selectedColor: const Color(0xFF203B66),
+      side: BorderSide.none, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+      labelStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    ),
+    listTileTheme: const ListTileThemeData(
+      dense: true, minVerticalPadding: 6, horizontalTitleGap: 10,
+      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(color: const Color(0xFF26364D), borderRadius: BorderRadius.circular(7)),
+      textStyle: const TextStyle(fontSize: 10, color: Color(0xFFE8EEF8)),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating, backgroundColor: const Color(0xFF1C2A40),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      contentTextStyle: const TextStyle(fontSize: 12, color: Color(0xFFE8EEF8)),
+    ),
     visualDensity: VisualDensity.standard,
     splashFactory: InkSparkle.splashFactory,
     dividerColor: const Color(0xFF1D2A3D),
@@ -48,6 +91,45 @@ class AppTheme {
       error: Color(0xFFB9384B),
     ),
     fontFamily: 'Inter',
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFFF4F7FC), foregroundColor: Color(0xFF18263B),
+      elevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent,
+      titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF18263B)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
+      minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+    )),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 42), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      side: const BorderSide(color: Color(0xFFD9E1ED)),
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+    )),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+    )),
+    tabBarTheme: const TabBarThemeData(
+      dividerColor: Colors.transparent, labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+      unselectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+      indicatorSize: TabBarIndicatorSize.label,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: const Color(0xFFF0F3F8), selectedColor: const Color(0xFFE0EAFE),
+      side: BorderSide.none, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+      labelStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    ),
+    listTileTheme: const ListTileThemeData(
+      dense: true, minVerticalPadding: 6, horizontalTitleGap: 10,
+      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating, backgroundColor: const Color(0xFF26364D),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      contentTextStyle: const TextStyle(fontSize: 12, color: Colors.white),
+    ),
     visualDensity: VisualDensity.standard,
     splashFactory: InkSparkle.splashFactory,
     cardTheme: CardThemeData(
