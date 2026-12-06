@@ -16,7 +16,7 @@ export class TradingGroupsService {
   async findOne(id: string, tenantId: string) {
     const group = await this.prisma.tradingGroups.findFirst({
       where: { id, tenantId, deletedAt: null },
-      include: { masterAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, broker: true } }, groupAccounts: { include: { brokerAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, broker: true } } } } },
+      include: { masterAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, authStatus: true, connectionStatus: true, lastLoginAt: true, broker: true } }, groupAccounts: { include: { brokerAccount: { select: { id: true, accountName: true, clientId: true, accountStatus: true, authStatus: true, connectionStatus: true, lastLoginAt: true, broker: true } } } } },
     });
     if (!group) throw new NotFoundException('Trading group not found');
     return group;
