@@ -42,6 +42,6 @@ export class AuthController {
   @Get('me')
   @UseGuards(JwtAuthGuard)
   me(@Request() req: any) {
-    return req.user;
+    return this.auth.getMe(req.user.userId, req.user.tenantId);
   }
 }
