@@ -5,6 +5,7 @@ import '../broker-accounts/broker_account_list_page.dart';
 import '../watchlists/watchlist_panel.dart';
 import 'chart_panel.dart';
 import 'activity_panel.dart';
+import 'index_ticker.dart';
 
 const _terminalBg = Color(0xFF080E19);
 const _terminalPanel = Color(0xFF101A2B);
@@ -333,6 +334,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       final desktop = width >= 1050;
       final tablet = width >= 760 && width < 1050;
       return Column(children: [
+        const IndexTicker(),
         _terminalHeader(compact),
         Expanded(child: desktop
           ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
