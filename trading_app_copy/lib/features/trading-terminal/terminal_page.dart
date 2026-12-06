@@ -122,6 +122,9 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     return lastLogin.year == now.year && lastLogin.month == now.month && lastLogin.day == now.day;
   }
 
+  List<Map<String, dynamic>> get _childBrokerAccounts =>
+      _groupBrokerAccounts.where((account) => account['groupRole'] != 'MASTER').toList();
+
   int get _connectedCount => _groupBrokerAccounts.where(_isConnected).length;
   String get _selectedGroupName => (_selectedGroup?['name'] ?? 'Select trading group').toString();
 
@@ -387,7 +390,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     selectedSymbol = symbol; selectedExchange = exchange;
   }));
 
-  Widget _chart() => ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId, onOrderSubmitted: () => _activityRefresh.value++);
+  Widget _chart() => ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId, childAccounts: _childBrokerAccounts, onOrderSubmitted: () => _activityRefresh.value++);
   Widget _activity() => ActivityPanel(groupId: selectedGroupId, refreshSignal: _activityRefresh);
 
   Widget _mobileTerminal() => Column(children: [
