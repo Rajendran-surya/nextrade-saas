@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'app_preferences.dart';
 
 class AppTheme {
   static const Color background = Color(0xFF0D1522);
   static const Color surface = Color(0xFF152133);
   static const Color accent = Color(0xFF4C8DFF);
 
-  static ThemeData dark(BuildContext context) => ThemeData(
+  static ThemeData dark(BuildContext context, {AppPreferences? preferences}) {
+    final prefs = preferences ?? AppPreferences.instance;
+    return ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: background,
@@ -19,10 +22,7 @@ class AppTheme {
       outlineVariant: Color(0xFF24344A),
       surfaceTint: Colors.transparent,
     ),
-    textTheme: GoogleFonts.manropeTextTheme(ThemeData.dark().textTheme).apply(
-      bodyColor: const Color(0xFFDCE4EF),
-      displayColor: const Color(0xFFEAF0F8),
-    ),
+    textTheme: _fontTheme(ThemeData.dark().textTheme, prefs, const Color(0xFFDCE4EF), const Color(0xFFEAF0F8)),
     appBarTheme: const AppBarTheme(
       backgroundColor: background, foregroundColor: Color(0xFFE8EEF8),
       elevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent,
@@ -66,7 +66,7 @@ class AppTheme {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       contentTextStyle: const TextStyle(fontSize: 12, color: Color(0xFFE8EEF8)),
     ),
-    visualDensity: VisualDensity.standard,
+    visualDensity: prefs.visualDensity,
     splashFactory: InkSparkle.splashFactory,
     dividerColor: const Color(0xFF1D2A3D),
     dialogTheme: DialogThemeData(backgroundColor: surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
@@ -93,7 +93,11 @@ class AppTheme {
     ),
   );
 
-  static ThemeData light(BuildContext context) => ThemeData(
+  }
+
+  static ThemeData light(BuildContext context, {AppPreferences? preferences}) {
+    final prefs = preferences ?? AppPreferences.instance;
+    return ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
     scaffoldBackgroundColor: const Color(0xFFF6F8FC),
@@ -103,11 +107,7 @@ class AppTheme {
       surface: Colors.white,
       error: Color(0xFFB9384B),
     ),
-    textTheme: GoogleFonts.manropeTextTheme(ThemeData.light().textTheme).apply(
-      bodyColor: const Color(0xFF26364A),
-      displayColor: const Color(0xFF142236),
-      fontFamily: 'Inter',
-    ),
+    textTheme: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF26364A), const Color(0xFF142236)),
     appBarTheme: const AppBarTheme(
       backgroundColor: Color(0xFFF4F7FC), foregroundColor: Color(0xFF18263B),
       elevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent,
@@ -166,4 +166,16 @@ class AppTheme {
       labelStyle: const TextStyle(color: Color(0xFF65748B)),
     ),
   );
+  }
+
+  static TextTheme _fontTheme(TextTheme base, AppPreferences prefs, Color body, Color display) {
+    final selected = switch (prefs.fontFamily) {
+      'Inter' => GoogleFonts.interTextTheme(base),
+      'Roboto' => GoogleFonts.robotoTextTheme(base),
+      'Lato' => GoogleFonts.latoTextTheme(base),
+      'Open Sans' => GoogleFonts.openSansTextTheme(base),
+      _ => GoogleFonts.manropeTextTheme(base),
+    };
+    return selected.apply(bodyColor: body, displayColor: display, fontSizeFactor: prefs.fontScale);
+  }
 }
