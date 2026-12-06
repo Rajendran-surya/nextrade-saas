@@ -107,6 +107,7 @@ class AppTheme {
 
   static ThemeData light(BuildContext context, {AppPreferences? preferences}) {
     final prefs = preferences ?? AppPreferences.instance;
+    final lightText = _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF1D2B40), const Color(0xFF101D30));
     return ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
@@ -127,14 +128,14 @@ class AppTheme {
       outline: Color(0xFFF0F2F6),
       outlineVariant: Color(0xFFF5F6F9),
     ),
-    textTheme: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF1D2B40), const Color(0xFF101D30)).copyWith(
-      bodyLarge: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF1D2B40), const Color(0xFF101D30)).bodyLarge?.copyWith(fontSize: 14, height: 1.4, letterSpacing: 0, fontWeight: FontWeight.w500),
-      bodyMedium: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF1D2B40), const Color(0xFF101D30)).bodyMedium?.copyWith(fontSize: 13, height: 1.4, letterSpacing: 0, fontWeight: FontWeight.w500),
-      bodySmall: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF43536A), const Color(0xFF101D30)).bodySmall?.copyWith(fontSize: 12, height: 1.35, letterSpacing: 0, fontWeight: FontWeight.w500),
-      labelLarge: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF1D2B40), const Color(0xFF101D30)).labelLarge?.copyWith(letterSpacing: 0, fontWeight: FontWeight.w600),
-      labelMedium: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF43536A), const Color(0xFF101D30)).labelMedium?.copyWith(letterSpacing: 0, fontWeight: FontWeight.w600),
-      labelSmall: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF526176), const Color(0xFF101D30)).labelSmall?.copyWith(fontSize: 11, letterSpacing: 0, fontWeight: FontWeight.w600),
-      titleMedium: _fontTheme(ThemeData.light().textTheme, prefs, const Color(0xFF1D2B40), const Color(0xFF101D30)).titleMedium?.copyWith(letterSpacing: -.1, fontWeight: FontWeight.w700),
+    textTheme: lightText.copyWith(
+      bodyLarge: lightText.bodyLarge?.copyWith(fontSize: 14, height: 1.4, letterSpacing: 0, fontWeight: FontWeight.w500),
+      bodyMedium: lightText.bodyMedium?.copyWith(fontSize: 13, height: 1.4, letterSpacing: 0, fontWeight: FontWeight.w500),
+      bodySmall: lightText.bodySmall?.copyWith(fontSize: 12, height: 1.35, letterSpacing: 0, fontWeight: FontWeight.w500, color: const Color(0xFF43536A)),
+      labelLarge: lightText.labelLarge?.copyWith(letterSpacing: 0, fontWeight: FontWeight.w600),
+      labelMedium: lightText.labelMedium?.copyWith(letterSpacing: 0, fontWeight: FontWeight.w600, color: const Color(0xFF43536A)),
+      labelSmall: lightText.labelSmall?.copyWith(fontSize: 11, letterSpacing: 0, fontWeight: FontWeight.w600, color: const Color(0xFF526176)),
+      titleMedium: lightText.titleMedium?.copyWith(letterSpacing: -.1, fontWeight: FontWeight.w700),
     ),
     hintColor: const Color(0xFF526176),
     appBarTheme: const AppBarTheme(
