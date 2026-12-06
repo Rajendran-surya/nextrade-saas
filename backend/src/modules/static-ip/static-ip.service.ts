@@ -151,6 +151,9 @@ export class StaticIpService {
     if (account.staticIpServer) {
       throw new ConflictException('This broker account already has a Square Brothers VPS assigned');
     }
+    if (account.staticIp && account.staticIp !== server.publicIpv4) {
+      throw new ConflictException('This broker account already has a different static IP saved. Remove or update that IP before assigning this VPS.');
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const assigned = await tx.staticIpServers.update({
