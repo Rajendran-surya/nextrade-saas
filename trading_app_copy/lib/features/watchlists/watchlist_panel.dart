@@ -16,7 +16,7 @@ class WatchlistPanel extends StatefulWidget {
 class _WatchlistPanelState extends State<WatchlistPanel> {
   bool _loading = true;
   String? _error;
-  String? _watchlistName;\n  String? _watchlistId;\n  List<Map<String, dynamic>> _instrumentResults = [];\n  bool _searchingInstruments = false;\n  Timer? _searchTimer;
+  String? _watchlistName;\n  String? _watchlistId;\n  List<Map<String, dynamic>> _instrumentResults = [];\n  bool _searchingInstruments = false;\n  Map<String, dynamic>? _editingSymbol;\n  Timer? _searchTimer;
   List<Map<String, dynamic>> _symbols = [];
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -146,7 +146,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
       if (editing == null) {
         await TradingService().addWatchlistSymbol(_watchlistId!, {'instrumentId': instrumentId});
       } else {
-        await TradingService().updateWatchlistSymbol(_watchlistId!, editing['id'].toString(), {'instrumentId': instrumentId});
+        await TradingService().updateWatchlistSymbol(_watchlistId!, target['id'].toString(), {'instrumentId': instrumentId});
       }
       if (!mounted) return;
       _searchController.clear();
@@ -217,7 +217,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
               dense: true, title: Text(symbol, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text('${instrument['exchange'] ?? ''} · ${instrument['name'] ?? ''}'),
               trailing: IconButton(
-                tooltip: 'Add symbol', icon: const Icon(Icons.add_circle_outline),
+                tooltip: _editingSymbol == null ? 'Add symbol' : 'Replace selected symbol', icon: Icon(_editingSymbol == null ? Icons.add_circle_outline : Icons.swap_horiz),
                 onPressed: () => _saveInstrument(instrument),
               ),
             );
