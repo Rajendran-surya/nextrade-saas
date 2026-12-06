@@ -115,9 +115,36 @@ class AuthNotifier extends Notifier<AuthState> {
       );
       return true;
     } on DioException catch (e) {
-      state = AuthState(error: e.response?.data is Map
-          ? (e.response?.data['message']?.toString() ?? 'Login failed')
-          : (e.message ?? 'Login failed'));
+      final body = e.response?.data;
+      String? serverMessage;
+      if (body is Map) {
+        final error = body['error'];
+        if (error is Map && error['message'] != null) {
+          final message = error['message'];
+          serverMessage = message is List ? message.join(' · ') : message.toString();
+        } else if (body['message'] != null) {
+          final message = body['message'];
+          serverMessage = message is List ? message.join(' · ') : message.toString();
+        } else if (error is String && error.trim().isNotEmpty) {
+          serverMessage = error;
+        }
+      } else if (body is String && body.trim().isNotEmpty) {
+        serverMessage = body;
+      }
+      final status = e.response?.statusCode;
+      final detail = serverMessage?.trim();
+      final message = detail != null && detail.isNotEmpty
+          ? detail
+          : status == 401
+              ? 'Invalid email, password, or inactive account. Check your credentials and workspace.'
+              : status == 403
+                  ? 'Your account does not have permission to sign in to this workspace.'
+                  : status == 404
+                      ? 'Login service or workspace was not found. Check the API URL and workspace name.'
+                      : status != null
+                          ? 'Sign-in failed (HTTP ' + status.toString() + '). ' + (e.message ?? 'Please try again.')
+                          : 'Cannot reach the NexTrade server. Check your connection and API server.';
+      state = AuthState(error: message);
       return false;
     } catch (e) {
       state = AuthState(error: e.toString());
