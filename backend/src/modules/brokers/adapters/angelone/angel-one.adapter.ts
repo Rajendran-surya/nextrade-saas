@@ -303,8 +303,12 @@ export class AngelOneAdapter implements BrokerAdapter {
     };
   }
   async cancelOrder(session: BrokerSession, orderId: string): Promise<BrokerOrderAck> {
-    const d = await this.request('/rest/secure/angelbroking/order/v1/cancelOrder', session, (session.raw as any).apiKey, 'POST', { variety: 'NORMAL', orderid: orderId });
-    return { brokerOrderId: orderId, status: 'CANCEL_REQUESTED', raw: d };
+    const response: any = await this.request('/rest/secure/angelbroking/order/v1/cancelOrder', session, (session.raw as any).apiKey, 'POST', { variety: 'NORMAL', orderid: orderId }, true);
+    return {
+      brokerOrderId: orderId, status: 'CANCEL_REQUESTED',
+      message: response?.brokerPayload?.message ?? 'Angel One returned a successful cancel response. Verify the final order status in the broker Order Book.',
+      raw: { httpStatus: response?.httpStatus ?? null, brokerResponse: response?.brokerPayload ?? null, brokerData: response?.data ?? null, orderBookVerified: false },
+    };
   }
   async getOrderStatus(session: BrokerSession, orderId: string): Promise<BrokerOrderStatus> {
     const orders = await this.getOrders(session);
