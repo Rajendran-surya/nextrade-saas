@@ -65,41 +65,56 @@ class _StaticIpPageState extends State<StaticIpPage> {
   }
 
   Future<void> _createRequest(Map<String, dynamic> plan) async {
+    final phone = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirm VPS checkout'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(plan['name']?.toString() ?? 'E2E VPS', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text('First month total: ₹${plan['firstMonthTotal'] ?? '—'} including GST and reserved IPv4', style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 14),
+            TextField(
+              controller: phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Mobile number with country code', hintText: '+919876543210'),
+            ),
+            const SizedBox(height: 8),
+            const Text('Payment is collected by Razorpay. VPS creation starts only after Razorpay confirms the payment on the server.', style: TextStyle(color: _muted, fontSize: 11)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continue to payment')),
+        ],
+      ),
+    );
+    if (accepted != true) { phone.dispose(); return; }
     try {
       final response = await ApiClient.instance.post(
         '/api/v1/static-ip/purchase-requests',
-        data: {'planCode': plan['code']},
+        data: {'planCode': plan['code'], 'phone': phone.text.trim()},
       );
       final result = _unwrap(response.data);
-      final checkout = result is Map
-          ? (result['checkoutUrl']?.toString() ?? _catalog['checkoutUrl']?.toString())
-          : _catalog['checkoutUrl']?.toString();
+      final checkout = result is Map ? result['checkoutUrl']?.toString() : null;
       await _load();
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Purchase request created'),
-          content: const Text(
-            'NexTrade has recorded this plan selection. No payment has been made. Complete the purchase on Square Brothers, then return here to register the VPS IPv4.',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Later')),
-            FilledButton.icon(
-              onPressed: checkout == null ? null : () async {
-                final uri = Uri.parse(checkout);
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              },
-              icon: const Icon(Icons.open_in_new, size: 16),
-              label: const Text('Open Square Brothers'),
-            ),
-          ],
-        ),
-      );
+      if (checkout == null || checkout.isEmpty) {
+        _showMessage('Razorpay did not return a checkout link. No payment was started.', isError: true);
+        return;
+      }
+      final opened = await launchUrl(Uri.parse(checkout), mode: LaunchMode.externalApplication);
+      if (!opened) _showMessage('Unable to open Razorpay checkout. No payment was completed.', isError: true);
+      else _showMessage('Razorpay checkout opened. Return to NexTrade after payment and refresh the server inventory.');
     } on DioException catch (e) {
       _showMessage(_errorMessage(e), isError: true);
     } catch (e) {
       _showMessage(e.toString(), isError: true);
+    } finally {
+      phone.dispose();
     }
   }
 
@@ -122,7 +137,7 @@ class _StaticIpPageState extends State<StaticIpPage> {
                 validator: (v) => v == null || !RegExp(r'^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$').hasMatch(v.trim()) ? 'Enter a valid IPv4 address' : null,
               ),
               const SizedBox(height: 12),
-              TextFormField(controller: order, decoration: const InputDecoration(labelText: 'Square Brothers order / invoice reference (optional)')),
+              TextFormField(controller: order, decoration: const InputDecoration(labelText: 'E2E Networks order / invoice reference (optional)')),
               const SizedBox(height: 12),
               const Text('Only register the IP after Square Brothers has provisioned your VPS.', style: TextStyle(color: _muted, fontSize: 11)),
             ]),
@@ -291,14 +306,14 @@ class _StaticIpPageState extends State<StaticIpPage> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Server & Static IP', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 24, fontWeight: FontWeight.w900)),
               const SizedBox(height: 5),
-              Text('Square Brothers VPS inventory and broker IP assignment', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+              Text('E2E Networks VPS provisioning and dedicated broker egress', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
             ])),
             IconButton(onPressed: _load, tooltip: 'Refresh', icon: const Icon(Icons.refresh)),
           ]),
           const SizedBox(height: 18),
           _infoBanner(context),
           const SizedBox(height: 22),
-          _sectionTitle(context, 'SQUARE BROTHERS VPS PLANS', 'One dedicated IPv4 is advertised with each VPS'),
+          _sectionTitle(context, 'E2E NETWORKS VPS PLANS', 'One dedicated IPv4 is advertised with each VPS'),
           const SizedBox(height: 12),
           if (_loading && plans.isEmpty) const LinearProgressIndicator(minHeight: 2),
           if (_error != null) _errorBanner(context, _error!),
@@ -346,7 +361,7 @@ class _StaticIpPageState extends State<StaticIpPage> {
       const Icon(Icons.info_outline, color: _gold, size: 20),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Purchase is manual; provider API is not available', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800, fontSize: 13)),
+        Text('Secure checkout and provider provisioning', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800, fontSize: 13)),
         const SizedBox(height: 4),
         Text('NexTrade creates an inventory request and opens Square Brothers checkout. You pay Square Brothers directly. The app only marks a server provisioned after you enter its real public IPv4.', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
       ])),
@@ -362,8 +377,8 @@ class _StaticIpPageState extends State<StaticIpPage> {
   ]);
 
   Widget _planCard(BuildContext context, Map<String, dynamic> plan) {
-    final price = num.tryParse(plan['monthlyPrice']?.toString() ?? '') ?? 0;
-    final gst = num.tryParse(plan['monthlyPriceWithGst']?.toString() ?? '') ?? price * 1.18;
+    final price = num.tryParse(plan['subtotal']?.toString() ?? '') ?? 0;
+    final gst = num.tryParse(plan['firstMonthTotal']?.toString() ?? '') ?? price * 1.18;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: Theme.of(context).dividerColor)),
@@ -377,11 +392,11 @@ class _StaticIpPageState extends State<StaticIpPage> {
           Text(_money(price), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 25, fontWeight: FontWeight.w900)),
           Padding(padding: const EdgeInsets.only(bottom: 4, left: 4), child: Text('/month', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 10))),
         ]),
-        Text('${_money(gst)} / month including 18% GST', style: const TextStyle(color: _muted, fontSize: 10)),
+        Text('${_money(gst)} first month incl. GST', style: const TextStyle(color: _muted, fontSize: 10)),
         const SizedBox(height: 12),
         _specLine(context, '${plan['vcpu']} vCPU', '${plan['ramGb']} GB RAM'),
         _specLine(context, '${plan['storageGb']} GB NVMe', '${plan['bandwidthTb']} TB bandwidth'),
-        _specLine(context, '1 dedicated IPv4', 'India location'),
+        _specLine(context, '1 reserved IPv4', '${plan['region'] ?? 'India'}'),
         const Spacer(),
         SizedBox(width: double.infinity, child: FilledButton(
           onPressed: () => _createRequest(plan),
