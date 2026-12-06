@@ -48,41 +48,114 @@ export class ExecutionsService {
   async getLiveGroupActivity(groupId: string, tenantId: string) {
     const group: any = await this.prisma.tradingGroups.findFirst({
       where: { id: groupId, tenantId, deletedAt: null },
-      include: { groupAccounts: { where: { isEnabled: true, isMaster: false }, include: { brokerAccount: { include: { broker: true } } } } },
+      include: {
+        masterAccount: { include: { broker: true } },
+        groupAccounts: { where: { isEnabled: true, isMaster: false }, include: { brokerAccount: { include: { broker: true } } } },
+      },
     });
     if (!group) throw new NotFoundException('Trading group not found');
-    const accounts = group.groupAccounts.map((link: any) => link.brokerAccount);
-    const active = accounts.filter((account: any) => account.authStatus === 'AUTHENTICATED' && account.connectionStatus === 'CONNECTED' && account.accountStatus === 'ACTIVE');
+
+    // The master account is a separate relation, not a groupAccounts child.
+    // Include it once for portfolio visibility while preserving child execution semantics.
+    const byId = new Map<string, any>();
+    if (group.masterAccount) byId.set(group.masterAccount.id, group.masterAccount);
+    for (const link of group.groupAccounts) byId.set(link.brokerAccount.id, link.brokerAccount);
+    const accounts = Array.from(byId.values());
+    const active = accounts.filter((account: any) =>
+      account.authStatus === 'AUTHENTICATED' &&
+      account.connectionStatus === 'CONNECTED' &&
+      account.accountStatus === 'ACTIVE',
+    );
+
     const results = await Promise.all(active.map(async (account: any) => {
       try {
         const live = await this.brokerAccounts.getLiveSession(account.id, tenantId);
         const responses = await Promise.allSettled([
-          live.adapter.getOrders(live.session), live.adapter.getPositions(live.session),
-          live.adapter.getHoldings(live.session), live.adapter.getTrades(live.session),
+          live.adapter.getOrders(live.session),
+          live.adapter.getPositions(live.session),
+          live.adapter.getHoldings(live.session),
+          live.adapter.getTrades(live.session),
           live.adapter.getFunds(live.session),
         ]);
-        const value = (index: number): any => responses[index].status === 'fulfilled' ? (responses[index] as PromiseFulfilledResult<any>).value : [];
+        const value = (index: number): any =>
+          responses[index].status === 'fulfilled'
+            ? (responses[index] as PromiseFulfilledResult<any>).value
+            : [];
         const orders = value(0) as any[];
         const positions = value(1) as any[];
         const holdings = value(2) as any[];
-        const trades = value(3) as any[];
-        const funds = responses[4].status === 'fulfilled' ? (responses[4] as PromiseFulfilledResult<any>).value : null;
-        const annotate = (rows: any[]) => rows.map((row) => ({ ...row, accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code }));
-        const apiErrors = responses.flatMap((response, index) => response.status === 'rejected' ? [{ api: ['orders','positions','holdings','trades','funds'][index], message: String(response.reason?.message ?? 'Broker API failed') }] : []);
-        return { accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code, connected: true, orders: annotate(orders), positions: annotate(positions), holdings: annotate(holdings), trades: annotate(trades), funds, apiErrors };
+        const trades = (value(3) as any[]).sort((a, b) =>
+          new Date(a.tradedAt ?? 0).getTime() - new Date(b.tradedAt ?? 0).getTime(),
+        );
+        const funds = responses[4].status === 'fulfilled'
+          ? (responses[4] as PromiseFulfilledResult<any>).value
+          : null;
+        const annotate = (rows: any[]) => rows.map((row) => ({
+          ...row, accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code,
+        }));
+        const apiErrors = responses.flatMap((response, index) =>
+          response.status === 'rejected'
+            ? [{ api: ['orders', 'positions', 'holdings', 'trades', 'funds'][index], message: String((response as PromiseRejectedResult).reason?.message ?? 'Broker API failed') }]
+            : [],
+        );
+
+        // Realized P&L is calculated from executed broker trades, not submitted orders.
+        const books = new Map<string, { quantity: number; averagePrice: number }>();
+        let realizedPnl = 0;
+        for (const trade of trades) {
+          const key = `${trade.exchange}:${trade.symbol}`;
+          const book = books.get(key) ?? { quantity: 0, averagePrice: 0 };
+          const qty = Number(trade.quantity ?? 0);
+          const price = Number(trade.price ?? 0);
+          if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price)) continue;
+          if (String(trade.transactionType).toUpperCase() === 'BUY') {
+            const total = book.quantity * book.averagePrice + qty * price;
+            book.quantity += qty;
+            book.averagePrice = book.quantity > 0 ? total / book.quantity : 0;
+          } else if (String(trade.transactionType).toUpperCase() === 'SELL') {
+            const closed = Math.min(qty, book.quantity);
+            realizedPnl += (price - book.averagePrice) * closed;
+            book.quantity -= closed;
+            if (book.quantity === 0) book.averagePrice = 0;
+          }
+          books.set(key, book);
+        }
+        return {
+          accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code,
+          accountRole: account.id === group.masterAccountId ? 'MASTER' : 'CHILD',
+          connected: true, orders: annotate(orders), positions: annotate(positions),
+          holdings: annotate(holdings), trades: annotate(trades), funds, realizedPnl, apiErrors,
+        };
       } catch (error: any) {
-        return { accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code, connected: false, error: error?.message ?? 'Broker request failed', orders: [], positions: [], holdings: [], trades: [], funds: null };
+        return {
+          accountId: account.id, accountName: account.accountName, brokerCode: account.broker.code,
+          accountRole: account.id === group.masterAccountId ? 'MASTER' : 'CHILD',
+          connected: false, error: error?.message ?? 'Broker request failed',
+          orders: [], positions: [], holdings: [], trades: [], funds: null, realizedPnl: 0, apiErrors: [],
+        };
       }
     }));
+
     return {
-      groupId, mode: 'LIVE',
-      accounts: results,
-      disconnectedAccounts: accounts.filter((account: any) => !active.some((item: any) => item.id === account.id)).map((account: any) => ({ id: account.id, accountName: account.accountName, status: account.connectionStatus })),
+      groupId, mode: 'LIVE', accounts: results,
+      disconnectedAccounts: accounts
+        .filter((account: any) => !active.some((item: any) => item.id === account.id))
+        .map((account: any) => ({
+          id: account.id, accountName: account.accountName,
+          accountRole: account.id === group.masterAccountId ? 'MASTER' : 'CHILD',
+          status: account.connectionStatus, authStatus: account.authStatus,
+        })),
       orders: results.flatMap((r: any) => r.orders),
       positions: results.flatMap((r: any) => r.positions),
       holdings: results.flatMap((r: any) => r.holdings),
       trades: results.flatMap((r: any) => r.trades),
-      funds: results.filter((r: any) => r.funds).map((r: any) => ({ accountId: r.accountId, accountName: r.accountName, ...r.funds })),
+      funds: results.filter((r: any) => r.funds).map((r: any) => ({
+        accountId: r.accountId, accountName: r.accountName, ...r.funds,
+      })),
+      realizedPnl: results.reduce((sum: number, r: any) => sum + Number(r.realizedPnl ?? 0), 0),
+      apiErrors: results.flatMap((r: any) => r.apiErrors.map((e: any) => ({
+        accountName: r.accountName, accountId: r.accountId, ...e,
+      }))),
     };
   }
 
