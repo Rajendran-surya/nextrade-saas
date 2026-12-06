@@ -85,7 +85,9 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   }
 
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+    // Keep already-rendered symbols and their last prices visible during refresh.
+    // Only use the full-screen loader on the very first empty load.
+    setState(() { _loading = _symbols.isEmpty; _error = null; });
     try {
       final response = await ApiClient.instance.get('/api/v1/watchlists');
       final data = _unwrap(response.data);
