@@ -103,7 +103,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     if (children is List) {
       for (final link in children.whereType<Map>()) {
         final account = link['brokerAccount'];
-        if (account is Map) result.add({...Map<String, dynamic>.from(account), 'groupRole': link['isMaster'] == true ? 'MASTER' : 'CHILD'});
+        if (account is Map) result.add({...Map<String, dynamic>.from(account), 'groupRole': link['isMaster'] == true ? 'MASTER' : 'CHILD', 'groupEnabled': link['isEnabled'] == true});
       }
     }
     return result;
@@ -123,7 +123,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   }
 
   List<Map<String, dynamic>> get _childBrokerAccounts =>
-      _groupBrokerAccounts.where((account) => account['groupRole'] != 'MASTER').toList();
+      _groupBrokerAccounts.where((account) => account['groupRole'] != 'MASTER' && account['groupEnabled'] == true).toList();
 
   int get _connectedCount => _groupBrokerAccounts.where(_isConnected).length;
   String get _selectedGroupName => (_selectedGroup?['name'] ?? 'Select trading group').toString();
