@@ -46,6 +46,12 @@ export class WatchlistsController {
     return this.service.addSymbol(id, body.instrumentId, user.tenantId);
   }
 
+  @Patch(':id/symbols/:watchlistSymbolId')
+  @Permissions('watchlists:update')
+  updateSymbol(@Param('id') id: string, @Param('watchlistSymbolId') watchlistSymbolId: string, @Body() body: { instrumentId: string }, @CurrentUser() user: any) {
+    return this.service.updateSymbol(id, watchlistSymbolId, body.instrumentId, user.tenantId);
+  }
+
   @Delete('symbols/:watchlistSymbolId')
   @Permissions('watchlists:update')
   removeSymbol(@Param('watchlistSymbolId') watchlistSymbolId: string, @CurrentUser() user: any) {
