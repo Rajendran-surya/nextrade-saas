@@ -47,7 +47,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     if (value is Map && value.containsKey('data')) return _unwrap(value['data']);
     return value;
   }
-  List<dynamic> _list(dynamic value) => value is List ? value : <dynamic>[];
+  List<dynamic> _list(dynamic value) => value is List ? value : value is Map && value['items'] is List ? value['items'] as List : <dynamic>[];
 
   Future<(dynamic, String?)> _safeGet(String path, {Map<String, dynamic>? query}) async {
     try {
