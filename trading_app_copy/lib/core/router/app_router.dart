@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/authentication/login_page.dart';
 import '../../features/dashboard/app_shell.dart';
@@ -11,7 +12,7 @@ class AppRouter {
   }) => GoRouter(
     initialLocation: '/loading',
     refreshListenable: refreshListenable,
-    debugLogDiagnostics: true,
+    debugLogDiagnostics: kDebugMode,
     redirect: (context, state) {
       if (isInitializing()) {
         return state.matchedLocation == '/loading' ? null : '/loading';
