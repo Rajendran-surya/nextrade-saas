@@ -147,7 +147,7 @@ class AppTheme {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       contentTextStyle: const TextStyle(fontSize: 12, color: Colors.white),
     ),
-    visualDensity: VisualDensity.standard,
+    visualDensity: prefs.visualDensity,
     splashFactory: InkSparkle.splashFactory,
     cardTheme: CardThemeData(
       color: Colors.white,
