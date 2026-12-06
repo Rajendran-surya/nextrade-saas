@@ -52,11 +52,20 @@ export class AngelOneAdapter implements BrokerAdapter {
       clientcode: clientId, password: pin, totp,
     });
     if (!data?.jwtToken || !data?.feedToken) throw new UnauthorizedException('Angel One login did not return a valid trading session');
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(now);
+    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
+    const sessionExpiresAt = new Date(
+      Date.UTC(Number(part('year')), Number(part('month')) - 1, Number(part('day'))) -
+      (5.5 * 60 * 60 * 1000) + 24 * 60 * 60 * 1000,
+    );
     return {
       accessToken: data.jwtToken,
       refreshToken: data.refreshToken,
       clientId,
-      expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000),
+      expiresAt: sessionExpiresAt,
       raw: { feedToken: data.feedToken, apiKey },
     };
   }
