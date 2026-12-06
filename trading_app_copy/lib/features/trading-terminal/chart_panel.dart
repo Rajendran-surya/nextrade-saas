@@ -10,7 +10,8 @@ class ChartPanel extends StatefulWidget {
   final String exchange;
   final bool canTrade;
   final String? groupId;
-  const ChartPanel({super.key, required this.symbol, required this.exchange, this.canTrade = false, this.groupId});
+  final VoidCallback? onOrderSubmitted;
+  const ChartPanel({super.key, required this.symbol, required this.exchange, this.canTrade = false, this.groupId, this.onOrderSubmitted});
   @override
   State<ChartPanel> createState() => _ChartPanelState();
 }
@@ -124,7 +125,10 @@ class _ChartPanelState extends State<ChartPanel> {
         ),
       )),
     );
-    if (submitted == true) await _showOrderSuccess();
+    if (submitted == true) {
+      widget.onOrderSubmitted?.call();
+      await _showOrderSuccess();
+    }
   }
 
   @override
