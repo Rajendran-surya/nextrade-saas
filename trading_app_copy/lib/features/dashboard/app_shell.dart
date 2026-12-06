@@ -8,6 +8,7 @@ import '../broker-accounts/broker_account_list_page.dart';
 import '../../core/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/theme/theme_mode_controller.dart';
 
 const _bg = Color(0xFF080D18);
 const _panel = Color(0xFF111A2B);
@@ -59,11 +60,52 @@ class _AppShellState extends ConsumerState<AppShell> {
       body: Row(children: [
         if (wide) AnimatedContainer(duration: const Duration(milliseconds: 180), width: _collapsed ? 78 : 252, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
         Expanded(child: Column(children: [
-          _topbar(wide, auth.name ?? 'Trader'),
+          _topbar(wide, auth.name ?? 'Trader', auth.user is Map ? auth.user['profileImageUrl']?.toString() : null),
           Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : (_active == 'Broker accounts' || _active == 'Broker login') ? const BrokerAccountListPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
         ])),
       ]),
     );
+  }
+
+  Future<void> _editProfile() async {
+    final auth = ref.read(authProvider);
+    final user = auth.user is Map ? Map<String, dynamic>.from(auth.user as Map) : <String, dynamic>{};
+    final first = TextEditingController(text: user['firstName']?.toString() ?? auth.name?.split(' ').first ?? '');
+    final last = TextEditingController(text: user['lastName']?.toString() ?? '');
+    final image = TextEditingController(text: user['profileImageUrl']?.toString() ?? '');
+    final key = GlobalKey<FormState>();
+    final save = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Profile settings'),
+      content: SizedBox(width: 420, child: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextFormField(controller: first, decoration: const InputDecoration(labelText: 'First name'), validator: (v) => v == null || v.trim().isEmpty ? 'First name is required' : null),
+        const SizedBox(height: 10),
+        TextFormField(controller: last, decoration: const InputDecoration(labelText: 'Last name')),
+        const SizedBox(height: 10),
+        TextFormField(controller: image, decoration: const InputDecoration(labelText: 'Profile image HTTPS URL', helperText: 'Paste a publicly accessible image URL'), keyboardType: TextInputType.url,
+          validator: (v) => v != null && v.trim().isNotEmpty && !v.trim().startsWith('https://') ? 'Use a secure HTTPS image URL' : null),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Save profile')),
+      ],
+    ));
+    if (save == true) {
+      try {
+        final response = await ApiClient.instance.patch('/api/v1/users/me/profile', data: {
+          'firstName': first.text.trim(), 'lastName': last.text.trim(), 'profileImageUrl': image.text.trim(),
+        });
+        final raw = response.data is Map ? response.data['data'] : null;
+        if (raw is Map) ref.read(authProvider.notifier).applyProfile(Map<String, dynamic>.from(raw));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated')));
+      } on DioException catch (e) {
+        final body = e.response?.data;
+        final message = body is Map ? body['message']?.toString() ?? e.message ?? 'Profile update failed' : e.message ?? 'Profile update failed';
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+    first.dispose(); last.dispose(); image.dispose();
   }
 
   Widget _sidebar(String name, String email, UserRole? role) {
@@ -111,13 +153,37 @@ class _AppShellState extends ConsumerState<AppShell> {
     )));
   }
 
-  Widget _topbar(bool wide, String name) => Container(height: 72, padding: const EdgeInsets.symmetric(horizontal: 24), decoration: const BoxDecoration(color: _bg, border: Border(bottom: BorderSide(color: _line))), child: Row(children: [
-    if (!wide) Builder(builder: (context) => IconButton(onPressed: () => Scaffold.of(context).openDrawer(), icon: const Icon(Icons.menu, color: Colors.white))) else IconButton(onPressed: () => setState(() => _collapsed = !_collapsed), icon: const Icon(Icons.menu_open_rounded, color: _muted)),
-    const SizedBox(width: 8), Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_active, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)), const Text('ALGORITHMIC TRADING WORKSPACE', style: TextStyle(color: _muted, fontSize: 9, letterSpacing: 1.3))])),
-    Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: _green.withOpacity(.1), borderRadius: BorderRadius.circular(20), border: Border.all(color: _green.withOpacity(.25))), child: const Row(children: [Icon(Icons.circle, color: _green, size: 7), SizedBox(width: 7), Text('TRADING WORKSPACE', style: TextStyle(color: _green, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .8))])),
-    const SizedBox(width: 14), IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded, color: _muted)),
-    const SizedBox(width: 8), CircleAvatar(radius: 16, backgroundColor: _panel2, child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: const TextStyle(color: _gold, fontSize: 12))),
-  ]));
+  Widget _topbar(bool wide, String name, String? avatarUrl) => Container(
+    height: 72,
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    decoration: BoxDecoration(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
+    ),
+    child: Row(children: [
+      if (!wide)
+        Builder(builder: (context) => IconButton(onPressed: () => Scaffold.of(context).openDrawer(), icon: const Icon(Icons.menu)))
+      else
+        IconButton(onPressed: () => setState(() => _collapsed = !_collapsed), icon: const Icon(Icons.menu_open_rounded)),
+      const SizedBox(width: 8),
+      Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_active, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17, fontWeight: FontWeight.w800)),
+        Text('ALGORITHMIC TRADING WORKSPACE', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 9, letterSpacing: 1.3)),
+      ])),
+      IconButton(
+        tooltip: themeModeController.value == ThemeMode.dark ? 'Switch to light mode' : 'Switch to dark mode',
+        onPressed: () => themeModeController.toggle(),
+        icon: Icon(themeModeController.value == ThemeMode.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
+      ),
+      IconButton(tooltip: 'Profile settings', onPressed: _editProfile, icon: const Icon(Icons.manage_accounts_outlined)),
+      CircleAvatar(
+        radius: 17,
+        backgroundColor: _panel2,
+        foregroundImage: avatarUrl != null && avatarUrl.startsWith('https://') ? NetworkImage(avatarUrl) : null,
+        child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: const TextStyle(color: _gold, fontSize: 12)),
+      ),
+    ]),
+  );
 }
 
 class OverviewPage extends StatefulWidget { final ValueChanged<String>? onNavigate; const OverviewPage({super.key, this.onNavigate}); @override State<OverviewPage> createState() => _OverviewPageState(); }
