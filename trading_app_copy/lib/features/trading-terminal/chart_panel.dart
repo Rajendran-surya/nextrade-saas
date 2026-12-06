@@ -192,7 +192,6 @@ class _ChartPanelState extends State<ChartPanel> {
         ),
         const SizedBox(height: 12),
         LayoutBuilder(builder: (context, constraints) {
-          final tight = constraints.maxWidth < 430;
           return Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
