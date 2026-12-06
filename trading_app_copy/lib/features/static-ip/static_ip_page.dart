@@ -363,7 +363,7 @@ class _StaticIpPageState extends State<StaticIpPage> {
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Secure checkout and provider provisioning', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800, fontSize: 13)),
         const SizedBox(height: 4),
-        Text('NexTrade creates an inventory request and opens Square Brothers checkout. You pay Square Brothers directly. The app only marks a server provisioned after you enter its real public IPv4.', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
+        Text('Pay through Razorpay in NexTrade. After server-side payment verification, NexTrade requests a VPS and reserved IPv4 from E2E Networks. Broker traffic remains blocked until the dedicated gateway is separately configured and verified.', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
       ])),
     ]),
   );
@@ -441,7 +441,7 @@ class _StaticIpPageState extends State<StaticIpPage> {
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: Text('Egress route: ${_statusLabel(server['routeStatus']?.toString() ?? 'NOT_CONFIGURED')}', style: const TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w700))),
-          if (status == 'AWAITING_PURCHASE')
+          if (status == 'AWAITING_PAYMENT')
             TextButton(onPressed: () => _registerProvision(server), child: const Text('Register VPS')),
           if (status == 'PROVISIONED')
             FilledButton.tonal(onPressed: () => _verifyIp(server), child: const Text('Verify IPv4')),
@@ -474,9 +474,9 @@ class _StaticIpPageState extends State<StaticIpPage> {
     child: Column(children: [
       Icon(Icons.cloud_outlined, size: 30, color: Theme.of(context).hintColor),
       const SizedBox(height: 8),
-      Text('No VPS purchase requests yet', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
+      Text('No VPS purchases yet', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
       const SizedBox(height: 4),
-      Text('Select a Square Brothers plan above to start your static IP inventory.', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 10), textAlign: TextAlign.center),
+      Text('Select an E2E Networks plan above to start your VPS purchase.', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 10), textAlign: TextAlign.center),
     ]),
   );
 
