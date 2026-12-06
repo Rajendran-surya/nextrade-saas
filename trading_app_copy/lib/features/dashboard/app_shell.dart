@@ -56,6 +56,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             name: (config['appName'] ?? 'NexTrade').toString(),
             whatsapp: (config['whatsappNumber'] ?? '').toString(),
             logo: config['logoBase64']?.toString(),
+            clearLogo: config['logoBase64'] == null,
           );
         }
         break;
