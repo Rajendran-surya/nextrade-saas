@@ -53,10 +53,9 @@ export class StaticIpController {
   @Permissions('broker-accounts:update')
   verifyIp(
     @Param('id') id: string,
-    @Body() body: { observedIpv4: string },
     @CurrentUser() user: any,
   ) {
-    return this.service.verifyServerIp(id, user.tenantId, body?.observedIpv4);
+    return this.service.verifyServerIp(id, user.tenantId);
   }
 
   @Post('servers/:id/assign')
