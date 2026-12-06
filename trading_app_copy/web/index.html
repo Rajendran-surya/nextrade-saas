@@ -15,11 +15,11 @@
   <title>NexTrade | Multi-Broker Trading</title>
   <link rel="manifest" href="manifest.json">
   <script>
-    // Flutter web SharedPreferences stores these values in localStorage.
-    // Keep the browser tab title and favicon in sync with Platform Settings.
+    // Flutter web SharedPreferences persists application name and the separately
+    // uploaded favicon. The application logo is intentionally not used as favicon.
     (function () {
       var lastName = '';
-      var lastLogo = '';
+      var lastFavicon = null;
       function readPreference(suffix) {
         try {
           for (var i = 0; i < localStorage.length; i++) {
@@ -33,37 +33,36 @@
       }
       function syncBranding() {
         var name = readPreference('nextrade_brand_name').trim();
-        var logo = readPreference('nextrade_logo_base64').trim();
+        var faviconData = readPreference('nextrade_favicon_base64').trim();
         if (name && name !== lastName) {
           document.title = name + ' | Multi-Broker Trading';
           var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
           if (appleTitle) appleTitle.setAttribute('content', name);
           lastName = name;
         }
-        if (!logo && lastLogo) {
-          var defaultFavicon = document.getElementById('nextrade-favicon');
-          if (defaultFavicon) {
-            defaultFavicon.setAttribute('type', 'image/svg+xml');
-            defaultFavicon.setAttribute('href', 'favicon.svg');
-          }
-          var defaultAppleIcon = document.querySelector('link[rel="apple-touch-icon"]');
-          if (defaultAppleIcon) defaultAppleIcon.setAttribute('href', 'icons/Icon-192.png');
-          lastLogo = '';
-        } else if (logo && logo !== lastLogo) {
-          var mime = logo.indexOf('iVBOR') === 0 ? 'image/png'
-            : logo.indexOf('/9j/') === 0 ? 'image/jpeg'
-            : logo.indexOf('UklGR') === 0 ? 'image/webp' : '';
-          if (mime) {
-            var href = 'data:' + mime + ';base64,' + logo;
-            var favicon = document.getElementById('nextrade-favicon');
+        if (faviconData !== lastFavicon) {
+          var favicon = document.getElementById('nextrade-favicon');
+          var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+          if (!faviconData) {
             if (favicon) {
-              favicon.setAttribute('type', mime);
-              favicon.setAttribute('href', href);
+              favicon.setAttribute('type', 'image/svg+xml');
+              favicon.setAttribute('href', 'favicon.svg');
             }
-            var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
-            if (appleIcon) appleIcon.setAttribute('href', href);
-            lastLogo = logo;
+            if (appleIcon) appleIcon.setAttribute('href', 'icons/Icon-192.png');
+          } else {
+            var mime = faviconData.indexOf('iVBOR') === 0 ? 'image/png'
+              : faviconData.indexOf('/9j/') === 0 ? 'image/jpeg'
+              : faviconData.indexOf('UklGR') === 0 ? 'image/webp' : '';
+            if (mime) {
+              var href = 'data:' + mime + ';base64,' + faviconData;
+              if (favicon) {
+                favicon.setAttribute('type', mime);
+                favicon.setAttribute('href', href);
+              }
+              if (appleIcon) appleIcon.setAttribute('href', href);
+            }
           }
+          lastFavicon = faviconData;
         }
       }
       syncBranding();
