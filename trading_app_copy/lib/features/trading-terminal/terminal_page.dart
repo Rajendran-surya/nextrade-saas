@@ -441,10 +441,10 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     color: Theme.of(context).scaffoldBackgroundColor,
     child: LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
-      final compact = width < 1050;
+      final compact = width < 1450;
       return Column(children: [
         _terminalHeader(compact),
-        Expanded(child: width >= 1120
+        Expanded(child: width >= 1760
           ? _workspace(width, constraints.maxHeight - 120)
           : _mobileTerminal()),
       ]);
