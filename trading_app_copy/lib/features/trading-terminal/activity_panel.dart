@@ -75,6 +75,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         _apiErrors = _list(live is Map ? live['apiErrors'] : null);
         _disconnectedAccounts = _list(live is Map ? live['disconnectedAccounts'] : null);
         _loading = false;
+        _error = null;
       });
     } on DioException catch (error) {
       if (mounted) setState(() { _error = _message(error); _loading = false; });
