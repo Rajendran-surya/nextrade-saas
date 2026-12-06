@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color background = Color(0xFF080D18);
-  static const Color surface = Color(0xFF111A2B);
-  static const Color accent = Color(0xFF4D8DFF);
+  static const Color background = Color(0xFF0B1018);
+  static const Color surface = Color(0xFF121A24);
+  static const Color accent = Color(0xFF4C8DFF);
 
   static ThemeData dark(BuildContext context) => ThemeData(
     useMaterial3: true,
@@ -19,6 +19,16 @@ class AppTheme {
       surfaceTint: Colors.transparent,
     ),
     fontFamily: 'Inter',
+    textTheme: ThemeData.light().textTheme.apply(
+      bodyColor: const Color(0xFF26364A),
+      displayColor: const Color(0xFF142236),
+      fontFamily: 'Inter',
+    ),
+    textTheme: ThemeData.dark().textTheme.apply(
+      bodyColor: const Color(0xFFDCE4EF),
+      displayColor: const Color(0xFFEAF0F8),
+      fontFamily: 'Inter',
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: background, foregroundColor: Color(0xFFE8EEF8),
       elevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent,
@@ -65,15 +75,24 @@ class AppTheme {
     visualDensity: VisualDensity.standard,
     splashFactory: InkSparkle.splashFactory,
     dividerColor: const Color(0xFF1D2A3D),
-    dialogTheme: DialogThemeData(backgroundColor: surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-    popupMenuTheme: PopupMenuThemeData(color: surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-    cardTheme: CardThemeData(color: surface, elevation: 0, surfaceTintColor: Colors.transparent, margin: const EdgeInsets.all(6), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+    dialogTheme: DialogThemeData(backgroundColor: surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+    popupMenuTheme: PopupMenuThemeData(color: surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+    cardTheme: CardThemeData(color: surface, elevation: 0, surfaceTintColor: Colors.transparent, margin: const EdgeInsets.all(6), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+    dataTableTheme: DataTableThemeData(
+      headingRowColor: WidgetStatePropertyAll(Color(0xFF182332)),
+      dataRowColor: const WidgetStatePropertyAll(Colors.transparent),
+      dividerThickness: 0.5,
+      horizontalMargin: 12,
+      columnSpacing: 20,
+      headingTextStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .4, color: Color(0xFF9EADC1)),
+      dataTextStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFFDCE4EF)),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: const Color(0xFF172338),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1D2A3D))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1D2A3D))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: accent, width: 1.4)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF263548))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF263548))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: accent, width: 1.2)),
       labelStyle: const TextStyle(color: Color(0xFF91A0B8)),
       hintStyle: const TextStyle(color: Color(0xFF71829B)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
