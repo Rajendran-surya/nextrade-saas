@@ -229,7 +229,18 @@ class _AppShellState extends ConsumerState<AppShell> {
       ])),
       Divider(color: theme.dividerColor, height: 1),
       Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-        CircleAvatar(radius: 17, backgroundColor: cs.surfaceContainerHighest, child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: TextStyle(color: cs.secondary, fontWeight: FontWeight.bold))),
+        CircleAvatar(
+          radius: 17,
+          backgroundColor: cs.surfaceContainerHighest,
+          foregroundImage: ref.read(authProvider).user is Map && (ref.read(authProvider).user as Map)['profileImageUrl'] is String
+              ? ((ref.read(authProvider).user as Map)['profileImageUrl'] as String).startsWith('data:image/')
+                  ? MemoryImage(base64Decode(((ref.read(authProvider).user as Map)['profileImageUrl'] as String).split(',').last))
+                  : ((ref.read(authProvider).user as Map)['profileImageUrl'] as String).startsWith('https://')
+                      ? NetworkImage((ref.read(authProvider).user as Map)['profileImageUrl'] as String)
+                      : null
+              : null,
+          child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: TextStyle(color: cs.secondary, fontWeight: FontWeight.bold)),
+        ),
         if (!_collapsed) ...[
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
