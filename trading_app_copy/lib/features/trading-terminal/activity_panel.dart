@@ -104,37 +104,75 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       child: Text(status.replaceAll('_', ' '), style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.w900)));
   }
 
+  String _display(dynamic value) => value == null || value.toString().isEmpty ? '—' : value.toString();
+  Widget _tableCell(dynamic value, {Color? color, bool bold = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Text(_display(value), maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 10, fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+        color: color ?? Theme.of(context).colorScheme.onSurface)),
+  );
+
   Widget _recordList(List<dynamic> rows, String emptyText) {
     if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null) return Center(child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent, fontSize: 11)));
+    if (_error != null) return Center(child: Text(_error!, textAlign: TextAlign.center,
+      style: const TextStyle(color: Colors.redAccent, fontSize: 11)));
     if (widget.groupId == null) return const Center(child: Text('Select a trading group'));
-    if (rows.isEmpty) return Center(child: Text(emptyText, style: TextStyle(color: Colors.grey.shade600, fontSize: 11)));
+    if (rows.isEmpty) return Center(child: Text(emptyText,
+      style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)));
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(), itemCount: rows.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
-        itemBuilder: (context, index) {
-          final row = rows[index] is Map ? Map<String, dynamic>.from(rows[index]) : <String, dynamic>{'value': rows[index]};
-          final title = row['symbol'] ?? row['tradingsymbol'] ?? row['accountName'] ?? row['brokerOrderId'] ?? row['id'] ?? 'Record';
-          final detail = [
-            if (row['accountName'] != null) row['accountName'],
-            if (row['transactionType'] != null) row['transactionType'],
-            if (row['side'] != null) row['side'],
-            if (row['quantity'] != null) 'Qty ${row['quantity']}',
-            if (row['price'] != null) 'Price ${row['price']}',
-            if (row['ltp'] != null) 'LTP ${row['ltp']}',
-            if (row['status'] != null) row['status'],
-            if (row['exchange'] != null) row['exchange'],
-          ].join(' · ');
-          return ListTile(
-            dense: true,
-            title: Text(title.toString(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-            subtitle: Text(detail.isEmpty ? '—' : detail, style: const TextStyle(fontSize: 10)),
-            trailing: row['status'] != null ? _statusBadge(row['status'].toString()) : row['transactionType'] != null ? _statusBadge(row['transactionType'].toString()) : null,
-          );
-        },
-      ),
+      child: LayoutBuilder(builder: (context, constraints) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: DataTable(
+              horizontalMargin: 10,
+              columnSpacing: 18,
+              headingRowHeight: 34,
+              dataRowMinHeight: 38,
+              dataRowMaxHeight: 48,
+              headingTextStyle: TextStyle(fontSize: 9, fontWeight: FontWeight.w900,
+                letterSpacing: .35, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              columns: const [
+                DataColumn(label: Text('ACCOUNT')),
+                DataColumn(label: Text('SYMBOL')),
+                DataColumn(label: Text('SIDE')),
+                DataColumn(label: Text('QTY'), numeric: true),
+                DataColumn(label: Text('PRICE'), numeric: true),
+                DataColumn(label: Text('FILLED'), numeric: true),
+                DataColumn(label: Text('LTP'), numeric: true),
+                DataColumn(label: Text('P&L'), numeric: true),
+                DataColumn(label: Text('STATUS')),
+                DataColumn(label: Text('TIME')),
+              ],
+              rows: rows.map((raw) {
+                final row = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{'value': raw};
+                final side = (row['transactionType'] ?? row['side'] ?? '').toString().toUpperCase();
+                final sideColor = side == 'BUY' ? Colors.green : side == 'SELL' ? Colors.redAccent : null;
+                final status = (row['status'] ?? row['brokerStatus'] ?? '—').toString();
+                final pnlValue = row['unrealizedPnl'] ?? row['pnl'] ?? row['realizedPnl'];
+                final pnl = pnlValue is num ? pnlValue.toDouble() : double.tryParse(pnlValue?.toString() ?? '');
+                final time = row['placedAt'] ?? row['tradedAt'] ?? row['updatedAt'] ?? row['timestamp'];
+                final timeText = time == null ? '—' : time.toString().replaceFirst('T', ' ').split('.').first;
+                return DataRow(cells: [
+                  DataCell(_tableCell(row['accountName'] ?? row['clientId'], bold: true)),
+                  DataCell(_tableCell(row['symbol'] ?? row['tradingsymbol'] ?? row['tradingSymbol'], bold: true)),
+                  DataCell(_tableCell(side, color: sideColor, bold: true)),
+                  DataCell(_tableCell(row['quantity'])),
+                  DataCell(_tableCell(row['averagePrice'] ?? row['price'])),
+                  DataCell(_tableCell(row['filledQuantity'] ?? row['filledQty'])),
+                  DataCell(_tableCell(row['ltp'])),
+                  DataCell(_tableCell(pnl?.toStringAsFixed(2), color: pnl == null ? null : pnl >= 0 ? Colors.green : Colors.redAccent)),
+                  DataCell(_statusBadge(status)),
+                  DataCell(_tableCell(timeText)),
+                ]);
+              }).toList(),
+            ),
+          ),
+        ),
+      )),
     );
   }
 
