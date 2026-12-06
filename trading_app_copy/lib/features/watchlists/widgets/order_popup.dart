@@ -73,26 +73,27 @@ class _OrderPopupState extends State<OrderPopup> {
         final response = item['brokerResponse'];
         if (status == 'ACKNOWLEDGED' && orderId != null && orderId.isNotEmpty) {
           acknowledged++;
-          lines.add('SUCCESS · $account\\nAngel One order ID: $orderId\\n$message');
+          lines.add('SUCCESS · $account\nAngel One order ID: $orderId\n$message');
           if (response != null) lines.add('Actual broker response: $response');
         } else if (status == 'FAILED' || (status == 'ACKNOWLEDGED' && (orderId == null || orderId.isEmpty))) {
           rejected++;
-          lines.add('FAILED · $account\\n${message.isEmpty ? 'Broker did not return a valid order ID. Check the Angel One order book before retrying.' : message}');
-          if (response != null) lines.add('Broker response: $response');
+          lines.add('FAILED · $account\n${message.isEmpty ? 'Broker did not return a valid order ID. Check the Angel One order book before retrying.' : message}');
+          if (item['errorCode'] != null) lines.add('Broker HTTP error code: ${item['errorCode']}');
+          if (response != null) lines.add('Actual broker error response: $response');
         } else {
           pending++;
-          lines.add('PENDING · $account\\nStatus: $status\\n${message.isEmpty ? 'Waiting for broker confirmation.' : message}');
+          lines.add('PENDING · $account\nStatus: $status\n${message.isEmpty ? 'Waiting for broker confirmation.' : message}');
         }
       }
       setState(() {
         _resultText = 'ANGEL ONE RESPONSE  ·  Accepted $acknowledged  ·  Pending $pending  ·  Failed $rejected'
-            '${lines.isEmpty ? '\\nNo per-account response was returned by the server.' : '\\n\\n${lines.join('\\n\\n')}'}'
-            '\\n\\nAccepted means the broker returned an order ID; it does not mean the order was filled. Check Orders for COMPLETE or REJECTED.';
+            '${lines.isEmpty ? '\nNo per-account response was returned by the server.' : '\n\n${lines.join('\n\n')}'}'
+            '\n\nAccepted means the broker returned an order ID; it does not mean the order was filled. Check Orders for COMPLETE or REJECTED.';
       });
     } on DioException catch (error) {
-      if (mounted) setState(() => _resultText = 'BROKER REQUEST FAILED\\n${_errorMessage(error)}\\n\\nNo successful acknowledgement was received. Check the Angel One order book before retrying.');
+      if (mounted) setState(() => _resultText = 'BROKER REQUEST FAILED\n${_errorMessage(error)}\nActual API response: ${error.response?.data ?? 'No HTTP response received'}\n\nCheck the Angel One order book before retrying.');
     } catch (error) {
-      if (mounted) setState(() => _resultText = 'ORDER REQUEST ERROR\\n$error\\n\\nCheck the Angel One order book before retrying.');
+      if (mounted) setState(() => _resultText = 'ORDER REQUEST ERROR\n$error\n\nCheck the Angel One order book before retrying.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
