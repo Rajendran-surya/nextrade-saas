@@ -26,7 +26,14 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
 
   @override
   void initState() { super.initState(); _tabController = TabController(length: 7, vsync: this); widget.refreshSignal?.addListener(_onRefreshSignal); _load(); }
-  void _onRefreshSignal() { if (mounted) _load(silent: true); }
+  void _onRefreshSignal() {
+    if (!mounted) return;
+    _load(silent: true);
+    // Broker order books can update a moment after the placement acknowledgement.
+    Future<void>.delayed(const Duration(milliseconds: 1800), () {
+      if (mounted) _load(silent: true);
+    });
+  }
   @override
   void didUpdateWidget(covariant ActivityPanel oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.groupId != widget.groupId) _load(); if (oldWidget.refreshSignal != widget.refreshSignal) { oldWidget.refreshSignal?.removeListener(_onRefreshSignal); widget.refreshSignal?.addListener(_onRefreshSignal); } }
   @override
