@@ -115,7 +115,7 @@ class _IndexTickerState extends State<IndexTicker> {
         )
       : '—';
 
-  Widget _index(String symbol, String label, ColorScheme colors) {
+  Widget _index(String symbol, String label, ColorScheme colors, {bool compact = false}) {
     final quote = _quotes[symbol];
     final ltp = quote?['ltp'];
     final previous = quote?['previousLtp'];
@@ -134,22 +134,22 @@ class _IndexTickerState extends State<IndexTicker> {
         children: [
           Text(label, style: TextStyle(
             color: colors.onSurfaceVariant,
-            fontSize: 10,
+            fontSize: compact ? 9 : 10,
             fontWeight: FontWeight.w800,
             letterSpacing: .35,
           )),
           const SizedBox(width: 9),
           Text(_price(ltp), style: TextStyle(
             color: ltp == null ? colors.onSurfaceVariant : colors.onSurface,
-            fontSize: 13,
+            fontSize: compact ? 11 : 13,
             fontWeight: FontWeight.w900,
             fontFeatures: const [FontFeature.tabularFigures()],
           )),
           const SizedBox(width: 5),
-          if (up || down)
+          if (!compact && (up || down))
             Icon(up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
               size: 12, color: color),
-          if (change != null)
+          if (!compact && change != null)
             Text(change.toStringAsFixed(2), style: TextStyle(
               color: color, fontSize: 9, fontWeight: FontWeight.w700,
             )),
@@ -162,41 +162,46 @@ class _IndexTickerState extends State<IndexTicker> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final live = _status == 'LIVE';
-    return Container(
-      height: 42,
-      margin: const EdgeInsets.fromLTRB(12, 5, 12, 3),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .65)),
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.show_chart_rounded, size: 15,
-            color: live ? const Color(0xFF20B889) : colors.onSurfaceVariant),
-          const SizedBox(width: 7),
-          _index('NIFTY', 'NIFTY 50', colors),
+    return LayoutBuilder(builder: (context, constraints) {
+      final compact = constraints.maxWidth < 520;
+      return Container(
+        height: 42,
+        margin: EdgeInsets.fromLTRB(compact ? 3 : 8, 3, compact ? 3 : 8, 3),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 10),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .65)),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Row(children: [
+          if (!compact) ...[
+            Icon(Icons.show_chart_rounded, size: 15,
+              color: live ? const Color(0xFF20B889) : colors.onSurfaceVariant),
+            const SizedBox(width: 7),
+          ],
+          _index('NIFTY', compact ? 'NIFTY' : 'NIFTY 50', colors, compact: compact),
           Container(width: 1, height: 22, color: Theme.of(context).dividerColor),
-          _index('BANKNIFTY', 'BANK NIFTY', colors),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-            decoration: BoxDecoration(
-              color: (live ? const Color(0xFF20B889) : const Color(0xFFD5A64C)).withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(4),
+          _index('BANKNIFTY', compact ? 'BANK NIFTY' : 'BANK NIFTY', colors, compact: compact),
+          if (!compact) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+              decoration: BoxDecoration(
+                color: (live ? const Color(0xFF20B889) : const Color(0xFFD5A64C)).withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.circle, size: 6,
+                  color: live ? const Color(0xFF20B889) : const Color(0xFFD5A64C)),
+                const SizedBox(width: 5),
+                Text(live ? 'LIVE' : _status,
+                  style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900,
+                    color: live ? const Color(0xFF20B889) : const Color(0xFFD5A64C))),
+              ]),
             ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.circle, size: 6,
-                color: live ? const Color(0xFF20B889) : const Color(0xFFD5A64C)),
-              const SizedBox(width: 5),
-              Text(live ? 'LIVE' : _status,
-                style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900,
-                  color: live ? const Color(0xFF20B889) : const Color(0xFFD5A64C))),
-            ]),
-          ),
-        ],
-      ),
-    );
+          ],
+        ]),
+      );
+    });
   }
 }
