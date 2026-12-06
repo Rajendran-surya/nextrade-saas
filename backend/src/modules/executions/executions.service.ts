@@ -239,7 +239,7 @@ export class ExecutionsService {
           } }),
           this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: 'ACKNOWLEDGED', payload: { symbol, exchange, side, orderType, productType, brokerOrderId: ack.brokerOrderId, brokerStatus: ack.status, message: ack.message } } }),
         ]);
-        results.push({ accountId: account.id, accountName: account.accountName, executionId: job.id, brokerOrderId: ack.brokerOrderId, status: 'ACKNOWLEDGED', message: ack.message ?? 'Broker acknowledged the request; check order book for final status.' });
+        results.push({ accountId: account.id, accountName: account.accountName, executionId: job.id, brokerOrderId: ack.brokerOrderId, status: 'ACKNOWLEDGED', message: ack.message ?? 'Broker acknowledged the request; check order book for final status.', brokerResponse: ack.raw ?? null });
       } catch (error: any) {
         await this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: 'FAILED', payload: { symbol, exchange, side, error: error?.message ?? 'Broker request failed' } } });
         results.push({ accountId: account.id, accountName: account.accountName, executionId: job.id, status: 'FAILED', message: error?.message ?? 'Broker request failed' });
