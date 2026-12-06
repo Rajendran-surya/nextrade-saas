@@ -115,7 +115,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final groups = <String, List<String>>{
-      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Trading terminal', 'Watchlists', 'Notifications'] : ['Overview', 'Trading terminal', 'Trading groups', 'Broker connections', 'Server & Static IP', 'Watchlists', 'Notifications'],
+      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Trading terminal', 'Watchlists', 'Notifications'] : ['Overview', 'Trading terminal', 'Trading groups', 'Broker connections', if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'Server & Static IP', 'Watchlists', 'Notifications'],
       'EXECUTION': role == UserRole.viewer ? ['Executions', 'Orders', 'Positions', 'P&L'] : ['Signals', 'Executions', 'Orders', 'Positions', 'P&L'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': ['Users', 'Roles & access', 'Tenants', 'Subscriptions'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Settings', 'Menus & modules', 'Modules', 'Audit trail'],
