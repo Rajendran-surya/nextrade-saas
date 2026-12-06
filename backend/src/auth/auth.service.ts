@@ -53,7 +53,7 @@ export class AuthService {
     });
     const roles = this.orderedRoles(assignments.map((assignment) => assignment.role.code));
     const sessionUser = {
-      id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName,
+      id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, profileImageUrl: user.profileImageUrl,
       name: [user.firstName, user.lastName].filter(Boolean).join(' '),
       tenantId, tenantSlug: tenant?.slug, roles, role: roles[0] ?? 'viewer',
     };
@@ -90,12 +90,26 @@ export class AuthService {
       const roles = this.orderedRoles(assignments.map((assignment) => assignment.role.code));
       const tenant = session.tenantId ? await this.prisma.tenants.findUnique({ where: { id: session.tenantId } }) : null;
       if (tenant && tenant.status !== 'ACTIVE') throw new UnauthorizedException('Workspace is inactive');
-      const sessionUser = { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, name: [user.firstName, user.lastName].filter(Boolean).join(' '), tenantId: session.tenantId ?? undefined, tenantSlug: tenant?.slug, roles, role: roles[0] ?? 'viewer' };
+      const sessionUser = { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, profileImageUrl: user.profileImageUrl, name: [user.firstName, user.lastName].filter(Boolean).join(' '), tenantId: session.tenantId ?? undefined, tenantSlug: tenant?.slug, roles, role: roles[0] ?? 'viewer' };
       const tokens = await this.issueTokens(user.id, user.email, session.tenantId ?? undefined, roles, sessionUser);
       return { ...tokens, user: sessionUser };
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
+  }
+
+  async getMe(userId: string, tenantId?: string) {
+    const user = await this.prisma.users.findFirst({
+      where: { id: userId, ...(tenantId ? { tenantId } : {}) },
+      select: { id: true, email: true, firstName: true, lastName: true, profileImageUrl: true, tenantId: true, status: true },
+    });
+    if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException('User session is no longer active');
+    const assignments = await this.prisma.userRoles.findMany({
+      where: { userId, ...(tenantId ? { tenantId } : {}) },
+      include: { role: { select: { code: true } } },
+    });
+    const roles = this.orderedRoles(assignments.map((assignment) => assignment.role.code));
+    return { ...user, name: [user.firstName, user.lastName].filter(Boolean).join(' '), roles, role: roles[0] ?? 'viewer' };
   }
 
   async logout(userId: string) {
