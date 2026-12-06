@@ -30,6 +30,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   bool loadingGroups = true;
   String? groupError;
   late final TabController _mobileTabs;
+  final ValueNotifier<int> _activityRefresh = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -41,6 +42,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   @override
   void dispose() {
     _mobileTabs.dispose();
+    _activityRefresh.dispose();
     super.dispose();
   }
 
@@ -162,52 +164,42 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
 
   Widget _brokerStatusStrip(bool compact) {
     final accounts = _groupBrokerAccounts;
+    final children = accounts.where((a) => a['groupRole'] != 'MASTER').toList();
+    final master = accounts.where((a) => a['groupRole'] == 'MASTER').toList();
     final connected = _connectedCount;
+    final cs = Theme.of(context).colorScheme;
     return Container(
-      margin: EdgeInsets.fromLTRB(compact ? 12 : 20, 0, compact ? 12 : 20, 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [Theme.of(context).colorScheme.surfaceContainerHighest, Theme.of(context).colorScheme.surface]),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _terminalBlue.withValues(alpha: .25)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Icon(Icons.account_balance_rounded, color: _terminalGold, size: 17),
-          const SizedBox(width: 8),
-          Expanded(child: Text('GROUP BROKER CONNECTIONS', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w900))),
-          Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(color: (accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold).withValues(alpha: .13), borderRadius: BorderRadius.circular(20)),
-            child: Text('$connected / ${accounts.length} ONLINE', style: TextStyle(color: accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold, fontSize: 9, fontWeight: FontWeight.w900))),
-          const SizedBox(width: 8),
-          TextButton.icon(onPressed: _openBrokerLogin, icon: const Icon(Icons.login_rounded, size: 14), label: const Text('Broker login'),
-            style: TextButton.styleFrom(foregroundColor: _terminalBlue, textStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800), padding: const EdgeInsets.symmetric(horizontal: 8))),
-        ]),
-        const SizedBox(height: 11),
-        if (accounts.isEmpty)
-          const Text('No broker accounts are linked to this group. Add accounts and connect Angel One to enable live terminal data.',
-            style: TextStyle(color: _terminalMuted, fontSize: 11, height: 1.4))
-        else
-          Wrap(spacing: 8, runSpacing: 8, children: accounts.map((account) {
-            final online = _isConnected(account);
-            final role = account['groupRole'] == 'MASTER' ? 'MASTER' : 'CHILD';
-            final name = (account['accountName'] ?? account['clientId'] ?? 'Broker account').toString();
-            return Container(
-              constraints: const BoxConstraints(maxWidth: 260),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10), border: Border.all(color: (online ? _terminalGreen : _terminalRed).withValues(alpha: .25))),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.circle, size: 7, color: online ? _terminalGreen : _terminalRed),
-                const SizedBox(width: 7),
-                Flexible(child: Text(name, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 10, fontWeight: FontWeight.w700))),
-                const SizedBox(width: 7),
-                Text(role, style: const TextStyle(color: _terminalGold, fontSize: 8, fontWeight: FontWeight.w900)),
-                const SizedBox(width: 6),
-                Text(online ? 'CONNECTED' : 'LOGIN REQUIRED', style: TextStyle(color: online ? _terminalGreen : _terminalRed, fontSize: 8, fontWeight: FontWeight.w900)),
-              ]),
-            );
-          }).toList()),
+      height: 42,
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .65))),
+      child: Row(children: [
+        Icon(Icons.account_tree_outlined, size: 15, color: cs.primary),
+        const SizedBox(width: 8),
+        Text('MASTER', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Theme.of(context).hintColor)),
+        const SizedBox(width: 6),
+        Flexible(child: Text(master.isEmpty ? '—' : (master.first['accountName'] ?? master.first['clientId'] ?? 'Master').toString(),
+          overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: cs.onSurface))),
+        const SizedBox(width: 14),
+        Container(width: 1, height: 18, color: Theme.of(context).dividerColor),
+        const SizedBox(width: 14),
+        Text('CHILD ACCOUNTS', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Theme.of(context).hintColor)),
+        const SizedBox(width: 7),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(color: cs.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(5)),
+          child: Text('${children.length}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: cs.primary))),
+        const SizedBox(width: 8),
+        Expanded(child: Text(children.map((a) => (a['accountName'] ?? a['clientId'] ?? 'Account').toString()).join('  ·  '),
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant))),
+        const SizedBox(width: 10),
+        Icon(Icons.circle, size: 7, color: accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold),
+        const SizedBox(width: 5),
+        Text('$connected/${accounts.length} ONLINE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900,
+          color: accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold)),
+        const SizedBox(width: 6),
+        IconButton(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+          onPressed: _openBrokerLogin, tooltip: 'Broker accounts', icon: Icon(Icons.manage_accounts_outlined, size: 16, color: cs.primary)),
       ]),
     );
   }
@@ -246,8 +238,8 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     selectedSymbol = symbol; selectedExchange = exchange;
   }));
 
-  Widget _chart() => ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId);
-  Widget _activity() => ActivityPanel(groupId: selectedGroupId);
+  Widget _chart() => ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId, onOrderSubmitted: () => _activityRefresh.value++);
+  Widget _activity() => ActivityPanel(groupId: selectedGroupId, refreshSignal: _activityRefresh);
 
   Widget _mobileTerminal() => Column(children: [
     Container(margin: const EdgeInsets.fromLTRB(12, 0, 12, 9), padding: const EdgeInsets.all(4),
@@ -266,12 +258,11 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     child: LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
       final compact = width < 620;
-      final desktop = width >= 1360;
-      final tablet = width >= 760 && width < 1360;
+      final desktop = width >= 1050;
+      final tablet = width >= 760 && width < 1050;
       return Column(children: [
-        _groupSelector(compact),
-        _terminalTitle(compact),
-        _brokerStatusStrip(compact),
+        _groupSelector(true),
+        _brokerStatusStrip(true),
         const Divider(height: 1, color: _terminalLine),
         Expanded(child: desktop
           ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -283,10 +274,10 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
             ])
           : tablet
             ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                SizedBox(width: (width * .30).clamp(245.0, 320.0), child: _watchlist()),
+                SizedBox(width: (width * .40).clamp(245.0, 360.0), child: _watchlist()),
                 const VerticalDivider(width: 1, color: _terminalLine),
                 Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Expanded(flex: 2, child: _chart()), const VerticalDivider(width: 1, color: _terminalLine), Expanded(flex: 4, child: _activity()),
+                  Expanded(flex: 1, child: _chart()), const VerticalDivider(width: 1, color: _terminalLine), Expanded(flex: 2, child: _activity()),
                 ])),
               ])
             : _mobileTerminal()),
