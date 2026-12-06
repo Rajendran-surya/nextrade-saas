@@ -7,8 +7,9 @@ class OrderPopup extends StatefulWidget {
   final String exchange;
   final String side;
   final String groupId;
+  final double? defaultPrice;
   final ValueChanged<Offset>? onDragUpdate;
-  const OrderPopup({super.key, required this.symbol, required this.exchange, required this.side, required this.groupId, this.onDragUpdate});
+  const OrderPopup({super.key, required this.symbol, required this.exchange, required this.side, required this.groupId, this.defaultPrice, this.onDragUpdate});
   @override
   State<OrderPopup> createState() => _OrderPopupState();
 }
@@ -29,6 +30,7 @@ class _OrderPopupState extends State<OrderPopup> {
   void initState() {
     super.initState();
     _productType = const ['NFO', 'BFO', 'MCX'].contains(widget.exchange.toUpperCase()) ? 'CARRYFORWARD' : 'INTRADAY';
+    _price.text = widget.defaultPrice != null && widget.defaultPrice! > 0 ? widget.defaultPrice!.toStringAsFixed(2) : '';
     _loadInstrumentDefaults();
   }
 
