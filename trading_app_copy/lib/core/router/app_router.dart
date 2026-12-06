@@ -6,16 +6,21 @@ import '../../features/dashboard/app_shell.dart';
 class AppRouter {
   static GoRouter create({
     required bool Function() isAuthenticated,
+    required bool Function() isInitializing,
     required Listenable refreshListenable,
   }) => GoRouter(
-    initialLocation: '/login',
+    initialLocation: '/loading',
     refreshListenable: refreshListenable,
     debugLogDiagnostics: true,
     redirect: (context, state) {
+      if (isInitializing()) {
+        return state.matchedLocation == '/loading' ? null : '/loading';
+      }
       final authenticated = isAuthenticated();
       final onLogin = state.matchedLocation == '/login';
+      final onLoading = state.matchedLocation == '/loading';
       if (!authenticated && !onLogin) return '/login';
-      if (authenticated && onLogin) return '/app';
+      if (authenticated && (onLogin || onLoading)) return '/app';
       return null;
     },
     errorBuilder: (context, state) => Scaffold(
@@ -42,6 +47,21 @@ class AppRouter {
       ),
     ),
     routes: [
+      GoRoute(
+        path: '/loading',
+        builder: (context, state) => const Scaffold(
+          backgroundColor: Color(0xFF0B1018),
+          body: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF4C8DFF))),
+              SizedBox(height: 16),
+              Text('NEXTRADE', style: TextStyle(color: Color(0xFFDCE4EF), fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 2)),
+              SizedBox(height: 5),
+              Text('RESTORING SECURE SESSION', style: TextStyle(color: Color(0xFF91A0B8), fontSize: 9, letterSpacing: 1.2)),
+            ]),
+          ),
+        ),
+      ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(path: '/app', builder: (context, state) => const AppShell()),
       GoRoute(path: '/terminal', redirect: (_, __) => '/app'),
