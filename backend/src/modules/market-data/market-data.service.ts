@@ -183,9 +183,55 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getQuotes(symbols: string[], exchange: string, tenantId: string) {
-    const quotes = [];
-    for (const symbol of symbols) quotes.push(await this.getQuote(symbol.trim(), exchange, tenantId));
-    return quotes;
+    const requested = Array.from(new Set(symbols.map((value) => value.trim()).filter(Boolean)));
+    if (!requested.length) return [];
+    const instruments = await this.prisma.instruments.findMany({
+      where: {
+        exchange: exchange.toUpperCase(),
+        isActive: true,
+        OR: requested.flatMap((symbol) => [
+          { symbol: { equals: symbol, mode: 'insensitive' } },
+          { tradingSymbol: { equals: symbol, mode: 'insensitive' } },
+        ]),
+      },
+    });
+    const instrumentByName = new Map<string, any>();
+    for (const instrument of instruments) {
+      instrumentByName.set(String(instrument.symbol).toUpperCase(), instrument);
+      if (instrument.tradingSymbol) instrumentByName.set(String(instrument.tradingSymbol).toUpperCase(), instrument);
+    }
+    const found = Array.from(new Set(instruments.map((instrument: any) => instrument.id)))
+      .map((id) => instruments.find((instrument: any) => instrument.id === id));
+    if (!found.length) return requested.map((symbol) => ({
+      symbol, exchange, ltp: null, marketDataStatus: 'INSTRUMENT_NOT_FOUND',
+    }));
+
+    const account = await this.prisma.brokerAccounts.findFirst({
+      where: {
+        tenantId, deletedAt: null, accountStatus: 'ACTIVE',
+        authStatus: 'AUTHENTICATED', connectionStatus: 'CONNECTED',
+        broker: { code: 'ANGELONE' },
+      },
+      orderBy: { lastLoginAt: 'desc' },
+    });
+    if (!account) return requested.map((symbol) => ({
+      symbol, exchange, ltp: null, instrument: instrumentByName.get(symbol.toUpperCase()) ?? null,
+      marketDataStatus: 'BROKER_NOT_CONNECTED',
+    }));
+
+    const live = await this.brokerAccounts.getLiveSession(account.id, tenantId);
+    const quotes = await live.adapter.getQuotes(live.session, found.map((instrument: any) =>
+      `${exchange.toUpperCase()}|${instrument.tradingSymbol ?? instrument.symbol}|${instrument.instrumentToken}`,
+    ));
+    const quoteBySymbol = new Map(quotes.map((quote: any) => [String(quote.symbol).toUpperCase(), quote]));
+    return requested.map((symbol) => {
+      const instrument = instrumentByName.get(symbol.toUpperCase());
+      if (!instrument) return { symbol, exchange, ltp: null, marketDataStatus: 'INSTRUMENT_NOT_FOUND' };
+      const quote = quoteBySymbol.get(String(instrument.tradingSymbol ?? instrument.symbol).toUpperCase());
+      return quote
+        ? { ...quote, instrument, marketDataStatus: 'LIVE' }
+        : { symbol: instrument.symbol, exchange, instrument, ltp: null, marketDataStatus: 'UNAVAILABLE' };
+    });
   }
 
   async searchInstruments(query: string, exchange?: string) {
