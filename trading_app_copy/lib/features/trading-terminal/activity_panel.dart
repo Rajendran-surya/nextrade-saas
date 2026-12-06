@@ -441,6 +441,89 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     ));
   }
 
+  Future<void> _openAccountPicker() async {
+    final search = TextEditingController();
+    String query = '';
+    final selected = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) {
+        final filtered = _accountSnapshots.whereType<Map>().where((account) {
+          final q = query.trim().toLowerCase();
+          if (q.isEmpty) return true;
+          final name = (account['accountName'] ?? '').toString().toLowerCase();
+          final clientId = (account['clientId'] ?? account['accountId'] ?? '').toString().toLowerCase();
+          final broker = (account['brokerName'] ?? account['brokerCode'] ?? account['broker'] ?? '').toString().toLowerCase();
+          final role = (account['accountRole'] ?? '').toString().toLowerCase();
+          return name.contains(q) || clientId.contains(q) || broker.contains(q) || role.contains(q);
+        }).toList();
+        return AlertDialog(
+          title: const Text('Choose broker account'),
+          content: SizedBox(
+            width: 420,
+            height: 420,
+            child: Column(children: [
+              TextField(
+                controller: search,
+                autofocus: true,
+                onChanged: (value) => refresh(() => query = value),
+                decoration: InputDecoration(
+                  hintText: 'Search account name, client ID or broker',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: query.isEmpty ? null : IconButton(
+                    tooltip: 'Clear search',
+                    onPressed: () { search.clear(); refresh(() => query = ''); },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Expanded(child: ListView.separated(
+                itemCount: filtered.length + 1,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (_, index) {
+                  if (index == 0) {
+                    final active = _selectedAccountId == null;
+                    return ListTile(
+                      dense: true,
+                      selected: active,
+                      leading: const Icon(Icons.groups_2_outlined),
+                      title: const Text('All accounts'),
+                      subtitle: const Text('Show group-wide activity'),
+                      trailing: active ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary) : null,
+                      onTap: () => Navigator.of(dialogContext).pop('__ALL__'),
+                    );
+                  }
+                  final account = filtered[index - 1];
+                  final id = account['accountId']?.toString();
+                  final active = id != null && id == _selectedAccountId;
+                  final role = (account['accountRole'] ?? 'CHILD').toString().toUpperCase();
+                  final name = (account['accountName'] ?? account['clientId'] ?? id ?? 'Broker account').toString();
+                  final broker = (account['brokerName'] ?? account['brokerCode'] ?? account['broker'] ?? '').toString();
+                  return ListTile(
+                    dense: true,
+                    selected: active,
+                    leading: Icon(role == 'MASTER' ? Icons.workspace_premium_outlined : Icons.person_outline_rounded,
+                      color: active ? Theme.of(context).colorScheme.primary : Theme.of(context).hintColor),
+                    title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text([role, if (broker.isNotEmpty) broker, if (account['clientId'] != null) account['clientId'].toString()].join(' · '),
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: active ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary) : null,
+                    onTap: id == null ? null : () => Navigator.of(dialogContext).pop(id),
+                  );
+                },
+              )),
+              if (filtered.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No matching broker accounts')),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Close'))],
+        );
+      }),
+    );
+    search.dispose();
+    if (!mounted || selected == null) return;
+    setState(() => _selectedAccountId = selected == '__ALL__' ? null : selected);
+  }
+
   @override
   Widget build(BuildContext context) {
     final warning = _apiErrors.isEmpty ? null : _apiErrors.first;
@@ -459,19 +542,32 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
           const SizedBox(width: 8),
           const Expanded(child: Text('GROUP ACTIVITY', style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w900))),
           if (_accountSnapshots.isNotEmpty)
-            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 190), child: DropdownButtonHideUnderline(child: DropdownButton<String?>(
-              isExpanded: true, isDense: true, value: _selectedAccountId,
-              hint: const Text('All accounts', style: TextStyle(fontSize: 10)),
-              style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurface),
-              items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('All accounts')),
-                ..._accountSnapshots.whereType<Map>().map((a) => DropdownMenuItem<String?>(
-                  value: a['accountId']?.toString(),
-                  child: Text('${a['accountRole'] == 'MASTER' ? 'MASTER · ' : 'CHILD · '}${a['accountName'] ?? a['accountId'] ?? 'Account'}', overflow: TextOverflow.ellipsis),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 230),
+              child: OutlinedButton.icon(
+                onPressed: _openAccountPicker,
+                icon: const Icon(Icons.search_rounded, size: 14),
+                label: Flexible(child: Text(
+                  _selectedAccountId == null
+                    ? 'All accounts'
+                    : (() {
+                        final account = _accountSnapshots.whereType<Map>().cast<Map>().firstWhere(
+                          (a) => a['accountId']?.toString() == _selectedAccountId,
+                          orElse: () => <String, dynamic>{},
+                        );
+                        return '${account['accountRole'] == 'MASTER' ? 'MASTER · ' : 'CHILD · '}${account['accountName'] ?? account['clientId'] ?? _selectedAccountId}';
+                      })(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10),
                 )),
-              ],
-              onChanged: (value) => setState(() => _selectedAccountId = value),
-            ))),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                  minimumSize: const Size(0, 32),
+                ),
+              ),
+            ),
           if (_loading) const Padding(padding: EdgeInsets.only(right: 8), child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5))),
           IconButton(onPressed: _loading ? null : () => _load(), tooltip: 'Refresh live activity', icon: const Icon(Icons.refresh, size: 18)),
         ]),
