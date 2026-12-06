@@ -222,9 +222,49 @@ class _ResourcePageState extends State<ResourcePage> {
   @override Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(24), children: [Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.title, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)), const SizedBox(height: 5), Text('Connected resource · ${widget.endpoint}', style: const TextStyle(color: _muted, fontSize: 11))])), OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh'), style: OutlinedButton.styleFrom(foregroundColor: _muted, side: const BorderSide(color: _line))) ]), const SizedBox(height: 20), if (_loading) const Center(child: Padding(padding: EdgeInsets.all(50), child: CircularProgressIndicator(color: _blue))) else if (_error != null) _errorCard(_error!) else if (_items.isEmpty) _emptyCard(widget.title) else ..._items.map((item) => _ResourceTile(data: item)),]);
 }
 
-class _MetricCard extends StatelessWidget { final String title, value, foot; final IconData icon; const _MetricCard({required this.title, required this.value, required this.icon, required this.foot}); @override Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: _line)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Icon(icon, color: _blue, size: 17), const Spacer(), const Icon(Icons.north_east, color: _muted, size: 13)]), const Spacer(), Text(value, style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900)), Text(title, style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w600)), const SizedBox(height: 4), Text(foot, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 8))])); }
-class _Panel extends StatelessWidget { final String title; final Widget child; const _Panel({required this.title, required this.child}); @override Widget build(BuildContext context) => Container(width: double.infinity, padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: _line)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)), const SizedBox(height: 16), child])); }
-class _Pipeline extends StatelessWidget { const _Pipeline(); @override Widget build(BuildContext context) { final steps = ['Master account', 'Signal validation', 'Risk checks', 'Child accounts', 'Broker acknowledgement']; return Wrap(spacing: 8, runSpacing: 10, children: [for (var i=0;i<steps.length;i++) Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10), decoration: BoxDecoration(color: _panel2, borderRadius: BorderRadius.circular(9), border: Border.all(color: _line)), child: Row(mainAxisSize: MainAxisSize.min, children: [Text('${i+1}'.padLeft(2,'0'), style: const TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900)), const SizedBox(width: 7), Text(steps[i], style: const TextStyle(color: Colors.white, fontSize: 10))]))]); } }
+class _MetricCard extends StatelessWidget {
+  final String title, value, foot; final IconData icon;
+  const _MetricCard({required this.title, required this.value, required this.icon, required this.foot});
+  @override Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: Theme.of(context).dividerColor)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Icon(icon, color: cs.primary, size: 17), const Spacer(), Icon(Icons.north_east, color: Theme.of(context).hintColor, size: 13)]),
+        const Spacer(), Text(value, style: TextStyle(color: cs.onSurface, fontSize: 25, fontWeight: FontWeight.w900)),
+        Text(title, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 4), Text(foot, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 8)),
+      ]));
+  }
+}
+class _Panel extends StatelessWidget {
+  final String title; final Widget child;
+  const _Panel({required this.title, required this.child});
+  @override Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(width: double.infinity, padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: Theme.of(context).dividerColor)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: TextStyle(color: cs.onSurface, fontSize: 13, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 16), child,
+      ]));
+  }
+}
+class _Pipeline extends StatelessWidget {
+  const _Pipeline();
+  @override Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final steps = ['Master account', 'Signal validation', 'Risk checks', 'Child accounts', 'Broker acknowledgement'];
+    return Wrap(spacing: 8, runSpacing: 10, children: [for (var i=0;i<steps.length;i++)
+      Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(9), border: Border.all(color: Theme.of(context).dividerColor)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('${i+1}'.padLeft(2,'0'), style: TextStyle(color: cs.secondary, fontSize: 10, fontWeight: FontWeight.w900)),
+          const SizedBox(width: 7), Text(steps[i], style: TextStyle(color: cs.onSurface, fontSize: 10)),
+        ]))
+    ]);
+  }
+}
 class _StatusList extends StatelessWidget {
   final Map<String, dynamic> counts;
   const _StatusList({required this.counts});
@@ -253,24 +293,38 @@ class _StatusList extends StatelessWidget {
 class _QuickAccess extends StatelessWidget {
   final ValueChanged<String>? onSelect;
   const _QuickAccess({this.onSelect});
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 10,
-    runSpacing: 10,
-    children: [
+  @override Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Wrap(spacing: 10, runSpacing: 10, children: [
       for (final item in ['Trading terminal', 'Trading groups', 'Broker accounts', 'Watchlists', 'Signals', 'Executions'])
         ActionChip(
-          avatar: const Icon(Icons.arrow_outward, size: 14, color: _blue),
-          label: Text(item, style: const TextStyle(color: Colors.white, fontSize: 11)),
-          backgroundColor: _panel2,
-          side: const BorderSide(color: _line),
+          avatar: Icon(Icons.arrow_outward, size: 14, color: cs.primary),
+          label: Text(item, style: TextStyle(color: cs.onSurface, fontSize: 11)),
+          backgroundColor: cs.surfaceContainerHighest,
+          side: BorderSide(color: Theme.of(context).dividerColor),
           onPressed: () => onSelect?.call(item),
         ),
-    ],
-  );
+    ]);
+  }
 }
-class _ResourceTile extends StatelessWidget { final dynamic data; const _ResourceTile({required this.data}); @override Widget build(BuildContext context) { final map = data is Map ? Map<String,dynamic>.from(data) : {'value': data}; final title = (map['name'] ?? map['symbol'] ?? map['email'] ?? map['code'] ?? map['id'] ?? 'Record').toString(); final subtitle = map.entries.where((e) => e.key != 'id' && e.value != null && e.value is! Map && e.value is! List).take(3).map((e) => '${e.key}: ${e.value}').join('   ·   '); return Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(11), border: Border.all(color: _line)), child: Row(children: [Container(width: 34, height: 34, decoration: BoxDecoration(color: _blue.withOpacity(.12), borderRadius: BorderRadius.circular(9)), child: const Icon(Icons.data_object, color: _blue, size: 17)), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)), if (subtitle.isNotEmpty) Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10))])), const Icon(Icons.chevron_right, color: _muted)])); } }
+class _ResourceTile extends StatelessWidget {
+  final dynamic data; const _ResourceTile({required this.data});
+  @override Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final map = data is Map ? Map<String,dynamic>.from(data) : {'value': data};
+    final title = (map['name'] ?? map['symbol'] ?? map['email'] ?? map['code'] ?? map['id'] ?? 'Record').toString();
+    final subtitle = map.entries.where((e) => e.key != 'id' && e.value != null && e.value is! Map && e.value is! List).take(3).map((e) => '${e.key}: ${e.value}').join('   ·   ');
+    return Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(11), border: Border.all(color: Theme.of(context).dividerColor)),
+      child: Row(children: [
+        Container(width: 34, height: 34, decoration: BoxDecoration(color: cs.primary.withOpacity(.12), borderRadius: BorderRadius.circular(9)), child: Icon(Icons.data_object, color: cs.primary, size: 17)),
+        const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: TextStyle(color: cs.onSurface, fontSize: 12, fontWeight: FontWeight.w700)),
+          if (subtitle.isNotEmpty) Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 10)),
+        ])), Icon(Icons.chevron_right, color: Theme.of(context).hintColor),
+      ]));
+  }
+}
 Widget _errorCard(String message) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: _red.withOpacity(.08), borderRadius: BorderRadius.circular(12), border: Border.all(color: _red.withOpacity(.3))), child: Row(children: [const Icon(Icons.error_outline, color: _red), const SizedBox(width: 10), Expanded(child: Text(message, style: const TextStyle(color: Colors.white, fontSize: 11)))]));
 Widget _emptyCard(String title) => Container(padding: const EdgeInsets.all(32), decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: _line)), child: Column(children: [const Icon(Icons.inbox_outlined, color: _muted, size: 30), const SizedBox(height: 10), Text('No $title found', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), const SizedBox(height: 5), const Text('This view is connected to the backend. Create records through the configured API to see them here.', textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 10))]));
 List<dynamic> _listFrom(dynamic response) { dynamic value = response; if (value is Map && value.containsKey('data')) value = value['data']; if (value is Map && value['items'] is List) value = value['items']; if (value is List) return value; if (value is Map) return [value]; return []; }
