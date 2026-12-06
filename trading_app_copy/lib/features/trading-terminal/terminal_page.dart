@@ -271,6 +271,43 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     final connected = _connectedCount;
     final cs = Theme.of(context).colorScheme;
     final selected = _selectedGroup;
+    if (compact) {
+      return Container(
+        height: 54,
+        margin: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: cs.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .55)),
+        ),
+        child: Row(children: [
+          Icon(Icons.account_tree_rounded, size: 16, color: cs.primary),
+          const SizedBox(width: 8),
+          Expanded(child: InkWell(
+            onTap: loadingGroups || groups.isEmpty ? null : _openGroupPicker,
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(selected == null ? (groupError ?? 'Select trading group') : (selected['name'] ?? 'Trading group').toString(),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: cs.onSurface)),
+              Text(selected == null ? 'Tap to choose workspace' : '${children.length} child accounts · $connected online',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 9, color: cs.onSurfaceVariant)),
+            ]),
+          )),
+          if (selectedGroupId != null) IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: 'Clear selected group',
+            onPressed: () => setState(() => selectedGroupId = null),
+            icon: Icon(Icons.close_rounded, size: 16, color: cs.onSurfaceVariant),
+          ),
+          IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh groups', onPressed: _loadGroups,
+            icon: const Icon(Icons.refresh_rounded, size: 17)),
+          IconButton(visualDensity: VisualDensity.compact, tooltip: 'Broker connections', onPressed: _openBrokerLogin,
+            icon: Icon(Icons.link_rounded, size: 17, color: cs.primary)),
+        ]),
+      );
+    }
     return Container(
       height: 58,
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
@@ -404,10 +441,10 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     color: Theme.of(context).scaffoldBackgroundColor,
     child: LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
-      final compact = width < 620;
+      final compact = width < 1050;
       return Column(children: [
         _terminalHeader(compact),
-        Expanded(child: width >= 760
+        Expanded(child: width >= 1120
           ? _workspace(width, constraints.maxHeight - 120)
           : _mobileTerminal()),
       ]);
