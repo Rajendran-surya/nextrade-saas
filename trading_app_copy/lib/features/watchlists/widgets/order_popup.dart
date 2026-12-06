@@ -102,14 +102,14 @@ class _OrderPopupState extends State<OrderPopup> {
   Widget build(BuildContext context) {
     final buy = widget.side.toUpperCase() == 'BUY';
     return Transform.translate(
-      offset: _dragOffset,
+      offset: Offset.zero,
       child: Padding(
         padding: MediaQuery.of(context).viewInsets,
         child: SingleChildScrollView(child: Padding(
         padding: const EdgeInsets.all(20),
         child: Form(key: _formKey, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           GestureDetector(
-            onPanUpdate: (details) => setState(() => _dragOffset += details.delta),
+            onPanUpdate: (details) => widget.onDragUpdate?.call(details.delta),
             child: Row(children: [
             const Icon(Icons.drag_indicator_rounded, size: 19),
             const SizedBox(width: 6),
