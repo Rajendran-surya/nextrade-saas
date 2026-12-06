@@ -20,6 +20,7 @@ class _OrderPopupState extends State<OrderPopup> {
   final _price = TextEditingController();
   bool _loading = false;
   bool _instrumentLoading = true;
+  bool _instrumentFound = false;
   int _lotSize = 1;
   String? _instrumentName;
   String? _resultText;
@@ -57,7 +58,8 @@ class _OrderPopupState extends State<OrderPopup> {
       final lot = int.tryParse(instrument?['lotSize']?.toString() ?? '') ?? 1;
       if (!mounted) return;
       setState(() {
-        _lotSize = lot > 0 ? lot : 1;
+        _instrumentFound = instrument != null;
+        _lotSize = instrument != null && lot > 0 ? lot : 1;
         _instrumentName = instrument?['name']?.toString();
         _quantity.text = _lotSize.toString();
         _instrumentLoading = false;
@@ -188,7 +190,7 @@ class _OrderPopupState extends State<OrderPopup> {
             child: const Text('LIVE TRADING · Orders will be sent to enabled child broker accounts in this group. Real funds may be used. Verify account, symbol, quantity and order type before confirming.', style: TextStyle(fontSize: 11)),
           ),
           const SizedBox(height: 12),
-          TextFormField(controller: _quantity, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Quantity', helperText: _instrumentLoading ? 'Loading contract details…' : 'Lot size: $_lotSize  ·  Valid quantities: $_lotSize, ${_lotSize * 2}, ${_lotSize * 3}'),
+          TextFormField(controller: _quantity, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Quantity', helperText: _instrumentLoading ? 'Loading contract details…' : !_instrumentFound ? 'Instrument contract details unavailable. Refresh scrip master before trading.' : 'Lot size: $_lotSize  ·  Valid quantities: $_lotSize, ${_lotSize * 2}, ${_lotSize * 3}'),
             validator: (v) { final n = int.tryParse(v?.trim() ?? ''); if (n == null || n <= 0) return 'Enter a positive whole quantity'; if (n % _lotSize != 0) return 'Quantity must be in multiples of $_lotSize'; return null; }),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
@@ -216,9 +218,9 @@ class _OrderPopupState extends State<OrderPopup> {
             Expanded(child: OutlinedButton(onPressed: _loading ? null : () => Navigator.pop(context), child: Text(_resultText == null ? 'Close' : 'Done'))),
             const SizedBox(width: 12),
             Expanded(child: ElevatedButton(
-              onPressed: _loading || _instrumentLoading ? null : _placeLiveOrder,
+              onPressed: _loading || _instrumentLoading || !_instrumentFound ? null : _placeLiveOrder,
               style: ElevatedButton.styleFrom(backgroundColor: buy ? Colors.green : Colors.red),
-              child: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(_instrumentLoading ? 'Loading contract…' : _resultText == null ? 'Place LIVE ${widget.side.toUpperCase()}' : 'Submit another order'),
+              child: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(_instrumentLoading ? 'Loading contract…' : !_instrumentFound ? 'Contract unavailable' : _resultText == null ? 'Place LIVE ${widget.side.toUpperCase()}' : 'Submit another order'),
             )),
           ]),
         ])),
