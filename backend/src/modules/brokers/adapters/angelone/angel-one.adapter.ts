@@ -196,7 +196,9 @@ export class AngelOneAdapter implements BrokerAdapter {
           change: 0, changePercent: 0, timestamp: new Date(), raw: data,
         } as BrokerQuote;
       }));
-      for (const result of results) {
+      for (let index = 0; index < results.length; index++) {
+        const result = results[index];
+        const [failedExchange, failedSymbol, failedToken] = batch[index];
         if (result.status === 'fulfilled' && result.value) output.push(result.value);
         else if (result.status === 'rejected') {
           const reason = result.reason;
@@ -209,12 +211,13 @@ export class AngelOneAdapter implements BrokerAdapter {
           const message = Array.isArray(details.message)
             ? details.message.join('; ')
             : details.message ?? reason?.message ?? 'Unknown broker error';
-          const errorCode = details.errorCode ?? brokerResponse.errorcode;
-          const httpStatus = details.httpStatus;
-          this.logger.warn(
-            `Angel One quote request failed${httpStatus ? ` (HTTP ${httpStatus})` : ''}` +
-            `${errorCode ? ` [${errorCode}]` : ''}: ${message}`,
-          );
+          const errorCode = details.errorCode ?? brokerResponse.errorcode ?? null;
+          const httpStatus = details.httpStatus ?? reason?.getStatus?.() ?? null;
+          this.logger.warn(`Angel One quote failure ${JSON.stringify({
+            exchange: failedExchange, tradingSymbol: failedSymbol, instrumentToken: failedToken,
+            httpStatus, errorCode, message,
+            brokerResponse: brokerResponse,
+          })}`);
         }
       }
     }
