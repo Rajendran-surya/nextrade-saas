@@ -18,8 +18,9 @@
     // Flutter may inject its generated favicon after this page starts. Keep the
     // configured NexTrade favicon as the authoritative browser-tab icon.
     (function () {
-      var appliedFavicon = null;
       var defaultFavicon = 'favicon.svg';
+      var activeManifestKey = '';
+      var activeManifestUrl = null;
 
       function readPreference(suffix) {
         try {
@@ -91,6 +92,44 @@
         if (apple.getAttribute('href') !== source.href) apple.href = source.href;
       }
 
+      function syncManifest(name, source) {
+        var key = name + '|' + source.href + '|' + source.mime;
+        if (key === activeManifestKey) return;
+
+        var uploaded = source.href.indexOf('data:image/') === 0;
+        var icons = uploaded
+          ? [
+              { src: source.href, sizes: '192x192', type: source.mime, purpose: 'any' },
+              { src: source.href, sizes: '512x512', type: source.mime, purpose: 'any' }
+            ]
+          : [
+              { src: 'icons/Icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+              { src: 'icons/Icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }
+            ];
+        var manifest = {
+          name: name + ' | Multi-Broker Trading',
+          short_name: name,
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#080E19',
+          theme_color: '#080E19',
+          description: 'Professional multi-broker trading workspace',
+          icons: icons
+        };
+        var blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        var nextUrl = URL.createObjectURL(blob);
+        var link = document.querySelector('link[rel="manifest"]');
+        if (!link) {
+          link = document.createElement('link');
+          link.rel = 'manifest';
+          document.head.appendChild(link);
+        }
+        link.href = nextUrl;
+        if (activeManifestUrl) URL.revokeObjectURL(activeManifestUrl);
+        activeManifestUrl = nextUrl;
+        activeManifestKey = key;
+      }
+
       function syncBranding() {
         var name = readPreference('nextrade_brand_name').trim() || 'NexTrade';
         var desiredTitle = name + ' | Multi-Broker Trading';
@@ -117,8 +156,8 @@
 
         var rawFavicon = readPreference('nextrade_favicon_base64');
         var source = faviconSource(rawFavicon);
-        appliedFavicon = source;
         setBrowserIcon(source);
+        syncManifest(name, source);
       }
 
       syncBranding();
