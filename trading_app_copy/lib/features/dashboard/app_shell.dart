@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api_client.dart';
 import 'crud_resource_page.dart';
@@ -406,7 +405,7 @@ class _WhatsAppShortcut extends StatelessWidget {
       final uri = Uri.parse('https://wa.me/$number?text=Hello%20${Uri.encodeComponent(AppPreferences.instance.appName)}%20support');
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     },
-    child: const FaIcon(FontAwesomeIcons.whatsapp, size: 21),
+    child: const CustomPaint(size: Size(23, 23), painter: _WhatsAppMarkPainter()),
   );
 }
 
@@ -571,4 +570,50 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
       ])),
     ]),
   );
+}
+
+
+class _WhatsAppMarkPainter extends CustomPainter {
+  const _WhatsAppMarkPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 24;
+    canvas.save();
+    canvas.scale(scale);
+    final stroke = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final bubble = Path()
+      ..moveTo(4.2, 19.2)
+      ..lineTo(5.1, 16.4)
+      ..cubicTo(3.9, 14.8, 3.3, 12.8, 3.3, 10.8)
+      ..cubicTo(3.3, 5.9, 7.2, 2.4, 12, 2.4)
+      ..cubicTo(16.8, 2.4, 20.7, 6.1, 20.7, 10.8)
+      ..cubicTo(20.7, 15.5, 16.8, 19.2, 12, 19.2)
+      ..cubicTo(10.2, 19.2, 8.7, 18.7, 7.2, 17.9)
+      ..close();
+    canvas.drawPath(bubble, stroke);
+    final handset = Path()
+      ..moveTo(8.1, 7.4)
+      ..cubicTo(7.7, 7.1, 7.2, 7.3, 7, 7.8)
+      ..cubicTo(6.5, 9.2, 7.6, 11.4, 9.3, 13.1)
+      ..cubicTo(11, 14.8, 13.2, 15.9, 14.6, 15.4)
+      ..cubicTo(15.1, 15.2, 15.4, 14.7, 15.1, 14.3)
+      ..lineTo(13.8, 13.1)
+      ..cubicTo(13.5, 12.8, 13.2, 12.8, 12.9, 13.1)
+      ..lineTo(12.3, 13.7)
+      ..cubicTo(11.2, 13.2, 10.1, 12.1, 9.6, 11)
+      ..lineTo(10.2, 10.4)
+      ..cubicTo(10.5, 10.1, 10.5, 9.8, 10.2, 9.5)
+      ..close();
+    canvas.drawPath(handset, stroke);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _WhatsAppMarkPainter oldDelegate) => false;
 }
