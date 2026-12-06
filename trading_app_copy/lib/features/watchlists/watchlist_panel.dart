@@ -100,6 +100,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
           }
         }
       } else {
+        _watchlistId = null;
         _watchlistName = null;
       }
       if (mounted) setState(() { _symbols = symbols; _loading = false; });
