@@ -27,5 +27,30 @@ class AppTheme {
     ),
   );
 
-  static ThemeData light(BuildContext context) => dark(context);
+  static ThemeData light(BuildContext context) => ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.light,
+    scaffoldBackgroundColor: const Color(0xFFF4F7FC),
+    colorScheme: const ColorScheme.light(
+      primary: Color(0xFF245FD6),
+      secondary: Color(0xFF9B742F),
+      surface: Colors.white,
+      error: Color(0xFFB9384B),
+    ),
+    fontFamily: 'Inter',
+    cardTheme: CardThemeData(
+      color: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    dividerColor: const Color(0xFFE1E7F0),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: const Color(0xFFF7F9FD),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFD9E1ED))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFD9E1ED))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF245FD6), width: 1.4)),
+      labelStyle: const TextStyle(color: Color(0xFF65748B)),
+    ),
+  );
 }
