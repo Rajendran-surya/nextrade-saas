@@ -18,6 +18,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   bool _refreshPending = false;
   String? _error;
   List<dynamic> _orders = [];
+  List<dynamic> _storedOrders = [];
   List<dynamic> _positions = [];
   List<dynamic> _holdings = [];
   List<dynamic> _trades = [];
@@ -60,12 +61,15 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       final results = await Future.wait([
         ApiClient.instance.get('/api/v1/executions/live-activity', queryParameters: {'groupId': widget.groupId}),
         ApiClient.instance.get('/api/v1/executions', queryParameters: {'groupId': widget.groupId}),
+        ApiClient.instance.get('/api/v1/executions/orders'),
       ]);
       final live = _unwrap(results[0].data);
       final execs = _unwrap(results[1].data);
+      final storedOrders = _unwrap(results[2].data);
       if (!mounted) return;
       setState(() {
         _orders = _list(live is Map ? live['orders'] : null);
+        _storedOrders = _list(storedOrders);
         _positions = _list(live is Map ? live['positions'] : null);
         _holdings = _list(live is Map ? live['holdings'] : null);
         _trades = _list(live is Map ? live['trades'] : null);
@@ -123,7 +127,114 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         color: color ?? Theme.of(context).colorScheme.onSurface)),
   );
 
-  Widget _recordList(List<dynamic> rows, String emptyText) {
+  Map<String, dynamic>? _storedOrderFor(Map<String, dynamic> liveRow) {
+    final brokerId = (liveRow['brokerOrderId'] ?? liveRow['orderId'] ?? '').toString();
+    final accountId = (liveRow['accountId'] ?? '').toString();
+    if (brokerId.isEmpty || accountId.isEmpty) return null;
+    for (final raw in _storedOrders) {
+      if (raw is Map && raw['brokerOrderId']?.toString() == brokerId && raw['brokerAccountId']?.toString() == accountId) {
+        return Map<String, dynamic>.from(raw);
+      }
+    }
+    return null;
+  }
+
+  void _showActionMessage(String message, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(message), backgroundColor: error ? Theme.of(context).colorScheme.error : null,
+    ));
+  }
+
+  Future<void> _modifyOrder(Map<String, dynamic> liveRow, Map<String, dynamic> stored) async {
+    final quantity = TextEditingController(text: (liveRow['quantity'] ?? stored['quantity'] ?? '').toString());
+    final price = TextEditingController(text: (liveRow['price'] ?? stored['price'] ?? '').toString());
+    final changes = await showDialog<Map<String, dynamic>>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Modify broker order'),
+      content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('Order ${stored['brokerOrderId'] ?? ''}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
+        const SizedBox(height: 12),
+        TextField(controller: quantity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity')),
+        const SizedBox(height: 10),
+        TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Price (0 for market orders)')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
+        FilledButton(onPressed: () {
+          final q = int.tryParse(quantity.text.trim());
+          final p = double.tryParse(price.text.trim());
+          if (q == null || q <= 0 || p == null || p < 0) return;
+          Navigator.pop(dialogContext, {'quantity': q, if (p > 0) 'price': p});
+        }, child: const Text('Update order')),
+      ],
+    ));
+    quantity.dispose(); price.dispose();
+    if (changes == null) return;
+    try {
+      final response = await ApiClient.instance.patch('/api/v1/executions/orders/${stored['id']}', data: changes);
+      final body = _unwrap(response.data);
+      _showActionMessage(body is Map ? (body['message']?.toString() ?? 'Modify request accepted by broker') : 'Modify request sent to broker');
+      await _load(silent: true);
+    } on DioException catch (e) { _showActionMessage(_message(e), error: true); }
+    catch (e) { _showActionMessage(e.toString(), error: true); }
+  }
+
+  Future<void> _cancelOrder(Map<String, dynamic> liveRow, Map<String, dynamic> stored) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Cancel broker order?'),
+      content: Text('Cancel ${liveRow['symbol'] ?? 'this order'} for ${liveRow['quantity'] ?? stored['quantity']} units? The broker may reject cancellation if it has already filled.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Keep order')),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), style: FilledButton.styleFrom(backgroundColor: Colors.redAccent), child: const Text('Cancel order'))],
+    ));
+    if (confirmed != true) return;
+    try {
+      await ApiClient.instance.post('/api/v1/executions/orders/${stored['id']}/cancel');
+      _showActionMessage('Cancellation request acknowledged. Refreshing broker order status.');
+      await _load(silent: true);
+    } on DioException catch (e) { _showActionMessage(_message(e), error: true); }
+    catch (e) { _showActionMessage(e.toString(), error: true); }
+  }
+
+  Future<void> _exitPosition(Map<String, dynamic> row) async {
+    final quantity = (row['quantity'] as num?)?.toDouble() ?? double.tryParse(row['quantity']?.toString() ?? '') ?? 0;
+    if (quantity == 0) { _showActionMessage('No open net quantity to exit', error: true); return; }
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Exit live broker position?'),
+      content: Text('Send a market ${quantity > 0 ? 'SELL' : 'BUY'} order for ${quantity.abs().toStringAsFixed(0)} units of ${row['symbol'] ?? 'this position'}? This submits a real order to the broker.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Go back')),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), style: FilledButton.styleFrom(backgroundColor: Colors.redAccent), child: const Text('Confirm exit'))],
+    ));
+    if (confirmed != true) return;
+    try {
+      final response = await ApiClient.instance.post('/api/v1/executions/positions/exit', data: {
+        'brokerAccountId': row['accountId'], 'symbol': row['symbol'], 'exchange': row['exchange'],
+      });
+      final payload = _unwrap(response.data);
+      final status = payload is Map ? (payload['status'] ?? 'BROKER_RESPONSE').toString() : 'BROKER_RESPONSE';
+      final brokerId = payload is Map ? payload['brokerOrderId']?.toString() : null;
+      _showActionMessage(brokerId == null ? 'Exit request response: $status. Verify the broker order book.' : 'Exit order acknowledged: $brokerId. This is not a fill confirmation.');
+      await _load(silent: true);
+    } on DioException catch (e) { _showActionMessage(_message(e), error: true); }
+    catch (e) { _showActionMessage(e.toString(), error: true); }
+  }
+
+  Widget _rowActions(Map<String, dynamic> row, {required bool isOrder, required bool isPosition}) {
+    final cs = Theme.of(context).colorScheme;
+    if (isOrder) {
+      final stored = _storedOrderFor(row);
+      final status = (row['status'] ?? row['orderStatus'] ?? '').toString().toUpperCase();
+      final eligible = const {'OPEN','PENDING','PARTIAL'}.contains(status);
+      if (stored == null || !eligible) return Tooltip(message: stored == null ? 'Only NexTrade-submitted broker orders can be modified or cancelled' : 'Order is not open at the broker', child: Icon(Icons.lock_outline_rounded, size: 15, color: Theme.of(context).hintColor));
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(visualDensity: VisualDensity.compact, tooltip: 'Modify order', onPressed: () => _modifyOrder(row, stored), icon: Icon(Icons.edit_outlined, size: 16, color: cs.primary)),
+        IconButton(visualDensity: VisualDensity.compact, tooltip: 'Cancel order', onPressed: () => _cancelOrder(row, stored), icon: const Icon(Icons.cancel_outlined, size: 16, color: Colors.redAccent)),
+      ]);
+    }
+    if (isPosition) return IconButton(visualDensity: VisualDensity.compact, tooltip: 'Exit position', onPressed: () => _exitPosition(row), icon: const Icon(Icons.logout_rounded, size: 16, color: Colors.redAccent));
+    return const SizedBox.shrink();
+  }
+
+  Widget _recordList(List<dynamic> rows, String emptyText, {bool isOrder = false, bool isPosition = false}) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!, textAlign: TextAlign.center,
       style: const TextStyle(color: Colors.redAccent, fontSize: 11)));
@@ -146,8 +257,9 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
               dataRowMaxHeight: 48,
               headingTextStyle: TextStyle(fontSize: 9, fontWeight: FontWeight.w900,
                 letterSpacing: .35, color: Theme.of(context).colorScheme.onSurfaceVariant),
-              columns: const [
-                DataColumn(label: Text('ACCOUNT')),
+              columns: [
+                const DataColumn(label: Text('ACTIONS')),
+                const DataColumn(label: Text('ACCOUNT')),
                 DataColumn(label: Text('BROKER')),
                 DataColumn(label: Text('ORDER ID')),
                 DataColumn(label: Text('SYMBOL')),
@@ -177,7 +289,8 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                 final time = row['placedAt'] ?? row['tradedAt'] ?? row['updatedAt'] ?? row['timestamp'];
                 final timeText = time == null ? '—' : time.toString().replaceFirst('T', ' ').split('.').first;
                 return DataRow(cells: [
-                  DataCell(_tableCell(row['accountName'] ?? row['clientId'], bold: true)),
+                  DataCell(_rowActions(row, isOrder: isOrder, isPosition: isPosition)),
+                DataCell(_tableCell(row['accountName'] ?? row['clientId'], bold: true)),
                   DataCell(_tableCell(broker)),
                   DataCell(_tableCell(orderId)),
                   DataCell(_tableCell(row['symbol'] ?? row['tradingsymbol'] ?? row['tradingSymbol'], bold: true)),
@@ -272,8 +385,8 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       ]),
       ),
       Expanded(child: TabBarView(controller: _tabController, children: [
-        _recordList(_orders, 'No live broker orders'),
-        _recordList(_positions, 'No live positions'),
+        _recordList(_orders, 'No live broker orders', isOrder: true),
+        _recordList(_positions, 'No live positions', isPosition: true),
         _recordList(_holdings, 'No holdings'),
         _recordList(_trades, 'No executed trades'),
         _pnlView(),
