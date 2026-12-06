@@ -13,6 +13,32 @@ export class AngelOneAdapter implements BrokerAdapter {
   readonly brokerCode = 'ANGELONE';
   private readonly logger = new Logger(AngelOneAdapter.name);
 
+  // Angel One documents a maximum of 50 tokens per Market Data API request
+  // and a rate limit of one request per second. Serialize batches per adapter.
+  private marketDataQueue: Promise<void> = Promise.resolve();
+  private lastMarketDataRequestAt = 0;
+
+  private async getMarketDataBatch(exchangeTokens: Record<string, string[]>) {
+    let release!: () => void;
+    const previous = this.marketDataQueue;
+    this.marketDataQueue = new Promise<void>((resolve) => { release = resolve; });
+    await previous;
+    try {
+      const waitMs = Math.max(0, 1000 - (Date.now() - this.lastMarketDataRequestAt));
+      if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+      this.lastMarketDataRequestAt = Date.now();
+      return await this.request(
+        '/rest/secure/angelbroking/market/v1/quote/',
+        this.currentMarketDataSession!,
+        this.currentMarketDataApiKey!,
+        'POST',
+        { mode: 'LTP', exchangeTokens },
+      );
+    } finally {
+      release();
+    }
+  }
+
   private async request(path: string, session: BrokerSession | null, apiKey: string, method = 'GET', body?: unknown, includeEnvelope = false) {
     const localIp = process.env.ANGELONE_CLIENT_LOCAL_IP ?? '';
     const publicIp = process.env.ANGELONE_CLIENT_PUBLIC_IP ?? '';
@@ -175,56 +201,71 @@ export class AngelOneAdapter implements BrokerAdapter {
     return (d ?? []).map((x: any) => ({ brokerTradeId: String(x.tradeid), orderId: String(x.orderid), symbol: x.tradingsymbol, exchange: x.exchange, transactionType: x.transactiontype, quantity: Number(x.quantity), price: Number(x.price), tradedAt: new Date(x.filltime ?? Date.now()), raw: x }));
   }
   async getQuotes(session: BrokerSession, symbols: string[]): Promise<BrokerQuote[]> {
-    const tokens = symbols.map((value) => value.split('|')).filter((value) => value.length >= 3);
-    const output: BrokerQuote[] = [];
-    const failures: any[] = [];
-    // Limit concurrency to five requests to improve latency without flooding SmartAPI.
-    for (let offset = 0; offset < tokens.length; offset += 5) {
-      const batch = tokens.slice(offset, offset + 5);
-      const results = await Promise.allSettled(batch.map(async ([exchange, symbol, token]) => {
-        const response: any = await this.request(
-          '/rest/secure/angelbroking/order/v1/getLtpData',
-          session,
-          (session.raw as any).apiKey,
-          'POST',
-          { exchange, tradingsymbol: symbol, symboltoken: token },
-        );
-        const data: any = Array.isArray(response) ? response[0] : response;
-        if (!data || !Number.isFinite(Number(data.ltp))) return null;
-        return {
-          symbol, exchange, ltp: Number(data.ltp), bid: 0, ask: 0,
-          change: 0, changePercent: 0, timestamp: new Date(), raw: data,
-        } as BrokerQuote;
+    const tokens = symbols
+      .map((value) => value.split('|'))
+      .filter((value) => value.length >= 3 && value[0] && value[1] && value[2])
+      .map(([exchange, symbol, token]) => ({
+        exchange: exchange.toUpperCase(),
+        symbol,
+        token: String(token),
       }));
-      for (let index = 0; index < results.length; index++) {
-        const result = results[index];
-        const [failedExchange, failedSymbol, failedToken] = batch[index];
-        if (result.status === 'fulfilled' && result.value) output.push(result.value);
-        else if (result.status === 'rejected') {
-          const reason = result.reason;
-          failures.push(reason);
-          const response = typeof reason?.getResponse === 'function' ? reason.getResponse() : null;
-          const details = response && typeof response === 'object' ? response as Record<string, any> : {};
-          const brokerResponse = details.brokerResponse && typeof details.brokerResponse === 'object'
-            ? details.brokerResponse as Record<string, any>
-            : {};
-          const message = Array.isArray(details.message)
-            ? details.message.join('; ')
-            : details.message ?? reason?.message ?? 'Unknown broker error';
-          const errorCode = details.errorCode ?? brokerResponse.errorcode ?? null;
-          const httpStatus = details.httpStatus ?? reason?.getStatus?.() ?? null;
-          this.logger.warn(`Angel One quote failure ${JSON.stringify({
-            exchange: failedExchange, tradingSymbol: failedSymbol, instrumentToken: failedToken,
-            httpStatus, errorCode, message,
-            brokerResponse: brokerResponse,
+    if (!tokens.length) return [];
+
+    const output: BrokerQuote[] = [];
+    // Official Angel One Market Data API: up to 50 tokens per request.
+    // Keep exchange buckets separate and never substitute simulated/stale prices.
+    for (let offset = 0; offset < tokens.length; offset += 50) {
+      const batch = tokens.slice(offset, offset + 50);
+      const exchangeTokens: Record<string, string[]> = {};
+      for (const item of batch) {
+        (exchangeTokens[item.exchange] ??= []).push(item.token);
+      }
+
+      const response = await this.request(
+        '/rest/secure/angelbroking/market/v1/quote/',
+        session,
+        (session.raw as any).apiKey,
+        'POST',
+        { mode: 'LTP', exchangeTokens },
+      );
+      const fetched = Array.isArray(response?.fetched)
+        ? response.fetched
+        : Array.isArray(response)
+          ? response
+          : [];
+      const byToken = new Map<string, any>();
+      for (const item of fetched) {
+        const token = String(item?.symbolToken ?? item?.symboltoken ?? item?.token ?? '');
+        if (token) byToken.set(token, item);
+      }
+
+      for (const requested of batch) {
+        const data = byToken.get(requested.token);
+        const ltp = Number(data?.ltp);
+        if (!Number.isFinite(ltp) || ltp <= 0) {
+          this.logger.warn(`Angel One Market Data API did not return a valid LTP ${JSON.stringify({
+            exchange: requested.exchange,
+            tradingSymbol: requested.symbol,
+            instrumentToken: requested.token,
+            unfetched: response?.unfetched ?? null,
           })}`);
+          continue;
         }
+        output.push({
+          symbol: requested.symbol,
+          exchange: requested.exchange,
+          ltp,
+          bid: 0,
+          ask: 0,
+          change: Number(data?.netChange ?? 0),
+          changePercent: Number(data?.percentChange ?? 0),
+          timestamp: data?.exchFeedTime ? new Date(data.exchFeedTime) : new Date(),
+          raw: data,
+        });
       }
     }
-    if (output.length === 0 && failures.length > 0) throw failures[0];
     return output;
   }
-
   async getCandles(session: BrokerSession, symbolToken: string, exchange: string, interval: string, fromDate: string, toDate: string): Promise<BrokerCandle[]> {
     const data: any = await this.request('/rest/secure/angelbroking/historical/v1/getCandleData', session, (session.raw as any).apiKey, 'POST', {
       exchange, symboltoken: symbolToken, interval, fromdate: fromDate, todate: toDate,
