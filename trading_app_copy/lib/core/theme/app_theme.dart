@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  static const Color background = Color(0xFF0B1018);
-  static const Color surface = Color(0xFF121A24);
+  static const Color background = Color(0xFF0D1522);
+  static const Color surface = Color(0xFF152133);
   static const Color accent = Color(0xFF4C8DFF);
 
   static ThemeData dark(BuildContext context) => ThemeData(
@@ -15,11 +16,10 @@ class AppTheme {
       surface: surface,
       error: Color(0xFFFF6B78),
       outline: Color(0xFF2A3B53),
-      outlineVariant: Color(0xFF1D2A3D),
+      outlineVariant: Color(0xFF24344A),
       surfaceTint: Colors.transparent,
     ),
-    fontFamily: 'Inter',
-    textTheme: ThemeData.dark().textTheme.apply(
+    textTheme: GoogleFonts.manropeTextTheme(ThemeData.dark().textTheme).apply(
       bodyColor: const Color(0xFFDCE4EF),
       displayColor: const Color(0xFFEAF0F8),
       fontFamily: 'Inter',
@@ -31,7 +31,7 @@ class AppTheme {
     ),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
       minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
       textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
     )),
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
@@ -40,12 +40,12 @@ class AppTheme {
       textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
     )),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
       textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
     )),
     tabBarTheme: const TabBarThemeData(
       dividerColor: Colors.transparent, labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-      unselectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+      unselectedLabelStyle: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500),
       indicatorSize: TabBarIndicatorSize.label,
     ),
     chipTheme: ChipThemeData(
@@ -79,13 +79,13 @@ class AppTheme {
       dividerThickness: 0.5,
       horizontalMargin: 12,
       columnSpacing: 20,
-      headingTextStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .4, color: Color(0xFF9EADC1)),
+      headingTextStyle: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .35, color: Color(0xFF9EADC1)),
       dataTextStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFFDCE4EF)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: const Color(0xFF172338),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF263548))),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2A3D56))),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF263548))),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: accent, width: 1.2)),
       labelStyle: const TextStyle(color: Color(0xFF91A0B8)),
@@ -97,15 +97,14 @@ class AppTheme {
   static ThemeData light(BuildContext context) => ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
-    scaffoldBackgroundColor: const Color(0xFFF4F7FC),
+    scaffoldBackgroundColor: const Color(0xFFF6F8FC),
     colorScheme: const ColorScheme.light(
       primary: Color(0xFF245FD6),
       secondary: Color(0xFF9B742F),
       surface: Colors.white,
       error: Color(0xFFB9384B),
     ),
-    fontFamily: 'Inter',
-    textTheme: ThemeData.light().textTheme.apply(
+    textTheme: GoogleFonts.manropeTextTheme(ThemeData.light().textTheme).apply(
       bodyColor: const Color(0xFF26364A),
       displayColor: const Color(0xFF142236),
       fontFamily: 'Inter',
