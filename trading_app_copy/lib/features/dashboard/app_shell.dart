@@ -110,28 +110,43 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   Widget _sidebar(String name, String email, UserRole? role) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final groups = <String, List<String>>{
       'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Trading terminal', 'Watchlists', 'Notifications'] : ['Overview', 'Trading terminal', 'Trading groups', 'Broker accounts', 'Broker login', 'Watchlists', 'Notifications'],
       'EXECUTION': role == UserRole.viewer ? ['Executions', 'Orders', 'Positions', 'P&L'] : ['Signals', 'Executions', 'Orders', 'Positions', 'P&L'],
-      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': role == UserRole.superAdmin ? ['Users', 'Roles & access', 'Tenants', 'Subscriptions'] : ['Users', 'Roles & access', 'Tenants', 'Subscriptions'],
+      if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': ['Users', 'Roles & access', 'Tenants', 'Subscriptions'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Settings', 'Menus & modules', 'Modules', 'Audit trail'],
     };
-    return Container(color: Theme.of(context).colorScheme.surface, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Container(color: cs.surface, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 24, 16, 24), child: Row(children: [
         Container(width: 38, height: 38, decoration: BoxDecoration(gradient: const LinearGradient(colors: [_blue, _gold]), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.candlestick_chart_rounded, color: Colors.white)),
-        if (!_collapsed) ...[const SizedBox(width: 12), const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('NEXTRADE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.5)), Text('ALGO PLATFORM', style: TextStyle(color: _muted, fontSize: 9, letterSpacing: 1.7))]))],
+        if (!_collapsed) ...[
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('NEXTRADE', style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+            Text('ALGO PLATFORM', style: TextStyle(color: theme.hintColor, fontSize: 9, letterSpacing: 1.7)),
+          ])),
+        ],
       ])),
-      const Divider(color: _line, height: 1),
+      Divider(color: theme.dividerColor, height: 1),
       Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(12, 18, 12, 12), children: [
         for (final entry in groups.entries) ...[
-          if (!_collapsed) Padding(padding: const EdgeInsets.fromLTRB(12, 16, 8, 8), child: Text(entry.key, style: const TextStyle(color: _muted, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.5))),
+          if (!_collapsed) Padding(padding: const EdgeInsets.fromLTRB(12, 16, 8, 8), child: Text(entry.key, style: TextStyle(color: theme.hintColor, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.5))),
           for (final item in entry.value) _navItem(item),
         ],
       ])),
-      const Divider(color: _line, height: 1),
+      Divider(color: theme.dividerColor, height: 1),
       Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-        CircleAvatar(radius: 17, backgroundColor: _panel2, child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: const TextStyle(color: _gold, fontWeight: FontWeight.bold))),
-        if (!_collapsed) ...[const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12, fontWeight: FontWeight.w700)), Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10))])), IconButton(tooltip: 'Sign out', onPressed: () async { await ref.read(authProvider.notifier).logout(); if (mounted) context.go('/login'); }, icon: const Icon(Icons.logout_rounded, color: _muted, size: 18))]
+        CircleAvatar(radius: 17, backgroundColor: cs.surfaceContainerHighest, child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: TextStyle(color: cs.secondary, fontWeight: FontWeight.bold))),
+        if (!_collapsed) ...[
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurface, fontSize: 12, fontWeight: FontWeight.w700)),
+            Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: theme.hintColor, fontSize: 10)),
+          ])),
+          IconButton(tooltip: 'Sign out', onPressed: () async { await ref.read(authProvider.notifier).logout(); if (mounted) context.go('/login'); }, icon: Icon(Icons.logout_rounded, color: theme.hintColor, size: 18)),
+        ],
       ])),
     ]));
   }
