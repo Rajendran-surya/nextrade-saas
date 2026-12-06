@@ -5,6 +5,7 @@ import 'crud_resource_page.dart';
 import '../trading-terminal/terminal_page.dart';
 import '../trading-terminal/orders_page.dart';
 import '../broker-accounts/broker_account_list_page.dart';
+import '../groups/trading_groups_page.dart';
 import '../../core/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -61,7 +62,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (wide) AnimatedContainer(duration: const Duration(milliseconds: 180), width: _collapsed ? 78 : 252, child: _sidebar(auth.name ?? 'Trader', auth.email ?? '', auth.role)),
         Expanded(child: Column(children: [
           _topbar(wide, auth.name ?? 'Trader', auth.user is Map ? auth.user['profileImageUrl']?.toString() : null),
-          Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : (_active == 'Broker accounts' || _active == 'Broker login') ? const BrokerAccountListPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
+          Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : _active == 'Trading groups' ? const TradingGroupsPage() : (_active == 'Broker accounts' || _active == 'Broker login') ? const BrokerAccountListPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
         ])),
       ]),
     );
