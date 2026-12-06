@@ -28,6 +28,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   String _searchQuery = '';
   Timer? _quoteTimer;
   bool _quotesLoading = false;
+  bool _quotesRefreshPending = false;
 
   dynamic _unwrap(dynamic value) {
     if (value is Map && value.containsKey('data')) return _unwrap(value['data']);
@@ -35,7 +36,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   }
 
   Future<void> _refreshQuotes() async {
-    if (_symbols.isEmpty || _quotesLoading) return;
+    if (_symbols.isEmpty) return;
+    if (_quotesLoading) { _quotesRefreshPending = true; return; }
     _quotesLoading = true;
     try {
       final byExchange = <String, List<String>>{};
@@ -71,6 +73,10 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
       });
     } finally {
       _quotesLoading = false;
+      if (_quotesRefreshPending && mounted) {
+        _quotesRefreshPending = false;
+        _refreshQuotes();
+      }
     }
   }
 
