@@ -245,7 +245,7 @@ export class ExecutionsService {
         results.push({ accountId: account.id, accountName: account.accountName, executionId: job.id, status: 'FAILED', message: error?.message ?? 'Broker request failed' });
       }
     }
-    return { groupId, symbol, exchange, side, results, submitted: results.filter((r) => r.status === 'SUBMITTED').length, failed: results.filter((r) => r.status === 'FAILED').length };
+    return { groupId, symbol, exchange, side, results, submitted: results.filter((r) => r.status === 'ACKNOWLEDGED' || r.status === 'SUBMITTED').length, failed: results.filter((r) => r.status === 'FAILED').length };
   }
 
   async modifyBrokerOrder(orderId: string, changes: any, tenantId: string) {
