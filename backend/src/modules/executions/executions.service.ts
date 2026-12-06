@@ -237,15 +237,27 @@ export class ExecutionsService {
             price: orderType === 'MARKET' ? null : price, status: ack.status,
             brokerOrderId: ack.brokerOrderId, clientOrderId: key.slice(0, 19),
           } }),
-          this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: 'ACKNOWLEDGED', payload: { symbol, exchange, side, orderType, productType, brokerOrderId: ack.brokerOrderId, brokerStatus: ack.status, message: ack.message } } }),
+          this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: ack.status, payload: { symbol, exchange, side, orderType, productType, brokerOrderId: ack.brokerOrderId, brokerStatus: ack.status, brokerResponse: ack.raw ?? null, message: ack.message } } }),
         ]);
-        results.push({ accountId: account.id, accountName: account.accountName, executionId: job.id, brokerOrderId: ack.brokerOrderId, status: 'ACKNOWLEDGED', message: ack.message ?? 'Broker acknowledged the request; check order book for final status.', brokerResponse: ack.raw ?? null });
+        results.push({ accountId: account.id, accountName: account.accountName, executionId: job.id, brokerOrderId: ack.brokerOrderId, status: ack.status, brokerConfirmed: ack.status === 'BROKER_CONFIRMED', message: ack.message ?? 'Broker response received; verify the broker order book.', brokerResponse: ack.raw ?? null });
       } catch (error: any) {
-        await this.prisma.signalExecutionJobs.update({ where: { id: job.id }, data: { status: 'FAILED', payload: { symbol, exchange, side, error: error?.message ?? 'Broker request failed' } } });
-        results.push({ accountId: account.id, accountName: account.accountName, executionId: job.id, status: 'FAILED', message: error?.message ?? 'Broker request failed', errorCode: error?.status ?? error?.response?.status ?? null, brokerResponse: error?.response?.data ?? error?.response ?? null });
+        const brokerError = typeof error?.getResponse === 'function' ? error.getResponse() : null;
+        const errorMessage = typeof brokerError === 'string'
+          ? brokerError
+          : brokerError?.message ?? error?.message ?? 'Broker request failed';
+        const errorCode = brokerError?.errorCode ?? brokerError?.httpStatus ?? error?.status ?? null;
+        const brokerResponse = brokerError?.brokerResponse ?? brokerError ?? error?.response?.data ?? null;
+        await this.prisma.signalExecutionJobs.update({
+          where: { id: job.id },
+          data: { status: 'FAILED', payload: { symbol, exchange, side, error: errorMessage, errorCode, brokerResponse } },
+        });
+        results.push({
+          accountId: account.id, accountName: account.accountName, executionId: job.id,
+          status: 'FAILED', message: errorMessage, errorCode, brokerResponse,
+        });
       }
     }
-    return { groupId, symbol, exchange, side, results, submitted: results.filter((r) => r.status === 'ACKNOWLEDGED' || r.status === 'SUBMITTED').length, failed: results.filter((r) => r.status === 'FAILED').length };
+    return { groupId, symbol, exchange, side, results, submitted: results.filter((r) => r.status === 'BROKER_CONFIRMED').length, failed: results.filter((r) => r.status === 'FAILED').length };
   }
 
   async modifyBrokerOrder(orderId: string, changes: any, tenantId: string) {
