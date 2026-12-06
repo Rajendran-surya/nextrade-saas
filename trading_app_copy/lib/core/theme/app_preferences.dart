@@ -13,6 +13,7 @@ class AppPreferences extends ChangeNotifier {
   String fontSize = 'Default';
   String layoutDensity = 'Comfortable';
   String? logoBase64;
+  String? faviconBase64;
 
   double get fontScale => switch (fontSize) {
     'Small' => 0.94,
@@ -40,6 +41,7 @@ class AppPreferences extends ChangeNotifier {
     fontSize = p.getString('nextrade_font_size') ?? fontSize;
     layoutDensity = p.getString('nextrade_layout_density') ?? layoutDensity;
     logoBase64 = p.getString('nextrade_logo_base64');
+    faviconBase64 = p.getString('nextrade_favicon_base64');
     notifyListeners();
   }
 
@@ -51,16 +53,20 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> applyBranding({required String name, required String whatsapp, String? logo, bool clearLogo = false}) async {
+  Future<void> applyBranding({required String name, required String whatsapp, String? logo, bool clearLogo = false, String? favicon, bool clearFavicon = false}) async {
     appName = name.trim().isEmpty ? 'NexTrade' : name.trim();
     whatsappNumber = whatsapp.replaceAll(RegExp(r'[^0-9]'), '');
     if (logo != null) logoBase64 = logo;
     if (clearLogo) logoBase64 = null;
+    if (favicon != null) faviconBase64 = favicon;
+    if (clearFavicon) faviconBase64 = null;
     final p = await SharedPreferences.getInstance();
     await p.setString('nextrade_brand_name', appName);
     await p.setString('nextrade_whatsapp', whatsappNumber);
     if (logo != null) await p.setString('nextrade_logo_base64', logo);
     if (clearLogo) await p.remove('nextrade_logo_base64');
+    if (favicon != null) await p.setString('nextrade_favicon_base64', favicon);
+    if (clearFavicon) await p.remove('nextrade_favicon_base64');
     notifyListeners();
   }
 }
