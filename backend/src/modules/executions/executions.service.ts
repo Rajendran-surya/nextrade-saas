@@ -257,9 +257,6 @@ export class ExecutionsService {
     if (!order.brokerAccountId || !order.brokerOrderId || !order.brokerAccount) {
       throw new BadRequestException('This is not a broker-submitted order and cannot be modified through the broker API');
     }
-    if (!['ACKNOWLEDGED', 'SUBMITTED', 'OPEN', 'PENDING', 'PARTIAL'].includes(String(order.status).toUpperCase())) {
-      throw new BadRequestException(`Order status ${order.status} is not modifiable`);
-    }
     if (order.brokerAccount.broker.code !== 'ANGELONE') {
       throw new BadRequestException(`Order modification is not enabled for ${order.brokerAccount.broker.code}`);
     }
@@ -285,6 +282,11 @@ export class ExecutionsService {
     }
     if (Object.keys(allowed).length === 0) throw new BadRequestException('Provide at least one supported order change');
     const live = await this.brokerAccounts.getLiveSession(order.brokerAccountId, tenantId);
+    const current = (await live.adapter.getOrders(live.session)).find((item) => item.brokerOrderId === order.brokerOrderId);
+    if (!current) throw new BadRequestException('Order is not present in the current broker order book');
+    if (!['OPEN', 'PENDING', 'PARTIAL'].includes(String(current.status).toUpperCase())) {
+      throw new BadRequestException(`Broker order status ${current.brokerStatus ?? current.status} is not modifiable`);
+    }
     const ack = await live.adapter.modifyOrder(live.session, order.brokerOrderId, allowed);
     return this.prisma.orders.update({ where: { id: order.id }, data: { quantity: allowed.quantity ?? order.quantity, price: allowed.price ?? order.price, status: ack.status } });
   }
@@ -298,13 +300,15 @@ export class ExecutionsService {
     if (!order.brokerAccountId || !order.brokerOrderId || !order.brokerAccount) {
       throw new BadRequestException('This is not a broker-submitted order and cannot be cancelled through the broker API');
     }
-    if (!['ACKNOWLEDGED', 'SUBMITTED', 'OPEN', 'PENDING', 'PARTIAL'].includes(String(order.status).toUpperCase())) {
-      throw new BadRequestException(`Order status ${order.status} is not cancellable`);
-    }
     if (order.brokerAccount.broker.code !== 'ANGELONE') {
       throw new BadRequestException(`Order cancellation is not enabled for ${order.brokerAccount.broker.code}`);
     }
     const live = await this.brokerAccounts.getLiveSession(order.brokerAccountId, tenantId);
+    const current = (await live.adapter.getOrders(live.session)).find((item) => item.brokerOrderId === order.brokerOrderId);
+    if (!current) throw new BadRequestException('Order is not present in the current broker order book');
+    if (!['OPEN', 'PENDING', 'PARTIAL'].includes(String(current.status).toUpperCase())) {
+      throw new BadRequestException(`Broker order status ${current.brokerStatus ?? current.status} is not cancellable`);
+    }
     const ack = await live.adapter.cancelOrder(live.session, order.brokerOrderId);
     return this.prisma.orders.update({ where: { id: order.id }, data: { status: ack.status } });
   }
