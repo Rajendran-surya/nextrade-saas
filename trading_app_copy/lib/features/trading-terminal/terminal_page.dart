@@ -447,12 +447,10 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     color: Theme.of(context).scaffoldBackgroundColor,
     child: LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
-      final height = constraints.maxHeight;
       final compact = width < 1450;
-      // Keep the three-pane workspace only when each panel has enough room.
-      // Short viewports use the tabbed layout so the chart and activity controls
-      // never compete for a fixed vertical height.
-      final useDesktopWorkspace = width >= 1500 && height >= 620;
+      // Desktop and laptop widths use the three-panel grid regardless of
+      // viewport height. Only narrow/mobile layouts use the tabbed workspace.
+      final useDesktopWorkspace = width >= 1200;
       return Column(children: [
         _terminalHeader(compact),
         Expanded(child: useDesktopWorkspace
