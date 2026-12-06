@@ -128,7 +128,17 @@ class _AppShellState extends ConsumerState<AppShell> {
       builder: (ctx, setDialogState) {
         Widget avatar() {
           if (uploadedImage != null) {
-            return Image.memory(base64Decode(uploadedImage!), width: 76, height: 76, fit: BoxFit.cover);
+            // uploadedImage is a complete data URI; Image.memory needs only its base64 payload.
+            try {
+              return Image.memory(
+                base64Decode(uploadedImage!.split(',').last),
+                width: 76,
+                height: 76,
+                fit: BoxFit.cover,
+              );
+            } catch (_) {
+              return const Icon(Icons.broken_image_outlined, size: 34);
+            }
           }
           final current = user['profileImageUrl']?.toString() ?? '';
           if (!removeImage && current.startsWith('data:image/')) {
@@ -154,12 +164,22 @@ class _AppShellState extends ConsumerState<AppShell> {
                   TextButton.icon(onPressed: () async {
                     final file = await FilePicker.pickFile(type: FileType.image);
                     if (file == null) return;
+                    final extension = (file.extension ?? '').toLowerCase();
+                    if (!['png', 'jpg', 'jpeg', 'webp'].contains(extension)) {
+                      if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Use a PNG, JPG or WebP image.')));
+                      return;
+                    }
                     final bytes = await file.readAsBytes();
+                    if (bytes.isEmpty) {
+                      if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('The selected image is empty. Choose another file.')));
+                      return;
+                    }
                     if (bytes.length > 1024 * 1024) {
                       if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Choose a profile image under 1 MB.')));
                       return;
                     }
-                    setDialogState(() { uploadedImage = 'data:image/${file.extension?.toLowerCase() == 'png' ? 'png' : file.extension?.toLowerCase() == 'webp' ? 'webp' : 'jpeg'};base64,${base64Encode(bytes)}'; removeImage = false; });
+                    final mime = extension == 'png' ? 'png' : extension == 'webp' ? 'webp' : 'jpeg';
+                    setDialogState(() { uploadedImage = 'data:image/$mime;base64,${base64Encode(bytes)}'; removeImage = false; });
                   }, icon: const Icon(Icons.upload_rounded, size: 16), label: const Text('Upload')),
                   TextButton(onPressed: () => setDialogState(() { uploadedImage = null; removeImage = true; }), child: const Text('Remove')),
                 ]),
