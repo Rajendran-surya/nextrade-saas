@@ -46,8 +46,15 @@ export class UsersService {
     const lastName = data.lastName === undefined ? user.lastName : String(data.lastName).trim();
     const profileImageUrl = data.profileImageUrl === undefined ? (user as any).profileImageUrl : String(data.profileImageUrl).trim();
     if (data.firstName !== undefined && !firstName) throw new BadRequestException('First name is required');
-    if (profileImageUrl && !/^https:\/\//i.test(profileImageUrl)) {
-      throw new BadRequestException('Profile image must be a secure HTTPS image URL');
+    if (profileImageUrl) {
+      const isHttpsUrl = /^https:\/\//i.test(profileImageUrl);
+      const isUploadedImage = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(profileImageUrl);
+      if (!isHttpsUrl && !isUploadedImage) {
+        throw new BadRequestException('Profile image must be an HTTPS URL or an uploaded PNG, JPG, or WebP image');
+      }
+      if (isUploadedImage && profileImageUrl.length > 1_450_000) {
+        throw new BadRequestException('Profile image must be 1 MB or smaller');
+      }
     }
     return this.prisma.users.update({
       where: { id },
