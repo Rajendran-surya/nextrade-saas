@@ -20,6 +20,7 @@ class _ChartPanelState extends State<ChartPanel> {
   Timer? _quoteTimer;
   bool _loading = true;
   bool _quoteRequestInFlight = false;
+  bool _quoteRefreshPending = false;
   bool _candlesLoading = true;
   String? _error;
   String? _candleError;
@@ -58,7 +59,7 @@ class _ChartPanelState extends State<ChartPanel> {
   }
 
   Future<void> _loadQuote({bool silent = false}) async {
-    if (_quoteRequestInFlight) return;
+    if (_quoteRequestInFlight) { _quoteRefreshPending = true; return; }
     _quoteRequestInFlight = true;
     if (!silent && mounted) setState(() { _loading = true; _error = null; });
     try {
@@ -74,6 +75,10 @@ class _ChartPanelState extends State<ChartPanel> {
       if (mounted) setState(() { _error = error.message ?? 'Quote request failed'; _loading = false; });
     } finally {
       _quoteRequestInFlight = false;
+      if (_quoteRefreshPending && mounted) {
+        _quoteRefreshPending = false;
+        _loadQuote(silent: true);
+      }
     }
   }
 
