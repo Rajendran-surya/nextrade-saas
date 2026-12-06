@@ -60,15 +60,34 @@ class _OrderPopupState extends State<OrderPopup> {
       final submitted = raw is Map ? raw['submitted'] ?? 0 : 0;
       final failed = raw is Map ? raw['failed'] ?? 0 : 0;
       final results = raw is Map && raw['results'] is List ? (raw['results'] as List) : <dynamic>[];
-      final detail = results.map((item) {
-        if (item is! Map) return item.toString();
-        final account = item['accountName'] ?? item['accountId'] ?? 'Broker account';
-        return '$account: ${item['status'] ?? 'UNKNOWN'} · ${item['brokerOrderId'] ?? item['message'] ?? ''}';
-      }).join('\n');
+      final lines = <String>[];
+      var acknowledged = 0;
+      var rejected = 0;
+      var pending = 0;
+      for (final item in results) {
+        if (item is! Map) { lines.add(item.toString()); continue; }
+        final account = (item['accountName'] ?? item['accountId'] ?? 'Broker account').toString();
+        final status = (item['status'] ?? 'UNKNOWN').toString().toUpperCase();
+        final orderId = item['brokerOrderId']?.toString();
+        final message = (item['message'] ?? '').toString();
+        final response = item['brokerResponse'];
+        if (status == 'ACKNOWLEDGED' && orderId != null && orderId.isNotEmpty) {
+          acknowledged++;
+          lines.add('SUCCESS · $account\\nAngel One order ID: $orderId\\n$message');
+          if (response != null) lines.add('Actual broker response: $response');
+        } else if (status == 'FAILED' || (status == 'ACKNOWLEDGED' && (orderId == null || orderId.isEmpty))) {
+          rejected++;
+          lines.add('FAILED · $account\\n${message.isEmpty ? 'Broker did not return a valid order ID. Check the Angel One order book before retrying.' : message}');
+          if (response != null) lines.add('Broker response: $response');
+        } else {
+          pending++;
+          lines.add('PENDING · $account\\nStatus: $status\\n${message.isEmpty ? 'Waiting for broker confirmation.' : message}');
+        }
+      }
       setState(() {
-        _resultText = 'Broker acknowledgements: $submitted · Failed: $failed'
-            '${detail.isEmpty ? '' : '\n$detail'}'
-            '\nACKNOWLEDGED means Angel One returned an order ID; verify the final status in Orders.';
+        _resultText = 'ANGEL ONE RESPONSE  ·  Accepted $acknowledged  ·  Pending $pending  ·  Failed $rejected'
+            '${lines.isEmpty ? '\\nNo per-account response was returned by the server.' : '\\n\\n${lines.join('\\n\\n')}'}'
+            '\\n\\nAccepted means the broker returned an order ID; it does not mean the order was filled. Check Orders for COMPLETE or REJECTED.';
       });
     } on DioException catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_errorMessage(error))));
