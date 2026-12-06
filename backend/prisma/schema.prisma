@@ -19,6 +19,7 @@ model tenants {
   appModules     appModules[]
   tradingGroups  tradingGroups[]
   brokerAccounts brokerAccounts[]
+  staticIpServers staticIpServers[]
   brokers        brokers[]
 
   @@map("tenants")
@@ -323,6 +324,31 @@ model brokerAccounts {
   groupAccounts         groupAccounts[]
   orders                orders[]
   executionJobs         signalExecutionJobs[]
+  staticIpServer        staticIpServers?
+}
+
+model staticIpServers {
+  id                       String         @id @default(uuid())
+  tenantId                 String         @map("tenant_id")
+  tenant                   tenants        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider                 String         @default("SQUARE_BROTHERS")
+  planCode                 String         @map("plan_code")
+  planName                 String         @map("plan_name")
+  monthlyPrice             Decimal        @map("monthly_price") @db.Decimal(10, 2)
+  currency                 String         @default("INR")
+  status                   String         @default("AWAITING_PURCHASE")
+  publicIpv4               String?        @unique @map("public_ipv4")
+  externalOrderRef         String?        @map("external_order_ref")
+  assignedBrokerAccountId  String?        @unique @map("assigned_broker_account_id")
+  assignedBrokerAccount    brokerAccounts? @relation(fields: [assignedBrokerAccountId], references: [id], onDelete: SetNull)
+  ipVerifiedAt             DateTime?      @map("ip_verified_at")
+  routeStatus              String         @default("NOT_CONFIGURED") @map("route_status")
+  notes                    String?
+  createdAt                DateTime       @default(now()) @map("created_at")
+  updatedAt                DateTime       @updatedAt @map("updated_at")
+
+  @@index([tenantId, status])
+  @@map("static_ip_servers")
 }
 
 model tradingGroups {
