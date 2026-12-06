@@ -247,51 +247,118 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     ]),
   );
 
+  Future<void> _openGroupPicker() async {
+    final search = TextEditingController();
+    String query = '';
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) {
+        final filtered = groups.where((g) {
+          final name = (g['name'] ?? '').toString().toLowerCase();
+          final code = (g['groupCode'] ?? '').toString().toLowerCase();
+          return name.contains(query.toLowerCase()) || code.contains(query.toLowerCase());
+        }).toList();
+        return AlertDialog(
+          title: const Text('Choose trading group'),
+          content: SizedBox(width: 420, height: 420, child: Column(children: [
+            TextField(
+              controller: search,
+              autofocus: true,
+              onChanged: (value) => refresh(() => query = value),
+              decoration: InputDecoration(
+                hintText: 'Search group name or code',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: query.isEmpty ? null : IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: () { search.clear(); refresh(() => query = ''); },
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Expanded(child: filtered.isEmpty
+              ? const Center(child: Text('No matching groups'))
+              : ListView.separated(
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, index) {
+                    final group = filtered[index];
+                    final id = group['id'].toString();
+                    final active = id == selectedGroupId;
+                    return ListTile(
+                      dense: true,
+                      selected: active,
+                      leading: Icon(Icons.hub_rounded, color: active ? Theme.of(context).colorScheme.primary : Theme.of(context).hintColor),
+                      title: Text((group['name'] ?? 'Trading group').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text((group['groupCode'] ?? '').toString()),
+                      trailing: active ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary) : null,
+                      onTap: () => Navigator.of(dialogContext).pop(id),
+                    );
+                  },
+                )),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(''), child: const Text('Clear selection')),
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Close')),
+          ],
+        );
+      }),
+    );
+    search.dispose();
+    if (selected == null || !mounted) return;
+    setState(() => selectedGroupId = selected.isEmpty ? null : selected);
+  }
+
   Widget _terminalHeader(bool compact) {
     final accounts = _groupBrokerAccounts;
     final children = accounts.where((a) => a['groupRole'] != 'MASTER').toList();
     final master = accounts.where((a) => a['groupRole'] == 'MASTER').toList();
     final connected = _connectedCount;
     final cs = Theme.of(context).colorScheme;
+    final selected = _selectedGroup;
     return Container(
-      height: 54,
+      height: 58,
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: cs.surface,
-        border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .7)),
-        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .55)),
+        borderRadius: BorderRadius.circular(13),
       ),
       child: Row(children: [
-        Icon(Icons.account_tree_outlined, size: 16, color: cs.primary),
+        Icon(Icons.account_tree_rounded, size: 17, color: cs.primary),
         const SizedBox(width: 9),
-        Expanded(flex: compact ? 5 : 4, child: loadingGroups
-          ? const LinearProgressIndicator(minHeight: 2)
-          : groups.isEmpty
-            ? Text(groupError ?? 'No trading groups', maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11))
-            : DropdownButtonHideUnderline(child: DropdownButton<String>(
-                isExpanded: true,
-                value: groups.any((g) => g['id']?.toString() == selectedGroupId) ? selectedGroupId : null,
-                dropdownColor: cs.surface,
-                hint: const Text('Select group', style: TextStyle(fontSize: 11)),
-                items: groups.map((g) => DropdownMenuItem<String>(
-                  value: g['id'].toString(),
-                  child: Text(g['name']?.toString() ?? 'Trading group',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurface)),
-                )).toList(),
-                onChanged: (value) => setState(() => selectedGroupId = value),
-              ))),
-        const SizedBox(width: 12),
-        Container(width: 1, height: 25, color: Theme.of(context).dividerColor),
-        const SizedBox(width: 12),
+        Expanded(flex: compact ? 5 : 4, child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: loadingGroups || groups.isEmpty ? null : _openGroupPicker,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 5),
+            child: Row(children: [
+              Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(selected == null ? (groupError ?? 'Select trading group') : (selected['name'] ?? 'Trading group').toString(),
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurface)),
+                Text(selected == null ? 'Search and choose a workspace' : (selected['groupCode'] ?? 'ACTIVE WORKSPACE').toString(),
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 9, color: cs.onSurfaceVariant)),
+              ])),
+              Icon(Icons.keyboard_arrow_down_rounded, color: cs.onSurfaceVariant, size: 19),
+            ]),
+          ),
+        )),
+        if (selectedGroupId != null) IconButton(
+          visualDensity: VisualDensity.compact, tooltip: 'Clear selected group',
+          onPressed: () => setState(() => selectedGroupId = null),
+          icon: Icon(Icons.close_rounded, size: 16, color: cs.onSurfaceVariant),
+        ),
+        const SizedBox(width: 7),
+        Container(width: 1, height: 26, color: Theme.of(context).dividerColor),
+        const SizedBox(width: 10),
         Expanded(flex: compact ? 6 : 7, child: Row(children: [
           if (!compact) ...[
             Icon(Icons.workspace_premium_outlined, size: 15, color: _terminalGold),
             const SizedBox(width: 5),
-            Flexible(child: Text(master.isEmpty ? 'Master: —' :
-              'Master: ${(master.first['accountName'] ?? master.first['clientId'] ?? 'Master').toString()}',
+            Flexible(child: Text(master.isEmpty ? 'Master: —' : 'Master: ${(master.first['accountName'] ?? master.first['clientId'] ?? 'Master').toString()}',
               maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600))),
             const SizedBox(width: 12),
@@ -302,8 +369,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
           if (!compact) ...[
             const SizedBox(width: 7),
             Expanded(child: Text(children.map((a) => (a['accountName'] ?? a['clientId'] ?? 'Account').toString()).join(' · '),
-              maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant))),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant))),
           ] else const Spacer(),
           Icon(Icons.circle, size: 7, color: accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold),
           const SizedBox(width: 5),
