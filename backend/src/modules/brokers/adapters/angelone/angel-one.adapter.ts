@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, BadRequestException, UnauthorizedException, ServiceUnavailableException, BadGatewayException, Logger } from '@nestjs/common';
 import { isIP } from 'node:net';
 import {
   BrokerAdapter, BrokerCredentials, BrokerSession, BrokerProfile, BrokerFunds,
@@ -11,11 +11,12 @@ const BASE = 'https://apiconnect.angelone.in';
 @Injectable()
 export class AngelOneAdapter implements BrokerAdapter {
   readonly brokerCode = 'ANGELONE';
+  private readonly logger = new Logger(AngelOneAdapter.name);
 
   private async request(path: string, session: BrokerSession | null, apiKey: string, method = 'GET', body?: unknown) {
     const localIp = process.env.ANGELONE_CLIENT_LOCAL_IP ?? '';
     const publicIp = process.env.ANGELONE_CLIENT_PUBLIC_IP ?? '';
-    const macAddress = process.env.ANGELONE_MAC_ADDRESS ?? '';
+    const macAddress = (process.env.ANGELONE_MAC_ADDRESS ?? '').replace(/-/g, ':');
     if (isIP(localIp) === 0 || isIP(publicIp) === 0 || !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(macAddress)) {
       throw new BadRequestException('Configure valid ANGELONE_CLIENT_LOCAL_IP, ANGELONE_CLIENT_PUBLIC_IP (registered static IP), and ANGELONE_MAC_ADDRESS in backend/.env');
     }
@@ -28,14 +29,67 @@ export class AngelOneAdapter implements BrokerAdapter {
       'X-PrivateKey': apiKey,
     };
     if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
-    const response = await fetch(BASE + path, {
-      method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    const payload: any = await response.json().catch(() => ({}));
-    if (!response.ok || payload.status === false) {
+    const url = BASE + path;
+    const safeBody = body && typeof body === 'object'
+      ? Object.fromEntries(Object.entries(body as Record<string, unknown>).map(([key, value]) =>
+          /password|pin|totp|token|secret|clientcode/i.test(key) ? [key, '[REDACTED]'] : [key, value]))
+      : body;
+    const startedAt = Date.now();
+    this.logger.log(`Angel One request ${JSON.stringify({
+      method, url, headers: {
+        'Content-Type': headers['Content-Type'], Accept: headers.Accept,
+        'X-UserType': headers['X-UserType'], 'X-SourceID': headers['X-SourceID'],
+        'X-ClientLocalIP': localIp, 'X-ClientPublicIP': publicIp,
+        'X-MACAddress': macAddress, 'X-PrivateKey': '[REDACTED]',
+        Authorization: session?.accessToken ? 'Bearer [REDACTED]' : undefined,
+      }, body: safeBody,
+    })}`);
+    let response: Response;
+    let rawText = '';
+    try {
+      response = await fetch(url, {
+        method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        signal: AbortSignal.timeout(15000),
+      });
+      rawText = await response.text();
+    } catch (error: any) {
+      this.logger.error(`Angel One transport failure ${JSON.stringify({
+        method, url, durationMs: Date.now() - startedAt,
+        message: error?.message ?? 'Network error',
+      })}`);
+      throw new BadGatewayException({
+        message: 'Unable to reach Angel One API',
+        broker: 'ANGELONE', endpoint: url, method,
+        transportError: error?.message ?? 'Network error',
+      });
+    }
+    let payload: any;
+    try { payload = rawText ? JSON.parse(rawText) : {}; }
+    catch { payload = { rawBody: rawText }; }
+    this.logger.log(`Angel One response ${JSON.stringify({
+      method, url, httpStatus: response.status, durationMs: Date.now() - startedAt,
+      brokerStatus: payload?.status, errorCode: payload?.errorcode ?? null,
+      message: payload?.message ?? null, body: payload,
+    })}`);
+    if (!response.ok || payload.status === false || payload.errorcode) {
       const message = payload.message || payload.errorcode || `Angel One API returned HTTP ${response.status}`;
-      if (response.status === 401 || response.status === 403) throw new UnauthorizedException(message);
-      throw new ServiceUnavailableException(message);
+      if (response.status === 401 || response.status === 403) {
+        throw new UnauthorizedException({
+          message, broker: 'ANGELONE', endpoint: url, method,
+          httpStatus: response.status, errorCode: payload.errorcode ?? null, brokerResponse: payload,
+        });
+      }
+      throw new BadGatewayException({
+        message, broker: 'ANGELONE', endpoint: url, method,
+        httpStatus: response.status, errorCode: payload.errorcode ?? null, brokerResponse: payload,
+      });
+    }
+    if (!Object.prototype.hasOwnProperty.call(payload, 'data')) {
+      throw new BadGatewayException({
+        message: 'Angel One response did not contain a data field',
+        broker: 'ANGELONE', endpoint: url, method,
+        httpStatus: response.status, brokerResponse: payload,
+      });
     }
     return payload.data;
   }
@@ -126,25 +180,82 @@ export class AngelOneAdapter implements BrokerAdapter {
     throw new ServiceUnavailableException('Use the Angel One SmartAPI WebSocket stream service; REST quote polling is available until stream is established.');
   }
   async placeOrder(session: BrokerSession, order: NormalizedOrderRequest): Promise<BrokerOrderAck> {
-    if (!(order as any).symbolToken) throw new BadRequestException('A valid instrument token from the daily scrip master is required');
-    const d: any = await this.request('/rest/secure/angelbroking/order/v1/placeOrder', session, (session.raw as any).apiKey, 'POST', {
-      variety: 'NORMAL', tradingsymbol: order.symbol, symboltoken: (order as any).symbolToken,
-      transactiontype: order.transactionType, exchange: order.exchange, ordertype: order.orderType,
-      producttype: order.productType === 'DELIVERY' ? 'CNC' : order.productType, duration: order.validity ?? 'DAY',
-      price: String(order.price ?? 0), triggerprice: String(order.triggerPrice ?? 0),
-      quantity: String(order.quantity), squareoff: '0', stoploss: '0',
+    const symbolToken = String((order as any).symbolToken ?? '').trim();
+    const quantity = Number(order.quantity);
+    const transactionType = String(order.transactionType).toUpperCase();
+    const orderType = String(order.orderType).toUpperCase();
+    const exchange = String(order.exchange).toUpperCase();
+    const productType = String(order.productType).toUpperCase();
+    if (!symbolToken) throw new BadRequestException('A valid instrument token from the daily scrip master is required');
+    if (!session?.accessToken || !session.clientId || !(session.raw as any)?.apiKey) {
+      throw new UnauthorizedException('Angel One account session is incomplete. Reconnect the broker account.');
+    }
+    if (!Number.isInteger(quantity) || quantity <= 0) throw new BadRequestException('Angel One order quantity must be a positive whole number');
+    if (!['BUY', 'SELL'].includes(transactionType)) throw new BadRequestException('Invalid Angel One transaction type');
+    if (!['MARKET', 'LIMIT', 'STOPLOSS_LIMIT', 'STOPLOSS_MARKET'].includes(orderType)) throw new BadRequestException('Invalid Angel One order type');
+    if (!['NSE', 'BSE', 'NFO', 'MCX', 'BFO'].includes(exchange)) throw new BadRequestException('Unsupported Angel One exchange');
+    if (!['INTRADAY', 'DELIVERY', 'CARRYFORWARD'].includes(productType)) throw new BadRequestException('Unsupported Angel One product type');
+
+    // SmartAPI expects DELIVERY (not CNC) for cash-and-carry equity orders.
+    const body = {
+      variety: 'NORMAL',
+      tradingsymbol: order.symbol,
+      symboltoken: symbolToken,
+      transactiontype: transactionType,
+      exchange,
+      ordertype: orderType,
+      producttype: productType,
+      duration: order.validity ?? 'DAY',
+      price: String(orderType === 'MARKET' ? 0 : order.price ?? 0),
+      triggerprice: String(order.triggerPrice ?? 0),
+      quantity: String(quantity),
+      disclosedquantity: String(order.disclosedQuantity ?? 0),
+      squareoff: '0',
+      stoploss: '0',
       ...(order.clientOrderId ? { ordertag: order.clientOrderId.slice(0, 20) } : {}),
-    });
-    const brokerOrderId = typeof d === 'string' || typeof d === 'number'
-      ? String(d)
-      : String(d?.orderid ?? d?.orderId ?? '');
-    if (!brokerOrderId || brokerOrderId === '[object Object]' || brokerOrderId === 'undefined') {
-      throw new ServiceUnavailableException('Angel One returned success without a broker order ID. Check the Angel One order book before retrying to avoid a duplicate order.');
+    };
+    const d: any = await this.request(
+      '/rest/secure/angelbroking/order/v1/placeOrder',
+      session, (session.raw as any).apiKey, 'POST', body,
+    );
+    const brokerOrderId = String(d?.orderid ?? d?.orderId ?? '');
+    if (!/^\d{10,}$/.test(brokerOrderId)) {
+      throw new BadGatewayException({
+        message: 'Angel One did not return a valid broker order ID. Do not retry until the broker order book is checked.',
+        broker: 'ANGELONE', endpoint: BASE + '/rest/secure/angelbroking/order/v1/placeOrder',
+        brokerResponse: d ?? null,
+      });
+    }
+
+    // The API response is only an acknowledgement. Confirm the exact broker order
+    // against Angel One's own order book before reporting it as broker-confirmed.
+    let brokerOrder: BrokerOrder | undefined;
+    let lastOrderBookError: string | undefined;
+    for (const delay of [0, 500, 1200, 2200]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      try {
+        const rows = await this.getOrders(session);
+        brokerOrder = rows.find((row) => row.brokerOrderId === brokerOrderId);
+        if (brokerOrder) break;
+      } catch (error: any) {
+        lastOrderBookError = error?.message ?? 'Order book query failed';
+      }
+    }
+    if (!brokerOrder) {
+      this.logger.warn(`Angel One order acknowledgement not yet visible in order book ${JSON.stringify({
+        brokerOrderId, clientId: session.clientId, symbol: order.symbol, exchange,
+        orderBookError: lastOrderBookError ?? null,
+      })}`);
+      return {
+        brokerOrderId, clientOrderId: order.clientOrderId, status: 'BROKER_ACK_UNVERIFIED',
+        message: 'Angel One returned an order ID, but the order was not found in its Order Book during verification. Do not submit it again until you check the broker Order Book.',
+        raw: { placeOrderResponse: d, orderBookVerified: false, orderBookError: lastOrderBookError ?? null },
+      };
     }
     return {
-      brokerOrderId, clientOrderId: order.clientOrderId, status: 'ACKNOWLEDGED',
-      message: 'Angel One acknowledged the request. Check the broker order book for OPEN, COMPLETE, or REJECTED status.',
-      raw: d,
+      brokerOrderId, clientOrderId: order.clientOrderId, status: 'BROKER_CONFIRMED',
+      message: `Order verified in Angel One Order Book with broker status: ${brokerOrder.brokerStatus}`,
+      raw: { placeOrderResponse: d, orderBookVerified: true, orderBookEntry: brokerOrder.raw },
     };
   }
   async modifyOrder(session: BrokerSession, orderId: string, changes: any): Promise<BrokerOrderAck> {
