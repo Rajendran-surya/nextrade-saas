@@ -63,6 +63,13 @@ export class BrokerAccountsService {
       where: { id: data.brokerId, isEnabled: true, OR: [{ tenantId }, { tenantId: null }] },
     });
     if (!broker) throw new NotFoundException('Enabled broker not found in this tenant');
+    if (broker.code === 'ANGELONE') {
+      const ip = String(data.staticIp ?? '').trim();
+      const parts = ip.split('.');
+      if (parts.length !== 4 || parts.some((part) => !/^\\d{1,3}$/.test(part) || Number(part) > 255)) {
+        throw new ConflictException('A valid registered Primary Static Public IPv4 address is required for Angel One accounts');
+      }
+    }
     const existing = await this.prisma.brokerAccounts.findFirst({
       where: { tenantId, clientId: data.clientId, brokerId: data.brokerId, deletedAt: null },
     });
