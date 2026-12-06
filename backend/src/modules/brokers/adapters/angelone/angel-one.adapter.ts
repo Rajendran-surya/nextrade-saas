@@ -110,10 +110,11 @@ export class AngelOneAdapter implements BrokerAdapter {
       brokerStatus: payload?.status, errorCode: payload?.errorcode ?? null,
       message: payload?.message ?? null, body: redact(payload),
     })}`);
-    if (!response.ok || payload.status === false || payload.errorcode) {
-      let message = payload.message || payload.errorcode || `Angel One API returned HTTP ${response.status}`;
+    const brokerErrorCode = payload?.errorcode ?? payload?.errorCode ?? null;
+    if (!response.ok || payload.status === false || payload.success === false || Boolean(brokerErrorCode)) {
+      let message = payload.message || brokerErrorCode || `Angel One API returned HTTP ${response.status}`;
       if (response.status === 403) {
-        const errorCode = String(payload.errorcode ?? '').toUpperCase();
+        const errorCode = String(brokerErrorCode ?? '').toUpperCase();
         const diagnostic = errorCode === 'AG7002'
           ? 'Angel One rejected the request because the outgoing public IP does not match the registered static IP. Verify the actual egress IP used by this backend/account route and the IP registered in SmartAPI.'
           : 'Angel One denied access. Verify the SmartAPI API key and permissions, registered static IP versus the actual outgoing public IP, and that the broker session is valid.';
@@ -122,12 +123,12 @@ export class AngelOneAdapter implements BrokerAdapter {
       if (response.status === 401 || response.status === 403) {
         throw new UnauthorizedException({
           message, broker: 'ANGELONE', endpoint: url, method,
-          httpStatus: response.status, errorCode: payload.errorcode ?? null, brokerResponse: payload,
+          httpStatus: response.status, errorCode: brokerErrorCode, brokerResponse: payload,
         });
       }
       throw new BadGatewayException({
         message, broker: 'ANGELONE', endpoint: url, method,
-        httpStatus: response.status, errorCode: payload.errorcode ?? null, brokerResponse: payload,
+        httpStatus: response.status, errorCode: brokerErrorCode, brokerResponse: payload,
       });
     }
     if (!Object.prototype.hasOwnProperty.call(payload, 'data')) {
