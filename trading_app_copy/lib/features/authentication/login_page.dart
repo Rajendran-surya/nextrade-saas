@@ -56,9 +56,11 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
         child: Row(children: [
           if (wide)
             Expanded(
-              flex: 6,
+              flex: 7,
               child: Container(
-                padding: const EdgeInsets.all(54),
+                width: double.infinity,
+                height: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 64, vertical: 48),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
@@ -113,10 +115,20 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(28),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 430),
+                  constraints: const BoxConstraints(maxWidth: 500),
                   child: Container(
                     padding: EdgeInsets.all(wide ? 30 : 0),
-                    decoration: wide ? BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: theme.dividerColor), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 35, offset: const Offset(0, 18))]) : null,
+                    decoration: wide ? BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                        colors: [cs.surface, cs.surface.withValues(alpha: .96)]),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: cs.primary.withValues(alpha: .30), width: 1.1),
+                      boxShadow: [
+                        BoxShadow(color: Colors.black.withValues(alpha: .28), blurRadius: 48, spreadRadius: 2, offset: const Offset(0, 24)),
+                        BoxShadow(color: cs.primary.withValues(alpha: .10), blurRadius: 30, spreadRadius: -8, offset: const Offset(0, 8)),
+                        const BoxShadow(color: Colors.white10, blurRadius: 1, offset: Offset(-1, -1)),
+                      ],
+                    ) : null,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (!wide) ...[
                       Row(children: [
@@ -127,6 +139,18 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
                         Text('NEXTRADE', style: TextStyle(color: cs.onSurface, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
                       ]),
                       const SizedBox(height: 36),
+                    ],
+                    if (wide) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(color: cs.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(20)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.lock_outline_rounded, size: 12, color: cs.primary),
+                          const SizedBox(width: 6),
+                          Text('SECURE TRADING ACCESS', style: TextStyle(color: cs.primary, fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w900)),
+                        ]),
+                      ),
+                      const SizedBox(height: 18),
                     ],
                     Text('Welcome back', style: TextStyle(color: cs.onSurface, fontSize: 29, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 7),
