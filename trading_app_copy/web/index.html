@@ -40,7 +40,16 @@
           if (appleTitle) appleTitle.setAttribute('content', name);
           lastName = name;
         }
-        if (logo && logo !== lastLogo) {
+        if (!logo && lastLogo) {
+          var defaultFavicon = document.getElementById('nextrade-favicon');
+          if (defaultFavicon) {
+            defaultFavicon.setAttribute('type', 'image/svg+xml');
+            defaultFavicon.setAttribute('href', 'favicon.svg');
+          }
+          var defaultAppleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+          if (defaultAppleIcon) defaultAppleIcon.setAttribute('href', 'icons/Icon-192.png');
+          lastLogo = '';
+        } else if (logo && logo !== lastLogo) {
           var mime = logo.indexOf('iVBOR') === 0 ? 'image/png'
             : logo.indexOf('/9j/') === 0 ? 'image/jpeg'
             : logo.indexOf('UklGR') === 0 ? 'image/webp' : '';
