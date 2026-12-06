@@ -367,7 +367,7 @@ class _WhatsAppShortcut extends StatelessWidget {
       final uri = Uri.parse('https://wa.me/?text=Hello%20NexTrade%20support');
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     },
-    child: const Icon(Icons.chat_rounded),
+    child: const Text('WA', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Colors.white)),
   );
 }
 
