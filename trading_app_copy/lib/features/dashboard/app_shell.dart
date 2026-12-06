@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,6 +14,8 @@ import '../../core/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/theme_mode_controller.dart';
+import '../../core/theme/app_preferences.dart';
+import 'platform_settings_page.dart';
 
 const _bg = Color(0xFF0B1018);
 const _panel = Color(0xFF121A24);
@@ -33,6 +36,35 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   String _active = 'Overview';
   bool _collapsed = false;
+  @override
+  void initState() {
+    super.initState();
+    _loadBranding();
+  }
+
+  Future<void> _loadBranding() async {
+    try {
+      final response = await ApiClient.instance.get('/api/v1/settings');
+      final raw = response.data is Map ? response.data['data'] : response.data;
+      if (raw is! List) return;
+      for (final row in raw.whereType<Map>()) {
+        if (row['key']?.toString() != 'app.branding') continue;
+        final value = row['value'];
+        final config = value is Map ? value : value is String ? jsonDecode(value) : null;
+        if (config is Map) {
+          await AppPreferences.instance.applyBranding(
+            name: (config['appName'] ?? 'NexTrade').toString(),
+            whatsapp: (config['whatsappNumber'] ?? '').toString(),
+            logo: config['logoBase64']?.toString(),
+          );
+        }
+        break;
+      }
+    } catch (_) {
+      // Keep the last locally cached branding if the settings API is unavailable.
+    }
+  }
+
   final Map<String, String> _routes = {
     'Overview': '/api/v1/health',
     'Trading groups': '/api/v1/groups',
@@ -68,11 +100,11 @@ class _AppShellState extends ConsumerState<AppShell> {
           Expanded(child: Column(children: [
             _topbar(wide, auth.name ?? 'Trader', auth.user is Map ? auth.user['profileImageUrl']?.toString() : null),
             const SizedBox(height: 42, child: IndexTicker()),
-            Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : _active == 'Trading groups' ? const TradingGroupsPage() : (_active == 'Broker connections') ? const BrokerAccountListPage() : _active == 'Server & Static IP' ? const StaticIpPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
+            Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : _active == 'Trading groups' ? const TradingGroupsPage() : (_active == 'Broker connections') ? const BrokerAccountListPage() : _active == 'Server & Static IP' ? const StaticIpPage() : _active == 'Settings' ? const PlatformSettingsPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
           ])),
         ]),
         Positioned(right: 20, bottom: 88, child: _WhatsAppShortcut()),
-        Positioned(right: 20, bottom: 20, child: _ChatAssistantButton()),
+        Positioned(right: 20, bottom: 20, child: _ChatAssistantButton(onNavigate: (page) => setState(() => _active = page))),
       ]),
     );
   }
@@ -129,11 +161,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     };
     return Container(color: cs.surface, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 24, 16, 24), child: Row(children: [
-        Container(width: 38, height: 38, decoration: BoxDecoration(color: _blue.withOpacity(.14), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.candlestick_chart_rounded, color: _blue)),
+        Container(width: 38, height: 38, decoration: BoxDecoration(color: _blue.withOpacity(.14), borderRadius: BorderRadius.circular(8)), child: AppPreferences.instance.logoBytes == null ? const Icon(Icons.candlestick_chart_rounded, color: _blue) : ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(AppPreferences.instance.logoBytes!, fit: BoxFit.contain)),),
         if (!_collapsed) ...[
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('NEXTRADE', style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+            Text(AppPreferences.instance.appName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
             Text('ALGO PLATFORM', style: TextStyle(color: theme.hintColor, fontSize: 9, letterSpacing: 1.7)),
           ])),
         ],
@@ -360,18 +392,26 @@ class _WhatsAppShortcut extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FloatingActionButton.small(
     heroTag: 'nextrade-whatsapp',
-    tooltip: 'Contact on WhatsApp',
+    tooltip: 'Contact support on WhatsApp',
     backgroundColor: const Color(0xFF20B96A),
     foregroundColor: Colors.white,
     onPressed: () async {
-      final uri = Uri.parse('https://wa.me/?text=Hello%20NexTrade%20support');
+      final number = AppPreferences.instance.whatsappNumber;
+      if (number.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add your WhatsApp support number in Settings → Application branding.')));
+        return;
+      }
+      final uri = Uri.parse('https://wa.me/$number?text=Hello%20${Uri.encodeComponent(AppPreferences.instance.appName)}%20support');
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     },
-    child: const Text('WA', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Colors.white)),
+    child: const Icon(Icons.chat_rounded, size: 21),
   );
 }
 
 class _ChatAssistantButton extends StatelessWidget {
+  final ValueChanged<String> onNavigate;
+  const _ChatAssistantButton({required this.onNavigate});
+
   @override
   Widget build(BuildContext context) => FloatingActionButton(
     heroTag: 'nextrade-chat-assistant',
@@ -382,84 +422,150 @@ class _ChatAssistantButton extends StatelessWidget {
       useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => const _NexTradeAssistantSheet(),
+      builder: (_) => _NexTradeAssistantSheet(onNavigate: onNavigate),
     ),
-    child: const Icon(Icons.auto_awesome_rounded),
+    child: const Icon(Icons.support_agent_rounded),
   );
 }
 
 class _NexTradeAssistantSheet extends StatefulWidget {
-  const _NexTradeAssistantSheet();
+  final ValueChanged<String> onNavigate;
+  const _NexTradeAssistantSheet({required this.onNavigate});
   @override
   State<_NexTradeAssistantSheet> createState() => _NexTradeAssistantSheetState();
 }
 
 class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
   final _controller = TextEditingController();
-  final List<Map<String, String>> _messages = [
-    {'from':'assistant','text':'Hi! I can guide you around NexTrade. Ask about groups, broker connections, orders, static IP setup or the terminal.'},
+  final _scroll = ScrollController();
+  String? _lastTopic;
+  final List<Map<String, dynamic>> _messages = [
+    {'from':'assistant','text':'Hello! I’m your NexTrade guide. Tell me what you are trying to do or what is going wrong. I can walk you through the platform step by step.','action':null},
   ];
 
   @override
-  void dispose() { _controller.dispose(); super.dispose(); }
+  void dispose() { _controller.dispose(); _scroll.dispose(); super.dispose(); }
 
-  String _answer(String input) {
-    final q = input.toLowerCase();
-    if (q.contains('group')) return 'Open Trading groups to create a workspace, choose a master broker account and add child accounts. In the terminal, use the searchable group selector to switch workspaces.';
-    if (q.contains('broker') || q.contains('login')) return 'Open Broker connections, select the broker account and complete its login flow. The terminal shows the current group connection status.';
-    if (q.contains('order') || q.contains('modify') || q.contains('cancel') || q.contains('exit')) return 'Open Trading terminal → Group Activity. Use Orders to review submitted orders and Positions to review open positions. Modify and cancel are available only for eligible NexTrade-submitted broker orders.';
-    if (q.contains('ip') || q.contains('server')) return 'Open Server & Static IP to view available plans and the provisioning status of purchased infrastructure. A server is not ready for broker traffic until its egress route is verified.';
-    if (q.contains('watchlist') || q.contains('symbol')) return 'Use the Watchlist panel in Trading terminal. Search for an instrument and add it to the selected watchlist; selecting a symbol loads its chart.';
-    return 'I can help with Trading groups, Broker connections, Orders, Positions, Watchlists and Server & Static IP. For account-specific issues, contact your platform administrator.';
+  Map<String, String?> _answer(String input) {
+    final q = input.toLowerCase().trim();
+    if (RegExp(r'^(hi|hello|hey|good morning|good afternoon)\b').hasMatch(q)) {
+      return {'text':'Hi! What would you like to work on today? You can ask me to open a screen or explain a task.','action':null};
+    }
+    if (q.contains('terminal') || q.contains('chart') || q.contains('watchlist panel')) {
+      _lastTopic = 'terminal';
+      return {'text':'The Trading terminal has three work areas: Watchlist on the left, the selected instrument chart in the centre, and Group Activity on the right. First choose a trading group, then select a symbol. If the workspace looks blank, refresh the group list and confirm that your broker account is connected for today.','action':'Trading terminal'};
+    }
+    if (q.contains('group')) {
+      _lastTopic = 'groups';
+      return {'text':'To set up a group: 1) Open Trading groups. 2) Create a group with a clear name. 3) Choose the master broker account. 4) Add child broker accounts and save. Then open the Trading terminal and use the group selector to switch between workspaces. A group does not log in to brokers automatically; each account must complete its broker login.','action':'Trading groups'};
+    }
+    if (q.contains('broker') || q.contains('login') || q.contains('totp') || q.contains('angel')) {
+      _lastTopic = 'broker';
+      return {'text':'Open Broker connections, choose the broker account, and complete its daily login/OTP flow. Check that the account is ACTIVE, authenticated, and connected today. For Angel One static-IP errors, the public egress IP must exactly match the IP registered in SmartAPI. Never share your API secret or TOTP here.','action':'Broker connections'};
+    }
+    if (q.contains('modify') || q.contains('cancel') || q.contains('exit') || q.contains('order') || q.contains('trade')) {
+      _lastTopic = 'orders';
+      return {'text':'Open Trading terminal → Group Activity. Use Modify or Cancel only on eligible open orders that NexTrade can match to the broker order ID. Exit sends an opposite-side market order for the live net position, so confirm the symbol and quantity carefully before proceeding. A broker acknowledgement means accepted by the broker, not necessarily filled.','action':'Trading terminal'};
+    }
+    if (q.contains('position') || q.contains('holding') || q.contains('p&l') || q.contains('profit') || q.contains('loss')) {
+      _lastTopic = 'positions';
+      return {'text':'Open Positions or the Group Activity panel to review live broker positions and P&L. Values depend on the broker session and the latest quote. If no positions appear, confirm the correct group and that the broker login is valid for today.','action':'Positions'};
+    }
+    if (q.contains('static ip') || q.contains('server') || q.contains('ip address')) {
+      _lastTopic = 'ip';
+      return {'text':'Open Server & Static IP to review the provider resource and its routing state. A provisioned server is not automatically safe for broker traffic: the account-specific egress route must be configured and the outgoing public IP verified before the broker is used.','action':'Server & Static IP'};
+    }
+    if (q.contains('whatsapp') || q.contains('support number') || q.contains('branding') || q.contains('logo') || q.contains('font') || q.contains('layout') || q.contains('settings')) {
+      _lastTopic = 'settings';
+      return {'text':'Open Settings to change the application name, logo, WhatsApp support number, font family, font size and workspace density. Branding is saved to the platform settings; font and density preferences are saved for this browser.','action':'Settings'};
+    }
+    if (q.contains('watchlist') || q.contains('symbol') || q.contains('instrument') || q.contains('nifty') || q.contains('bank nifty')) {
+      _lastTopic = 'watchlist';
+      return {'text':'In the terminal Watchlist panel, search by symbol, company name or contract details. Use the plus action to add an instrument to the selected watchlist. Selecting the row loads its chart. For F&O contracts, verify the expiry, strike and lot size before placing an order.','action':'Trading terminal'};
+    }
+    if (q.contains('how') || q.contains('it') || q.contains('this') || q.contains('that')) {
+      if (_lastTopic == 'broker') return {'text':'For broker login, open Broker connections, select the account, and follow the displayed login steps. What exact message or error do you see after submitting the login?','action':'Broker connections'};
+      if (_lastTopic == 'orders') return {'text':'For an order issue, open Group Activity and check the broker response and order ID. Are you trying to place, modify, cancel or exit a position?','action':'Trading terminal'};
+      if (_lastTopic == 'groups') return {'text':'For group setup, open Trading groups and check the master account and child account assignments. Which step is failing: create, add child, or select group?','action':'Trading groups'};
+      if (_lastTopic == 'terminal') return {'text':'For a terminal issue, check that a group is selected and that at least one broker account is logged in today. Which panel is not loading: Watchlist, Chart or Group Activity?','action':'Trading terminal'};
+    }
+    if (q.contains('help') || q.contains('what can')) {
+      return {'text':'I can guide you through trading groups, broker login, terminal/watchlists, orders, positions, static IP, and application settings. Describe the task or paste the non-sensitive error message and I’ll suggest the next step.','action':null};
+    }
+    return {'text':'I want to make sure I understand. Are you asking about a screen that will not open, a task you want to complete, or an error message? Include the screen name and the exact non-sensitive message, and I’ll guide you one step at a time.','action':null};
   }
 
   void _send([String? quick]) {
     final value = (quick ?? _controller.text).trim();
     if (value.isEmpty) return;
+    final answer = _answer(value);
     setState(() {
       _messages.add({'from':'user','text':value});
-      _messages.add({'from':'assistant','text':_answer(value)});
+      _messages.add({'from':'assistant','text':answer['text']!, 'action':answer['action']});
       _controller.clear();
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+    });
+  }
+
+  void _openPage(String page) {
+    Navigator.of(context).pop();
+    widget.onNavigate(page);
   }
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: MediaQuery.sizeOf(context).height * .72,
+    height: MediaQuery.sizeOf(context).height * .76,
     child: Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(20,16,12,12), child: Row(children: [
-        Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.primary),
+        CircleAvatar(radius: 18, backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha:.12), child: Icon(Icons.support_agent_rounded, color: Theme.of(context).colorScheme.primary)),
         const SizedBox(width:10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('NexTrade assistant', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-          Text('Product help and navigation', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
+          Text('Guided product support · No broker secrets needed', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 10)),
         ])),
         IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
       ])),
       const Divider(height:1),
       Expanded(child: ListView.builder(
+        controller: _scroll,
         padding: const EdgeInsets.all(16),
         itemCount: _messages.length,
         itemBuilder: (context,index) {
           final item = _messages[index];
           final mine = item['from'] == 'user';
           return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: Container(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: const BoxConstraints(maxWidth: 480),
             margin: const EdgeInsets.only(bottom:10),
             padding: const EdgeInsets.symmetric(horizontal:14,vertical:11),
             decoration: BoxDecoration(
               color: mine ? Theme.of(context).colorScheme.primary.withValues(alpha:.13) : Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(15),
             ),
-            child: Text(item['text']!, style: const TextStyle(fontSize:12,height:1.45)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(item['text'] as String, style: const TextStyle(fontSize:12,height:1.5)),
+              if (!mine && item['action'] is String) Padding(
+                padding: const EdgeInsets.only(top:8),
+                child: TextButton.icon(onPressed: () => _openPage(item['action'] as String),
+                  icon: const Icon(Icons.open_in_new_rounded, size:14), label: Text('Open ${item['action']}')),
+              ),
+            ]),
           ));
         },
       )),
-      Padding(padding: EdgeInsets.fromLTRB(14,8,14,14+MediaQuery.viewInsetsOf(context).bottom), child: Row(children: [
-        Expanded(child: TextField(controller: _controller, onSubmitted: (_) => _send(), textInputAction: TextInputAction.send,
-          decoration: const InputDecoration(hintText:'Ask NexTrade…', prefixIcon: Icon(Icons.message_outlined)))),
-        const SizedBox(width:8),
-        IconButton.filled(onPressed: _send, icon: const Icon(Icons.send_rounded)),
+      Padding(padding: EdgeInsets.fromLTRB(14,8,14,14+MediaQuery.viewInsetsOf(context).bottom), child: Column(children: [
+        SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+          for (final q in ['Open terminal','Broker login','Order actions','App settings'])
+            Padding(padding: const EdgeInsets.only(right:6), child: ActionChip(label: Text(q, style: const TextStyle(fontSize:10)), onPressed: () => _send(q))),
+        ])),
+        const SizedBox(height:8),
+        Row(children: [
+          Expanded(child: TextField(controller: _controller, onSubmitted: (_) => _send(), textInputAction: TextInputAction.send,
+            decoration: const InputDecoration(hintText:'Tell me what you need help with…', prefixIcon: Icon(Icons.message_outlined)))),
+          const SizedBox(width:8),
+          IconButton.filled(onPressed: _send, icon: const Icon(Icons.send_rounded)),
+        ]),
       ])),
     ]),
   );
