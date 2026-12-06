@@ -385,6 +385,10 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
+    final warning = _apiErrors.isEmpty ? null : _apiErrors.first;
+    final warningText = warning is Map
+        ? (warning['message'] ?? warning['error'] ?? warning['api'] ?? 'Broker API warning').toString()
+        : warning?.toString();
     return Column(children: [
       Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
@@ -406,6 +410,25 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         Tab(text: 'Orders'), Tab(text: 'Positions'), Tab(text: 'Holdings'),
         Tab(text: 'Trades'), Tab(text: 'P&L'), Tab(text: 'Funds'), Tab(text: 'Execution'),
       ]),
+      ),
+      if (warningText != null) Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        color: Theme.of(context).colorScheme.errorContainer.withValues(alpha: .35),
+        child: Row(children: [
+          Icon(Icons.warning_amber_rounded, size: 14, color: Theme.of(context).colorScheme.error),
+          const SizedBox(width: 6),
+          Expanded(child: Text(warningText, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 9, color: Theme.of(context).colorScheme.onSurface))),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 28, height: 24),
+            padding: EdgeInsets.zero,
+            tooltip: 'Refresh activity',
+            onPressed: _loading ? null : () => _load(),
+            icon: const Icon(Icons.refresh_rounded, size: 14),
+          ),
+        ]),
       ),
       Expanded(child: TabBarView(controller: _tabController, children: [
         _recordList(_orders, 'No live broker orders', isOrder: true),
