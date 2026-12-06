@@ -124,6 +124,76 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
     name.dispose(); client.dispose(); apiKey.dispose(); pin.dispose(); staticIp.dispose();
   }
 
+  Future<void> _updateSavedCredentials(Map<String, dynamic> account) async {
+    final apiKey = TextEditingController();
+    final pin = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    bool saving = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Update saved broker credentials'),
+          content: SizedBox(
+            width: 460,
+            child: Form(
+              key: formKey,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextFormField(
+                  controller: apiKey,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'New SmartAPI key', prefixIcon: Icon(Icons.key_outlined)),
+                  validator: (v) => v == null || v.trim().isEmpty ? 'Enter the API key to replace the saved key' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: pin,
+                  obscureText: true,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'New trading PIN', prefixIcon: Icon(Icons.lock_outline)),
+                  validator: (v) => v == null || v.trim().isEmpty ? 'Enter the trading PIN to replace the saved PIN' : null,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Credentials are encrypted and saved to this broker account. They are not displayed again. Your current TOTP is requested separately whenever you connect.',
+                  style: TextStyle(fontSize: 11, height: 1.4),
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: saving ? null : () async {
+                if (!formKey.currentState!.validate()) return;
+                setDialogState(() => saving = true);
+                try {
+                  await _service.updateBrokerAccount(account['id'].toString(), {
+                    'apiKey': apiKey.text.trim(),
+                    'apiSecret': pin.text,
+                  });
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Broker credentials encrypted and saved')));
+                    await _load();
+                  }
+                } catch (e) {
+                  setDialogState(() => saving = false);
+                  if (dialogContext.mounted) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text(_message(e))));
+                  }
+                }
+              },
+              child: Text(saving ? 'Saving…' : 'Save credentials'),
+            ),
+          ],
+        ),
+      ),
+    );
+    apiKey.dispose();
+    pin.dispose();
+  }
+
   Future<void> _connect(Map account) async {
     final connected = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -199,9 +269,22 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
           Expanded(child: _detail('BROKER', (broker['code'] ?? 'ANGELONE').toString())),
         ]),
         const SizedBox(height: 14),
-        Align(alignment: Alignment.centerRight, child: connected
-          ? OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 17), label: const Text('Refresh status'))
-          : FilledButton.icon(onPressed: () => _connect(account), icon: const Icon(Icons.lock_open, size: 17), label: const Text('Login to Angel One'))),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => _updateSavedCredentials(account),
+              icon: const Icon(Icons.key_rounded, size: 16),
+              label: const Text('Update saved credentials'),
+            ),
+            if (connected)
+              OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 17), label: const Text('Refresh status'))
+            else
+              FilledButton.icon(onPressed: () => _connect(account), icon: const Icon(Icons.lock_open, size: 17), label: const Text('Login to Angel One')),
+          ],
+        ),
       ])),
     );
   }
