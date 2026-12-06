@@ -93,7 +93,7 @@ class _PlatformSettingsPageState extends State<PlatformSettingsPage> {
         'key': 'app.branding',
         'value': {'appName': name, 'whatsappNumber': phone, 'logoBase64': _logo},
       });
-      await _preferences.applyBranding(name: name, whatsapp: phone, logo: _logo);
+      await _preferences.applyBranding(name: name, whatsapp: phone, logo: _logo, clearLogo: _logo == null);
       if (mounted) _notice('Branding saved. The app header and WhatsApp shortcut are updated.');
     } catch (e) {
       if (mounted) _notice('Could not save branding: $e');
