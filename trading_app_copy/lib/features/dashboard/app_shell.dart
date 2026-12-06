@@ -11,11 +11,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/theme_mode_controller.dart';
 
-const _bg = Color(0xFF080D18);
-const _panel = Color(0xFF111A2B);
-const _panel2 = Color(0xFF172338);
-const _line = Color(0xFF24334B);
-const _blue = Color(0xFF4D8DFF);
+const _bg = Color(0xFF0B1018);
+const _panel = Color(0xFF121A24);
+const _panel2 = Color(0xFF182332);
+const _line = Color(0xFF263548);
+const _blue = Color(0xFF4C8DFF);
 const _gold = Color(0xFFD8B56D);
 const _muted = Color(0xFF91A0B8);
 const _green = Color(0xFF27C99A);
@@ -120,7 +120,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     };
     return Container(color: cs.surface, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 24, 16, 24), child: Row(children: [
-        Container(width: 38, height: 38, decoration: BoxDecoration(gradient: const LinearGradient(colors: [_blue, _gold]), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.candlestick_chart_rounded, color: Colors.white)),
+        Container(width: 38, height: 38, decoration: BoxDecoration(color: _blue.withOpacity(.14), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.candlestick_chart_rounded, color: _blue)),
         if (!_collapsed) ...[
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -162,8 +162,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       'Menus & modules' => Icons.widgets_rounded, 'Modules' => Icons.extension_rounded, _ => Icons.history_rounded,
     };
     return Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Tooltip(message: _collapsed ? label : '', child: InkWell(
-      borderRadius: BorderRadius.circular(10), onTap: () => setState(() => _active = label),
-      child: AnimatedContainer(duration: const Duration(milliseconds: 150), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), decoration: BoxDecoration(color: selected ? _blue.withOpacity(.15) : Colors.transparent, borderRadius: BorderRadius.circular(10), border: Border.all(color: selected ? _blue.withOpacity(.3) : Colors.transparent)),
+      borderRadius: BorderRadius.circular(7), onTap: () => setState(() => _active = label),
+      child: AnimatedContainer(duration: const Duration(milliseconds: 150), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), decoration: BoxDecoration(color: selected ? _blue.withOpacity(.15) : Colors.transparent, borderRadius: BorderRadius.circular(7), border: Border.all(color: selected ? _blue.withOpacity(.25) : Colors.transparent)),
         child: Row(children: [Icon(icon, size: 18, color: selected ? _blue : _muted), if (!_collapsed) ...[const SizedBox(width: 12), Expanded(child: Text(label, style: TextStyle(color: selected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).hintColor, fontSize: 12, fontWeight: selected ? FontWeight.w700 : FontWeight.w500))), if (selected) Container(width: 5, height: 5, decoration: const BoxDecoration(color: _blue, shape: BoxShape.circle))]]),
       ),
     )));
@@ -243,7 +243,7 @@ class _MetricCard extends StatelessWidget {
   @override Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Container(padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: Theme.of(context).dividerColor)),
+      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(8), border: Border.all(color: Theme.of(context).dividerColor)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Icon(icon, color: cs.primary, size: 17), const Spacer(), Icon(Icons.north_east, color: Theme.of(context).hintColor, size: 13)]),
         const Spacer(), Text(value, style: TextStyle(color: cs.onSurface, fontSize: 25, fontWeight: FontWeight.w900)),
