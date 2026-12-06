@@ -82,8 +82,8 @@ class _OrderPopupState extends State<OrderPopup> {
           if (response != null) lines.add('Actual broker error response: $response');
         } else {
           pending++;
-          lines.add('NOT YET VERIFIED · $account\nStatus: $status${orderId == null ? '' : '\nAngel One order ID: $orderId'}\n${message.isEmpty ? 'Do not retry until you check Angel One Order Book.' : message}');
-          if (response != null) lines.add('Broker response: $response');
+          lines.add('ANGEL ONE RESPONSE RECEIVED · $account\nStatus: $status${orderId == null || orderId.isEmpty ? '' : '\nAngel One order ID: $orderId'}\n${message.isEmpty ? 'Broker response received. Verify the order in Angel One Order Book before retrying.' : message}');
+          if (response != null) lines.add('Actual Angel One HTTP response: $response');
         }
       }
       setState(() {
