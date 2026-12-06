@@ -58,6 +58,16 @@ class _ChartPanelState extends State<ChartPanel> {
     return value;
   }
 
+  String _apiMessage(DioException error) {
+    final body = error.response?.data;
+    if (body is Map) {
+      final nested = body['error'];
+      if (nested is Map && nested['message'] != null) return nested['message'].toString();
+      if (body['message'] != null) return body['message'].toString();
+    }
+    return error.message ?? 'Market data request failed';
+  }
+
   Future<void> _loadQuote({bool silent = false}) async {
     if (_quoteRequestInFlight) { _quoteRefreshPending = true; return; }
     _quoteRequestInFlight = true;
@@ -72,7 +82,7 @@ class _ChartPanelState extends State<ChartPanel> {
         _error = null;
       });
     } on DioException catch (error) {
-      if (mounted) setState(() { _error = error.message ?? 'Quote request failed'; _loading = false; });
+      if (mounted) setState(() { _error = _apiMessage(error); _loading = false; });
     } finally {
       _quoteRequestInFlight = false;
       if (_quoteRefreshPending && mounted) {
@@ -96,7 +106,7 @@ class _ChartPanelState extends State<ChartPanel> {
         if (data is Map && data['marketDataStatus'] == 'BROKER_NOT_CONNECTED') _candleError = 'Connect Angel One to load historical candles';
       });
     } on DioException catch (error) {
-      if (mounted) setState(() { _candleError = error.message ?? 'Historical candles unavailable'; _candlesLoading = false; });
+      if (mounted) setState(() { _candleError = _apiMessage(error); _candlesLoading = false; });
     }
   }
 
@@ -191,7 +201,7 @@ class _ChartPanelState extends State<ChartPanel> {
           ]),
         ),
         const SizedBox(height: 12),
-        LayoutBuilder(builder: (context, constraints) {
+        LayoutBuilder(builder: (context, _) {
           return Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
