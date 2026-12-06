@@ -53,7 +53,7 @@ class _OrderPopupState extends State<OrderPopup> {
           break;
         }
       }
-      instrument ??= rows.isNotEmpty ? rows.first : null;
+      // Never apply another contract's lot size when an exact symbol match is unavailable.
       final lot = int.tryParse(instrument?['lotSize']?.toString() ?? '') ?? 1;
       if (!mounted) return;
       setState(() {
