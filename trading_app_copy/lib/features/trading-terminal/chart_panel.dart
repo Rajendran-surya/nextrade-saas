@@ -19,6 +19,7 @@ class ChartPanel extends StatefulWidget {
 class _ChartPanelState extends State<ChartPanel> {
   Timer? _quoteTimer;
   bool _loading = true;
+  bool _quoteRequestInFlight = false;
   bool _candlesLoading = true;
   String? _error;
   String? _candleError;
@@ -57,14 +58,22 @@ class _ChartPanelState extends State<ChartPanel> {
   }
 
   Future<void> _loadQuote({bool silent = false}) async {
+    if (_quoteRequestInFlight) return;
+    _quoteRequestInFlight = true;
     if (!silent && mounted) setState(() { _loading = true; _error = null; });
     try {
       final response = await ApiClient.instance.get('/api/v1/market-data/quote',
         queryParameters: {'symbol': widget.symbol, 'exchange': widget.exchange});
       final data = _unwrap(response.data);
-      if (mounted) setState(() { _quote = data is Map ? Map<String, dynamic>.from(data) : {}; _loading = false; _error = null; });
+      if (mounted) setState(() {
+        _quote = data is Map ? Map<String, dynamic>.from(data) : {};
+        _loading = false;
+        _error = null;
+      });
     } on DioException catch (error) {
       if (mounted) setState(() { _error = error.message ?? 'Quote request failed'; _loading = false; });
+    } finally {
+      _quoteRequestInFlight = false;
     }
   }
 
