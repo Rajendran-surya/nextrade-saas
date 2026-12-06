@@ -17,6 +17,8 @@ class _OrderPopupState extends State<OrderPopup> {
   final _quantity = TextEditingController(text: '1');
   final _price = TextEditingController();
   bool _loading = false;
+  Offset _dragOffset = Offset.zero;
+  String? _resultText;
   String _orderType = 'MARKET';
   String _productType = 'INTRADAY';
 
@@ -35,16 +37,9 @@ class _OrderPopupState extends State<OrderPopup> {
 
   Future<void> _placeLiveOrder() async {
     if (!_formKey.currentState!.validate()) return;
-    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Confirm LIVE broker order'),
-      content: Text('This sends a REAL ${widget.side} order to every enabled, authenticated Angel One account in this trading group. This can use real money. Continue?'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirm live order')),
-      ],
-    ));
-    if (confirmed != true || !mounted) return;
-    setState(() => _loading = true);
+    // The final Place LIVE button is the explicit user confirmation. Do not
+    // insert a second confirmation dialog between the order ticket and API call.
+    setState(() { _loading = true; _resultText = null; });
     final requestKey = '${DateTime.now().microsecondsSinceEpoch}-${widget.groupId.substring(0, widget.groupId.length > 8 ? 8 : widget.groupId.length)}';
     try {
       final result = await TradingService().placeLiveGroupOrder({
@@ -64,8 +59,17 @@ class _OrderPopupState extends State<OrderPopup> {
       final raw = responseData is Map && responseData['data'] is Map ? responseData['data'] : responseData;
       final submitted = raw is Map ? raw['submitted'] ?? 0 : 0;
       final failed = raw is Map ? raw['failed'] ?? 0 : 0;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Live order requests submitted: $submitted · Failed: $failed')));
-      Navigator.pop(context, true);
+      final results = raw is Map && raw['results'] is List ? (raw['results'] as List) : <dynamic>[];
+      final detail = results.map((item) {
+        if (item is! Map) return item.toString();
+        final account = item['accountName'] ?? item['accountId'] ?? 'Broker account';
+        return '$account: ${item['status'] ?? 'UNKNOWN'} · ${item['brokerOrderId'] ?? item['message'] ?? ''}';
+      }).join('\n');
+      setState(() {
+        _resultText = 'Broker acknowledgements: $submitted · Failed: $failed'
+            '${detail.isEmpty ? '' : '\n$detail'}'
+            '\nACKNOWLEDGED means Angel One returned an order ID; verify the final status in Orders.';
+      });
     } on DioException catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_errorMessage(error))));
     } catch (error) {
@@ -78,15 +82,21 @@ class _OrderPopupState extends State<OrderPopup> {
   @override
   Widget build(BuildContext context) {
     final buy = widget.side.toUpperCase() == 'BUY';
-    return Padding(
-      padding: MediaQuery.of(context).viewInsets,
-      child: SingleChildScrollView(child: Padding(
+    return Transform.translate(
+      offset: _dragOffset,
+      child: Padding(
+        padding: MediaQuery.of(context).viewInsets,
+        child: SingleChildScrollView(child: Padding(
         padding: const EdgeInsets.all(20),
         child: Form(key: _formKey, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: Text('Live order entry', style: Theme.of(context).textTheme.titleLarge)),
+          GestureDetector(
+            onPanUpdate: (details) => setState(() => _dragOffset += details.delta),
+            child: Row(children: [
+            const Icon(Icons.drag_indicator_rounded, size: 19),
+            const SizedBox(width: 6),
+            Expanded(child: Text('Live order entry · drag to move', style: Theme.of(context).textTheme.titleLarge)),
             IconButton(onPressed: _loading ? null : () => Navigator.pop(context), icon: const Icon(Icons.close)),
-          ]),
+          ])),
           Text('Group: ${widget.groupId}', style: const TextStyle(fontSize: 11)),
           Text('Symbol: ${widget.symbol} · ${widget.exchange}', style: const TextStyle(fontWeight: FontWeight.bold)),
           Text('Side: ${widget.side.toUpperCase()}', style: TextStyle(color: buy ? Colors.green : Colors.red, fontWeight: FontWeight.bold)),
@@ -116,18 +126,22 @@ class _OrderPopupState extends State<OrderPopup> {
             items: const [DropdownMenuItem(value: 'INTRADAY', child: Text('Intraday')), DropdownMenuItem(value: 'DELIVERY', child: Text('Delivery'))],
             onChanged: _loading ? null : (v) => setState(() => _productType = v ?? 'INTRADAY'),
           ),
+          if (_resultText != null) ...[
+            const SizedBox(height: 12),
+            Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.blue.withOpacity(.10), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.blue.withOpacity(.25))), child: SelectableText(_resultText!, style: const TextStyle(fontSize: 11, height: 1.45))),
+          ],
           const SizedBox(height: 18),
           Row(children: [
-            Expanded(child: OutlinedButton(onPressed: _loading ? null : () => Navigator.pop(context), child: const Text('Cancel'))),
+            Expanded(child: OutlinedButton(onPressed: _loading ? null : () => Navigator.pop(context), child: Text(_resultText == null ? 'Close' : 'Done'))),
             const SizedBox(width: 12),
             Expanded(child: ElevatedButton(
               onPressed: _loading ? null : _placeLiveOrder,
               style: ElevatedButton.styleFrom(backgroundColor: buy ? Colors.green : Colors.red),
-              child: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Review live order'),
+              child: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(_resultText == null ? 'Place LIVE ${widget.side.toUpperCase()}' : 'Submit another order'),
             )),
           ]),
         ])),
       )),
-    );
+    ));
   }
 }
