@@ -149,8 +149,8 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
     final payload = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: _crudPanel,
-        title: Text(existing == null ? 'Create ${widget.title.replaceAll('& access','')}' : 'Edit ${widget.title}', style: const TextStyle(color: Colors.white)),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        title: Text(existing == null ? 'Create ${widget.title.replaceAll('& access','')}' : 'Edit ${widget.title}', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
         content: SizedBox(width: 460, child: Form(
           key: formKey,
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -161,7 +161,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                     ? DropdownButtonFormField<String>(
                         value: controllers[field['name']]!.text.isEmpty ? null : controllers[field['name']]!.text,
                         isExpanded: true,
-                        dropdownColor: _crudPanel,
+                        dropdownColor: Theme.of(context).colorScheme.surface,
                         decoration: InputDecoration(labelText: _label(field['name']!), labelStyle: const TextStyle(color: _crudMuted)),
                         items: [
                           if (field['type'] == 'accountSelect') const DropdownMenuItem<String>(value: '', child: Text('No master account')),
@@ -192,7 +192,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                           labelText: _label(field['name']!),
                           labelStyle: const TextStyle(color: _crudMuted),
                           hintText: field['name'] == 'roleCode' ? 'super_admin, saas_admin, trader or viewer' : field['name'] == 'tenantId' ? 'Tenant ID (leave blank for platform tenant)' : null,
-                          hintStyle: const TextStyle(color: _crudMuted, fontSize: 11),
+                          hintStyle: const TextStyle(color: Theme.of(context).hintColor, fontSize: 11),
                           enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudLine)),
                           focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: _crudBlue)),
                         ),
@@ -262,14 +262,14 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          backgroundColor: _crudPanel,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           title: const Text('Assign subscription plan', style: TextStyle(color: Colors.white)),
           content: SizedBox(
             width: 420,
             child: DropdownButtonFormField<String>(
               value: selectedId,
               isExpanded: true,
-              dropdownColor: _crudPanel,
+              dropdownColor: Theme.of(context).colorScheme.surface,
               decoration: const InputDecoration(labelText: 'Available plan'),
               items: options.map((item) => DropdownMenuItem<String>(
                 value: item['id'].toString(),
@@ -300,7 +300,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _crudPanel,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text('Delete record?', style: TextStyle(color: Colors.white)),
         content: const Text('This action will remove or deactivate this record according to the API rules.', style: TextStyle(color: _crudMuted)),
         actions: [
@@ -339,7 +339,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
             final linkedIds = children.map((item) => item['brokerAccountId']?.toString()).toSet();
             final available = accounts.where((item) => !linkedIds.contains(item['id']?.toString())).toList();
             return AlertDialog(
-              backgroundColor: _crudPanel,
+              backgroundColor: Theme.of(context).colorScheme.surface,
               title: const Text('Group child accounts', style: TextStyle(color: Colors.white)),
               content: SizedBox(
                 width: 520,
@@ -349,7 +349,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                       Expanded(child: DropdownButtonFormField<String>(
                         value: selectedAccountId,
                         isExpanded: true,
-                        dropdownColor: _crudPanel,
+                        dropdownColor: Theme.of(context).colorScheme.surface,
                         decoration: const InputDecoration(labelText: 'Broker account'),
                         items: available.map((item) => DropdownMenuItem<String>(
                           value: item['id'].toString(),
@@ -381,8 +381,8 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                       final account = child['brokerAccount'] is Map ? Map<String, dynamic>.from(child['brokerAccount']) : <String, dynamic>{};
                       return ListTile(
                         dense: true,
-                        title: Text((account['accountName'] ?? account['clientId'] ?? child['brokerAccountId'] ?? 'Broker account').toString(), style: const TextStyle(color: Colors.white, fontSize: 12)),
-                        subtitle: Text('Multiplier: ${child['quantityMultiplier'] ?? 1}', style: const TextStyle(color: _crudMuted, fontSize: 10)),
+                        title: Text((account['accountName'] ?? account['clientId'] ?? child['brokerAccountId'] ?? 'Broker account').toString(), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12)),
+                        subtitle: Text('Multiplier: ${child['quantityMultiplier'] ?? 1}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 10)),
                         trailing: IconButton(
                           tooltip: 'Remove child',
                           icon: const Icon(Icons.link_off, color: _crudRed),
@@ -434,7 +434,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
             }).toSet();
             final remaining = options.where((item) => !assignedIds.contains(item['id']?.toString())).toList();
             return AlertDialog(
-              backgroundColor: _crudPanel,
+              backgroundColor: Theme.of(context).colorScheme.surface,
               title: const Text('Role permissions', style: TextStyle(color: Colors.white)),
               content: SizedBox(
                 width: 520,
@@ -444,7 +444,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                       Expanded(child: DropdownButtonFormField<String>(
                         value: selectedId,
                         isExpanded: true,
-                        dropdownColor: _crudPanel,
+                        dropdownColor: Theme.of(context).colorScheme.surface,
                         decoration: const InputDecoration(labelText: 'Available permission'),
                         items: remaining.map((item) => DropdownMenuItem<String>(
                           value: item['id'].toString(),
@@ -476,7 +476,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                       final permissionId = (item['permissionId'] ?? permission['id'])?.toString() ?? '';
                       return ListTile(
                         dense: true,
-                        title: Text(permission['code']?.toString() ?? 'Permission', style: const TextStyle(color: Colors.white, fontSize: 11)),
+                        title: Text(permission['code']?.toString() ?? 'Permission', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 11)),
                         trailing: IconButton(
                           tooltip: 'Revoke permission',
                           icon: const Icon(Icons.remove_circle_outline, color: _crudRed),
@@ -515,7 +515,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          backgroundColor: _crudPanel,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           title: const Text('Watchlist instruments', style: TextStyle(color: Colors.white)),
           content: SizedBox(
             width: 480,
@@ -532,7 +532,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                       return ListTile(
                         dense: true,
                         title: Text(symbol, style: const TextStyle(color: Colors.white, fontSize: 12)),
-                        subtitle: Text(exchange, style: const TextStyle(color: _crudMuted, fontSize: 10)),
+                        subtitle: Text(exchange, style: const TextStyle(color: Theme.of(context).hintColor, fontSize: 10)),
                         trailing: IconButton(
                           tooltip: 'Remove instrument',
                           icon: const Icon(Icons.remove_circle_outline, color: _crudRed),
@@ -580,7 +580,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          backgroundColor: _crudPanel,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           title: const Text('Find instrument', style: TextStyle(color: Colors.white)),
           content: SizedBox(
             width: 480,
@@ -697,7 +697,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
 
   @override
   Widget build(BuildContext context) => Container(
-    color: _crudBg,
+    color: Theme.of(context).scaffoldBackgroundColor,
     child: Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
@@ -705,7 +705,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.title, style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
-            Text(_canCreate ? 'Manage records connected to the live API' : 'Live records · read-only API access', style: const TextStyle(color: _crudMuted, fontSize: 11)),
+            Text(_canCreate ? 'Manage records connected to the live API' : 'Live records · read-only API access', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
           ])),
           IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh, color: _crudMuted)),
           if (_kind == 'plans' && widget.isTenantAdmin && !widget.isSuperAdmin) OutlinedButton.icon(onPressed: _items.isEmpty ? null : _assignTenantPlan, icon: const Icon(Icons.assignment_turned_in_outlined, size: 17), label: const Text('Assign plan')),
@@ -727,7 +727,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
             ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.inbox_outlined, color: _crudMuted, size: 36),
                 const SizedBox(height: 10),
-                Text('No ${widget.title} found', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                Text('No ${widget.title} found', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 if (_canCreate) FilledButton.icon(onPressed: () => _editor(), icon: const Icon(Icons.add), label: const Text('Create first record')),
               ]))
@@ -740,12 +740,12 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                   final row = raw is Map ? Map<String, dynamic>.from(raw) : {'value': raw};
                   return Container(
                     padding: const EdgeInsets.all(15),
-                    decoration: BoxDecoration(color: _crudPanel, borderRadius: BorderRadius.circular(12), border: Border.all(color: _crudLine)),
+                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: Theme.of(context).dividerColor)),
                     child: Row(children: [
                       Container(width: 36, height: 36, decoration: BoxDecoration(color: _crudBlue.withOpacity(.12), borderRadius: BorderRadius.circular(9)), child: const Icon(Icons.data_object, color: _crudBlue, size: 18)),
                       const SizedBox(width: 12),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(_title(row), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                        Text(_title(row), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12, fontWeight: FontWeight.w700)),
                         if (_subtitle(row).isNotEmpty) SelectableText(_subtitle(row), maxLines: 2, style: const TextStyle(color: _crudMuted, fontSize: 10)),
                       ])),
                       if (_kind == 'groups' && widget.isTenantAdmin && row['id'] != null)
