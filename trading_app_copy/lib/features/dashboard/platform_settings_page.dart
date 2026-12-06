@@ -17,6 +17,7 @@ class _PlatformSettingsPageState extends State<PlatformSettingsPage> {
   bool _loading = true;
   bool _saving = false;
   String? _logo;
+  String? _favicon;
   String? _error;
   final _preferences = AppPreferences.instance;
 
@@ -26,6 +27,7 @@ class _PlatformSettingsPageState extends State<PlatformSettingsPage> {
     _name.text = _preferences.appName;
     _whatsapp.text = _preferences.whatsappNumber;
     _logo = _preferences.logoBase64;
+    _favicon = _preferences.faviconBase64;
     _loadBranding();
   }
 
@@ -54,6 +56,7 @@ class _PlatformSettingsPageState extends State<PlatformSettingsPage> {
             _name.text = (config['appName'] ?? _name.text).toString();
             _whatsapp.text = (config['whatsappNumber'] ?? _whatsapp.text).toString();
             _logo = config['logoBase64']?.toString() ?? _logo;
+            _favicon = config['faviconBase64']?.toString() ?? _favicon;
           }
         }
       }
@@ -80,6 +83,18 @@ class _PlatformSettingsPageState extends State<PlatformSettingsPage> {
     setState(() => _logo = base64Encode(bytes));
   }
 
+  Future<void> _chooseFavicon() async {
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (bytes.length > 60 * 1024) {
+      _notice('Please choose a favicon under 60 KB.');
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _favicon = base64Encode(bytes));
+  }
+
   Future<void> _saveBranding() async {
     final name = _name.text.trim();
     final phone = _whatsapp.text.replaceAll(RegExp(r'[^0-9]'), '');
@@ -92,9 +107,9 @@ class _PlatformSettingsPageState extends State<PlatformSettingsPage> {
     try {
       await ApiClient.instance.post('/api/v1/settings', data: {
         'key': 'app.branding',
-        'value': {'appName': name, 'whatsappNumber': phone, 'logoBase64': _logo},
+        'value': {'appName': name, 'whatsappNumber': phone, 'logoBase64': _logo, 'faviconBase64': _favicon},
       });
-      await _preferences.applyBranding(name: name, whatsapp: phone, logo: _logo, clearLogo: _logo == null);
+      await _preferences.applyBranding(name: name, whatsapp: phone, logo: _logo, clearLogo: _logo == null, favicon: _favicon, clearFavicon: _favicon == null);
       if (mounted) _notice('Branding saved. The app header and WhatsApp shortcut are updated.');
     } catch (e) {
       if (mounted) _notice('Could not save branding: $e');
@@ -180,6 +195,24 @@ class _PlatformSettingsPageState extends State<PlatformSettingsPage> {
               ])),
             ]),
             const SizedBox(height: 18),
+            const SizedBox(height: 18),
+            Row(children: [
+              Container(width: 76, height: 76, alignment: Alignment.center,
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(14)),
+                child: _favicon == null ? Icon(Icons.web_asset_rounded, size: 32, color: Theme.of(context).colorScheme.primary)
+                  : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(base64Decode(_favicon!), fit: BoxFit.contain, width: 48, height: 48))),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Browser favicon', style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 3),
+                Text('Separate browser-tab and Apple touch icon · PNG, JPG or WebP · maximum 60 KB', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 10)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, children: [
+                  OutlinedButton.icon(onPressed: _chooseFavicon, icon: const Icon(Icons.upload_rounded, size: 16), label: const Text('Upload favicon')),
+                  if (_favicon != null) TextButton(onPressed: () => setState(() => _favicon = null), child: const Text('Restore default')),
+                ]),
+              ])),
+            ]),
             Align(alignment: Alignment.centerLeft, child: FilledButton.icon(
               onPressed: _saving ? null : _saveBranding,
               icon: _saving ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_rounded, size: 17),
