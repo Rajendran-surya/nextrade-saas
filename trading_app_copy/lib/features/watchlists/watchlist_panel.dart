@@ -4,11 +4,15 @@ import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/trading_service.dart';
 import 'watchlist_list_page.dart';
+import 'widgets/order_popup.dart';
 
 class WatchlistPanel extends StatefulWidget {
   final void Function(String symbol, String exchange)? onSymbolSelected;
   final bool canTrade;
-  const WatchlistPanel({super.key, this.onSymbolSelected, this.canTrade = false});
+  final String? groupId;
+  final List<Map<String, dynamic>> childAccounts;
+  final VoidCallback? onOrderSubmitted;
+  const WatchlistPanel({super.key, this.onSymbolSelected, this.canTrade = false, this.groupId, this.childAccounts = const [], this.onOrderSubmitted});
 
   @override
   State<WatchlistPanel> createState() => _WatchlistPanelState();
@@ -108,11 +112,14 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             final instrument = item['instrument'] is Map ? Map<String, dynamic>.from(item['instrument']) : <String, dynamic>{};
             final symbol = (item['symbol'] ?? instrument['symbol'])?.toString();
             if (symbol == null || symbol.isEmpty) continue;
+            final exchange = (item['exchange'] ?? instrument['exchange'] ?? 'NSE').toString();
+            final previous = _symbols.where((old) => old['symbol'] == symbol && old['exchange'] == exchange).firstOrNull;
             symbols.add({
               'id': item['id'],
               'symbol': symbol,
-              'exchange': item['exchange'] ?? instrument['exchange'] ?? 'NSE',
+              'exchange': exchange,
               'instrumentId': item['instrumentId'] ?? instrument['id'],
+              if (previous?['ltp'] != null) 'ltp': previous!['ltp'],
             });
           }
         }
@@ -121,7 +128,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         _watchlistName = null;
       }
       if (mounted) setState(() { _symbols = symbols; _loading = false; });
-      await _refreshQuotes();
+      // Render the watchlist immediately; quotes update independently in the background.
+      unawaited(_refreshQuotes());
     } on DioException catch (error) {
       if (mounted) setState(() { _error = _message(error); _loading = false; });
     } catch (error) {
@@ -141,7 +149,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
 
 
   @override
-  void initState() { super.initState(); _load(); _quoteTimer = Timer.periodic(const Duration(seconds: 30), (_) => _refreshQuotes()); }
+  void initState() { super.initState(); _load(); _quoteTimer = Timer.periodic(const Duration(seconds: 5), (_) => _refreshQuotes()); }
 
   @override
   void dispose() { _quoteTimer?.cancel(); _searchController.dispose(); super.dispose(); }
@@ -200,6 +208,38 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
       await _load();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _openSymbolOrder(Map<String, dynamic> item, String side) async {
+    if (!widget.canTrade) return;
+    if (widget.groupId == null || widget.groupId!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select a trading group before placing a live order')));
+      return;
+    }
+    final submitted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.all(18),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 760),
+          child: OrderPopup(
+            symbol: item['symbol'].toString(),
+            exchange: item['exchange'].toString(),
+            side: side,
+            groupId: widget.groupId!,
+            childAccounts: widget.childAccounts,
+            defaultPrice: (item['ltp'] as num?)?.toDouble(),
+          ),
+        ),
+      ),
+    );
+    if (submitted == true && mounted) {
+      widget.onOrderSubmitted?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$side order acknowledged by broker. Check Orders for the latest status.')),
+      );
     }
   }
 
@@ -307,6 +347,41 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                             itemBuilder: (_) => const [
                               PopupMenuItem(value: 'edit', child: Text('Replace symbol')),
                               PopupMenuItem(value: 'delete', child: Text('Remove symbol')),
+                            ],
+                          ),
+                        ),
+                        if (widget.canTrade) Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              SizedBox(
+                                width: 76,
+                                height: 30,
+                                child: FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF168653),
+                                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  onPressed: () => _openSymbolOrder(item, 'BUY'),
+                                  child: const Text('BUY', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              SizedBox(
+                                width: 76,
+                                height: 30,
+                                child: FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFFC43D4B),
+                                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  onPressed: () => _openSymbolOrder(item, 'SELL'),
+                                  child: const Text('SELL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                                ),
+                              ),
                             ],
                           ),
                         ),
