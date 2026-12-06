@@ -9,17 +9,18 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="NexTrade">
   <meta name="theme-color" content="#080E19">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <link id="nextrade-favicon" rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="alternate icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <title>NexTrade | Multi-Broker Trading</title>
   <link rel="manifest" href="manifest.json">
   <script>
-    // Flutter web SharedPreferences persists application name and the separately
-    // uploaded favicon. The application logo is intentionally not used as favicon.
+    // Apply the separately uploaded favicon to every browser icon declaration.
+    // A unique Blob URL avoids Chromium reusing a previously cached favicon.
     (function () {
       var lastName = '';
       var lastFavicon = null;
+      var activeFaviconUrl = null;
+
       function readPreference(suffix) {
         try {
           for (var i = 0; i < localStorage.length; i++) {
@@ -31,40 +32,77 @@
         } catch (_) {}
         return '';
       }
+
+      function setBrowserIcon(href, mime) {
+        var icons = document.querySelectorAll('link[rel~="icon"]');
+        var primary = document.getElementById('nextrade-favicon');
+        if (!primary) {
+          primary = document.createElement('link');
+          primary.id = 'nextrade-favicon';
+          primary.rel = 'icon';
+          document.head.appendChild(primary);
+        }
+        primary.setAttribute('type', mime);
+        primary.setAttribute('sizes', 'any');
+        primary.setAttribute('href', href);
+
+        // Remove alternate/default icon declarations so they cannot win
+        // Chromium's favicon selection over the uploaded platform icon.
+        icons.forEach(function (link) {
+          if (link !== primary) link.parentNode.removeChild(link);
+        });
+        document.querySelectorAll('link[rel="alternate icon"]').forEach(function (link) {
+          link.parentNode.removeChild(link);
+        });
+      }
+
       function syncBranding() {
         var name = readPreference('nextrade_brand_name').trim();
         var faviconData = readPreference('nextrade_favicon_base64').trim();
+
         if (name && name !== lastName) {
           document.title = name + ' | Multi-Broker Trading';
           var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
           if (appleTitle) appleTitle.setAttribute('content', name);
           lastName = name;
         }
-        if (faviconData !== lastFavicon) {
-          var favicon = document.getElementById('nextrade-favicon');
-          var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
-          if (!faviconData) {
-            if (favicon) {
-              favicon.setAttribute('type', 'image/svg+xml');
-              favicon.setAttribute('href', 'favicon.svg');
-            }
-            if (appleIcon) appleIcon.setAttribute('href', 'icons/Icon-192.png');
-          } else {
-            var mime = faviconData.indexOf('iVBOR') === 0 ? 'image/png'
-              : faviconData.indexOf('/9j/') === 0 ? 'image/jpeg'
-              : faviconData.indexOf('UklGR') === 0 ? 'image/webp' : '';
-            if (mime) {
-              var href = 'data:' + mime + ';base64,' + faviconData;
-              if (favicon) {
-                favicon.setAttribute('type', mime);
-                favicon.setAttribute('href', href);
-              }
-              if (appleIcon) appleIcon.setAttribute('href', href);
-            }
+
+        if (faviconData === lastFavicon) return;
+        lastFavicon = faviconData;
+
+        if (!faviconData) {
+          if (activeFaviconUrl) {
+            URL.revokeObjectURL(activeFaviconUrl);
+            activeFaviconUrl = null;
           }
-          lastFavicon = faviconData;
+          setBrowserIcon('favicon.svg', 'image/svg+xml');
+          var defaultAppleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+          if (defaultAppleIcon) defaultAppleIcon.setAttribute('href', 'icons/Icon-192.png');
+          return;
+        }
+
+        try {
+          var mime = faviconData.indexOf('iVBOR') === 0 ? 'image/png'
+            : faviconData.indexOf('/9j/') === 0 ? 'image/jpeg'
+            : faviconData.indexOf('UklGR') === 0 ? 'image/webp' : '';
+          if (!mime) throw new Error('Unsupported favicon image format');
+
+          var binary = atob(faviconData);
+          var bytes = new Uint8Array(binary.length);
+          for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          var blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+          var previousUrl = activeFaviconUrl;
+          activeFaviconUrl = blobUrl;
+          setBrowserIcon(blobUrl, mime);
+
+          var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+          if (appleIcon) appleIcon.setAttribute('href', blobUrl);
+          if (previousUrl) URL.revokeObjectURL(previousUrl);
+        } catch (error) {
+          console.error('NexTrade favicon could not be applied:', error);
         }
       }
+
       syncBranding();
       window.addEventListener('storage', syncBranding);
       window.setInterval(syncBranding, 700);
