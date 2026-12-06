@@ -176,6 +176,6 @@ class AppTheme {
       'Open Sans' => GoogleFonts.openSansTextTheme(base),
       _ => GoogleFonts.manropeTextTheme(base),
     };
-    return selected.apply(bodyColor: body, displayColor: display, fontSizeFactor: prefs.fontScale);
+    return selected.apply(bodyColor: body, displayColor: display);
   }
 }
