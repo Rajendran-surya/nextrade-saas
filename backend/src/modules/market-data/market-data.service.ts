@@ -295,6 +295,7 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
     tenantId: string;
     tokens: Map<string, string>;
     subscribers: Set<(tick: Record<string, unknown>) => void>;
+    statusSubscribers: Set<(status: Record<string, unknown>) => void>;
     socket?: WebSocket;
     heartbeat?: NodeJS.Timeout;
     reconnect?: NodeJS.Timeout;
