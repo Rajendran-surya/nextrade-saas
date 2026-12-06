@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/auth_provider.dart';
+import '../../core/theme/app_preferences.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -73,10 +74,10 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: const Color(0xFF8DB6FF).withValues(alpha: .24)),
                   ),
-                  child: const Icon(Icons.candlestick_chart_rounded, color: Color(0xFF9CC1FF), size: 24),
+                  child: AppPreferences.instance.logoBytes == null ? const Icon(Icons.candlestick_chart_rounded, color: Color(0xFF9CC1FF), size: 24) : ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(AppPreferences.instance.logoBytes!, fit: BoxFit.contain)),
                 ),
                 const SizedBox(width: 13),
-                const Text('NEXTRADE', style: TextStyle(
+                Text(AppPreferences.instance.appName.toUpperCase(), style: const TextStyle(
                   color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 2)),
                 const Spacer(),
                 const Text('SECURE TRADING WORKSPACE', style: TextStyle(
@@ -168,7 +169,7 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
                                       child: _busy
                                         ? const SizedBox(width: 18, height: 18,
                                             child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                        : const Text('Sign in to NexTrade',
+                                        : Text('Sign in to ${AppPreferences.instance.appName}',
                                             style: TextStyle(fontWeight: FontWeight.w800)))),
                                   const SizedBox(height: 18),
                                   const Center(child: Text('Secure access  ·  Session protected',
@@ -186,7 +187,7 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
             ),
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
-              child: Text('NEXTRADE  ©  SECURE MULTI-BROKER TRADING',
+              child: Text('${AppPreferences.instance.appName.toUpperCase()}  ©  SECURE MULTI-BROKER TRADING',
                 style: TextStyle(color: const Color(0xFF91A8C5).withValues(alpha: .72),
                   fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w700)),
             ),
