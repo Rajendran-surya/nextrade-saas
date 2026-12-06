@@ -198,6 +198,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   Widget _navItem(String label) {
     final selected = _active == label;
+    final colorScheme = Theme.of(context).colorScheme;
     final icon = switch (label) {
       'Overview' => Icons.grid_view_rounded, 'Trading terminal' => Icons.candlestick_chart_rounded, 'Trading groups' => Icons.hub_rounded, 'Broker connections' => Icons.account_balance_rounded, 'Server & Static IP' => Icons.dns_rounded,
       'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, 'Executions' => Icons.receipt_long_rounded,
@@ -209,7 +210,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     return Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Tooltip(message: _collapsed ? label : '', child: InkWell(
       borderRadius: BorderRadius.circular(7), onTap: () => setState(() => _active = label),
       child: AnimatedContainer(duration: const Duration(milliseconds: 150), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), decoration: BoxDecoration(color: selected ? _blue.withOpacity(.15) : Colors.transparent, borderRadius: BorderRadius.circular(7), border: Border.all(color: selected ? _blue.withOpacity(.25) : Colors.transparent)),
-        child: Row(children: [Icon(icon, size: 18, color: selected ? _blue : _muted), if (!_collapsed) ...[const SizedBox(width: 12), Expanded(child: Text(label, style: TextStyle(color: selected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).hintColor, fontSize: 12, fontWeight: selected ? FontWeight.w700 : FontWeight.w500))), if (selected) Container(width: 5, height: 5, decoration: const BoxDecoration(color: _blue, shape: BoxShape.circle))]]),
+        child: Row(children: [Icon(icon, size: 18, color: selected ? _blue : colorScheme.onSurfaceVariant), if (!_collapsed) ...[const SizedBox(width: 12), Expanded(child: Text(label, style: TextStyle(color: selected ? colorScheme.onSurface : Theme.of(context).hintColor, fontSize: 12, fontWeight: selected ? FontWeight.w700 : FontWeight.w500))), if (selected) Container(width: 5, height: 5, decoration: const BoxDecoration(color: _blue, shape: BoxShape.circle))]]),
       ),
     )));
   }

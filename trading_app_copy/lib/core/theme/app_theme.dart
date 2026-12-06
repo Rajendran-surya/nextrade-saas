@@ -6,12 +6,22 @@ class AppTheme {
   static const Color background = Color(0xFF0D1522);
   static const Color surface = Color(0xFF152133);
   static const Color accent = Color(0xFF4C8DFF);
+  static const Color _darkIcon = Color(0xFFB7C5D8);
+  static const Color _lightIcon = Color(0xFF53647A);
 
   static ThemeData dark(BuildContext context, {AppPreferences? preferences}) {
     final prefs = preferences ?? AppPreferences.instance;
     return ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
+    iconTheme: const IconThemeData(color: _darkIcon, size: 20),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        foregroundColor: _darkIcon,
+        disabledForegroundColor: Color(0xFF68758A),
+        iconSize: 20,
+      ),
+    ),
     scaffoldBackgroundColor: background,
     colorScheme: const ColorScheme.dark(
       primary: accent,
@@ -100,6 +110,14 @@ class AppTheme {
     return ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
+    iconTheme: const IconThemeData(color: _lightIcon, size: 20),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        foregroundColor: _lightIcon,
+        disabledForegroundColor: Color(0xFF9AA6B6),
+        iconSize: 20,
+      ),
+    ),
     scaffoldBackgroundColor: const Color(0xFFF6F8FC),
     colorScheme: const ColorScheme.light(
       primary: Color(0xFF245FD6),
