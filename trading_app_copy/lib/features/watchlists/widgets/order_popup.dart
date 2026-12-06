@@ -7,7 +7,8 @@ class OrderPopup extends StatefulWidget {
   final String exchange;
   final String side;
   final String groupId;
-  const OrderPopup({super.key, required this.symbol, required this.exchange, required this.side, required this.groupId});
+  final ValueChanged<Offset>? onDragUpdate;
+  const OrderPopup({super.key, required this.symbol, required this.exchange, required this.side, required this.groupId, this.onDragUpdate});
   @override
   State<OrderPopup> createState() => _OrderPopupState();
 }
@@ -17,7 +18,6 @@ class _OrderPopupState extends State<OrderPopup> {
   final _quantity = TextEditingController(text: '1');
   final _price = TextEditingController();
   bool _loading = false;
-  Offset _dragOffset = Offset.zero;
   String? _resultText;
   String _orderType = 'MARKET';
   String _productType = 'INTRADAY';
