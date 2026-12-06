@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
+import 'watchlist_list_page.dart';
 
 class WatchlistPanel extends StatefulWidget {
   final void Function(String symbol, String exchange)? onSymbolSelected;
@@ -17,6 +18,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   String? _error;
   String? _watchlistName;
   List<Map<String, dynamic>> _symbols = [];
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
   Timer? _quoteTimer;
 
   dynamic _unwrap(dynamic value) {
@@ -108,7 +111,12 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   void initState() { super.initState(); _load(); _quoteTimer = Timer.periodic(const Duration(seconds: 30), (_) => _refreshQuotes()); }
 
   @override
-  void dispose() { _quoteTimer?.cancel(); super.dispose(); }
+  void dispose() { _quoteTimer?.cancel(); _searchController.dispose(); super.dispose(); }
+
+  Future<void> _manageWatchlists() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WatchlistListPage()));
+    if (mounted) _load();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +129,23 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
             Text(_watchlistName ?? 'Your saved instruments', style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
           ])),
           IconButton(onPressed: _loading ? null : _load, tooltip: 'Refresh', icon: const Icon(Icons.refresh, size: 18)),
+          IconButton(onPressed: _manageWatchlists, tooltip: 'Manage watchlists', icon: const Icon(Icons.playlist_add_rounded, size: 19)),
         ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+        child: TextField(
+          controller: _searchController,
+          onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
+          decoration: InputDecoration(
+            isDense: true, hintText: 'Search watchlist symbols…',
+            prefixIcon: const Icon(Icons.search, size: 18),
+            suffixIcon: _searchQuery.isEmpty ? null : IconButton(
+              tooltip: 'Clear search', icon: const Icon(Icons.close, size: 16),
+              onPressed: () { _searchController.clear(); setState(() => _searchQuery = ''); },
+            ),
+          ),
+        ),
       ),
       const Divider(height: 1),
       Expanded(child: _loading
@@ -141,11 +165,14 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
               )))
             : RefreshIndicator(
                 onRefresh: _load,
-                child: ListView.separated(
-                  itemCount: _symbols.length,
+                child: Builder(builder: (context) {
+                  final visible = _symbols.where((item) => _searchQuery.isEmpty || item['symbol'].toString().toLowerCase().contains(_searchQuery) || item['exchange'].toString().toLowerCase().contains(_searchQuery)).toList();
+                  if (visible.isEmpty) return Center(child: Text('No matching symbols', style: TextStyle(color: Colors.grey.shade600, fontSize: 11)));
+                  return ListView.separated(
+                  itemCount: visible.length,
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (context, index) {
-                    final item = _symbols[index];
+                    final item = visible[index];
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                       child: Column(children: [
@@ -160,7 +187,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                       ]),
                     );
                   },
-                ),
+                );
+                }),
               )),
     ]);
   }
