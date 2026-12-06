@@ -8,18 +8,18 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="NexTrade">
+  <meta name="application-name" content="NexTrade">
   <meta name="theme-color" content="#080E19">
   <link id="nextrade-favicon" rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <title>NexTrade | Multi-Broker Trading</title>
   <link rel="manifest" href="manifest.json">
   <script>
-    // Apply the separately uploaded favicon to every browser icon declaration.
-    // A unique Blob URL avoids Chromium reusing a previously cached favicon.
+    // Flutter may inject its generated favicon after this page starts. Keep the
+    // configured NexTrade favicon as the authoritative browser-tab icon.
     (function () {
-      var lastName = '';
-      var lastFavicon = null;
-      
+      var appliedFavicon = null;
+      var defaultFavicon = 'favicon.svg';
 
       function readPreference(suffix) {
         try {
@@ -33,67 +33,72 @@
         return '';
       }
 
-      function setBrowserIcon(href, mime) {
-        // Replace every icon declaration, including Flutter's generated icon.
-        // A data URL is kept directly on the link so Chromium does not lose a
-        // temporary Blob URL while it is refreshing the tab favicon.
+      function faviconSource(raw) {
+        if (!raw) return { href: defaultFavicon, mime: 'image/svg+xml' };
+        var value = raw.trim();
+        if (value.indexOf('data:image/') === 0) {
+          var match = value.match(/^data:(image\/(?:png|jpeg|webp));base64,/i);
+          if (!match) return { href: defaultFavicon, mime: 'image/svg+xml' };
+          return { href: value, mime: match[1].toLowerCase() };
+        }
+        var mime = value.indexOf('iVBOR') === 0 ? 'image/png'
+          : value.indexOf('/9j/') === 0 ? 'image/jpeg'
+          : value.indexOf('UklGR') === 0 ? 'image/webp' : '';
+        if (!mime) return { href: defaultFavicon, mime: 'image/svg+xml' };
+        return { href: 'data:' + mime + ';base64,' + value, mime: mime };
+      }
+
+      function setBrowserIcon(source) {
+        var current = document.getElementById('nextrade-favicon');
+        if (current && current.getAttribute('href') === source.href &&
+            current.getAttribute('type') === source.mime) return;
+
         document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach(function (link) {
           link.parentNode.removeChild(link);
         });
+
         var primary = document.createElement('link');
         primary.id = 'nextrade-favicon';
         primary.rel = 'icon';
-        primary.type = mime;
+        primary.type = source.mime;
         primary.sizes = '32x32';
-        primary.href = href;
+        primary.href = source.href;
         document.head.appendChild(primary);
 
         var apple = document.createElement('link');
         apple.rel = 'apple-touch-icon';
-        apple.href = href;
+        apple.href = source.href;
         document.head.appendChild(apple);
       }
 
       function syncBranding() {
-        var name = readPreference('nextrade_brand_name').trim();
-        var faviconData = readPreference('nextrade_favicon_base64').trim();
+        var name = readPreference('nextrade_brand_name').trim() || 'NexTrade';
+        var desiredTitle = name + ' | Multi-Broker Trading';
+        if (document.title !== desiredTitle) document.title = desiredTitle;
 
-        if (name) {
-          var desiredTitle = name + ' | Multi-Broker Trading';
-          if (document.title !== desiredTitle) document.title = desiredTitle;
-          var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-          if (appleTitle) appleTitle.setAttribute('content', name);
-          var appNameMeta = document.querySelector('meta[name="application-name"]');
-          if (!appNameMeta) { appNameMeta = document.createElement('meta'); appNameMeta.name = 'application-name'; document.head.appendChild(appNameMeta); }
-          appNameMeta.setAttribute('content', name);
-          var ogSiteName = document.querySelector('meta[property="og:site_name"]');
-          if (!ogSiteName) { ogSiteName = document.createElement('meta'); ogSiteName.setAttribute('property', 'og:site_name'); document.head.appendChild(ogSiteName); }
-          ogSiteName.setAttribute('content', name);
-          lastName = name;
+        var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+        if (appleTitle) appleTitle.setAttribute('content', name);
+
+        var appNameMeta = document.querySelector('meta[name="application-name"]');
+        if (!appNameMeta) {
+          appNameMeta = document.createElement('meta');
+          appNameMeta.name = 'application-name';
+          document.head.appendChild(appNameMeta);
         }
+        appNameMeta.setAttribute('content', name);
 
-        if (faviconData === lastFavicon) return;
-        lastFavicon = faviconData;
-
-        if (!faviconData) {
-          setBrowserIcon('favicon.svg', 'image/svg+xml');
-          return;
+        var ogSiteName = document.querySelector('meta[property="og:site_name"]');
+        if (!ogSiteName) {
+          ogSiteName = document.createElement('meta');
+          ogSiteName.setAttribute('property', 'og:site_name');
+          document.head.appendChild(ogSiteName);
         }
+        ogSiteName.setAttribute('content', name);
 
-        try {
-          var mime = faviconData.indexOf('iVBOR') === 0 ? 'image/png'
-            : faviconData.indexOf('/9j/') === 0 ? 'image/jpeg'
-            : faviconData.indexOf('UklGR') === 0 ? 'image/webp' : '';
-          if (!mime) throw new Error('Unsupported favicon image format');
-
-          var binary = atob(faviconData);
-          var bytes = new Uint8Array(binary.length);
-          for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-          var dataUrl = 'data:' + mime + ';base64,' + faviconData;
-          setBrowserIcon(dataUrl, mime);
-        } catch (error) {
-          console.error('NexTrade favicon could not be applied:', error);
-        }
+        var rawFavicon = readPreference('nextrade_favicon_base64');
+        var source = faviconSource(rawFavicon);
+        appliedFavicon = source;
+        setBrowserIcon(source);
       }
 
       syncBranding();
