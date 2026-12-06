@@ -87,7 +87,14 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       }
       if (!mounted) return;
       setState(() {
-        _accountSnapshots = _list(live is Map ? live['accounts'] : null);
+        _accountSnapshots = [
+          ..._list(live is Map ? live['accounts'] : null),
+          ..._list(live is Map ? live['disconnectedAccounts'] : null).whereType<Map>().map((a) => {
+            ...Map<String, dynamic>.from(a),
+            'accountId': a['id']?.toString(),
+            'connected': false,
+          }),
+        ];
         if (_selectedAccountId != null && !_accountSnapshots.any((a) => a is Map && a['accountId']?.toString() == _selectedAccountId)) _selectedAccountId = null;
         _orders = _list(live is Map ? live['orders'] : null);
         _storedOrders = _list(storedOrders);
