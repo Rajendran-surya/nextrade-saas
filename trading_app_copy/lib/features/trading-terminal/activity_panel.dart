@@ -137,14 +137,20 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                 letterSpacing: .35, color: Theme.of(context).colorScheme.onSurfaceVariant),
               columns: const [
                 DataColumn(label: Text('ACCOUNT')),
+                DataColumn(label: Text('BROKER')),
+                DataColumn(label: Text('ORDER ID')),
                 DataColumn(label: Text('SYMBOL')),
                 DataColumn(label: Text('SIDE')),
+                DataColumn(label: Text('PRODUCT')),
+                DataColumn(label: Text('TYPE')),
                 DataColumn(label: Text('QTY'), numeric: true),
                 DataColumn(label: Text('PRICE'), numeric: true),
                 DataColumn(label: Text('FILLED'), numeric: true),
+                DataColumn(label: Text('AVG PRICE'), numeric: true),
                 DataColumn(label: Text('LTP'), numeric: true),
                 DataColumn(label: Text('P&L'), numeric: true),
                 DataColumn(label: Text('STATUS')),
+                DataColumn(label: Text('BROKER RESPONSE')),
                 DataColumn(label: Text('TIME')),
               ],
               rows: rows.map((raw) {
@@ -154,18 +160,27 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                 final status = (row['status'] ?? row['brokerStatus'] ?? '—').toString();
                 final pnlValue = row['unrealizedPnl'] ?? row['pnl'] ?? row['realizedPnl'];
                 final pnl = pnlValue is num ? pnlValue.toDouble() : double.tryParse(pnlValue?.toString() ?? '');
+                final broker = row['brokerCode'] ?? row['brokerName'] ?? (row['broker'] is Map ? row['broker']['code'] : null);
+                final orderId = row['brokerOrderId'] ?? row['orderId'] ?? row['id'];
+                final response = row['message'] ?? row['statusMessage'] ?? row['error'] ?? row['brokerStatus'];
                 final time = row['placedAt'] ?? row['tradedAt'] ?? row['updatedAt'] ?? row['timestamp'];
                 final timeText = time == null ? '—' : time.toString().replaceFirst('T', ' ').split('.').first;
                 return DataRow(cells: [
                   DataCell(_tableCell(row['accountName'] ?? row['clientId'], bold: true)),
+                  DataCell(_tableCell(broker)),
+                  DataCell(_tableCell(orderId)),
                   DataCell(_tableCell(row['symbol'] ?? row['tradingsymbol'] ?? row['tradingSymbol'], bold: true)),
                   DataCell(_tableCell(side, color: sideColor, bold: true)),
+                  DataCell(_tableCell(row['productType'] ?? row['producttype'])),
+                  DataCell(_tableCell(row['orderType'] ?? row['ordertype'])),
                   DataCell(_tableCell(row['quantity'])),
-                  DataCell(_tableCell(row['averagePrice'] ?? row['price'])),
+                  DataCell(_tableCell(row['price'])),
                   DataCell(_tableCell(row['filledQuantity'] ?? row['filledQty'])),
+                  DataCell(_tableCell(row['averagePrice'])),
                   DataCell(_tableCell(row['ltp'])),
                   DataCell(_tableCell(pnl?.toStringAsFixed(2), color: pnl == null ? null : pnl >= 0 ? Colors.green : Colors.redAccent)),
                   DataCell(_statusBadge(status)),
+                  DataCell(_tableCell(response)),
                   DataCell(_tableCell(timeText)),
                 ]);
               }).toList(),
