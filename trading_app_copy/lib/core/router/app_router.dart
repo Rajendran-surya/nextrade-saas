@@ -25,7 +25,7 @@ class AppRouter {
       final onRiskDisclaimer = state.matchedLocation == '/risk-disclaimer';
       if (!authenticated && !onLogin) return '/login';
       if (authenticated && !hasAcceptedRiskDisclaimer() && !onRiskDisclaimer) return '/risk-disclaimer';
-      if (authenticated && authRiskAcceptedPlaceholder && onRiskDisclaimer) return '/app';
+      if (authenticated && hasAcceptedRiskDisclaimer() && onRiskDisclaimer) return '/app';
       if (authenticated && (onLogin || onLoading)) return '/app';
       return null;
     },
