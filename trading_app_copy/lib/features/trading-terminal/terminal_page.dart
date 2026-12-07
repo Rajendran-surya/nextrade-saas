@@ -434,6 +434,9 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   Widget _chart() => ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId, childAccounts: _childBrokerAccounts, onOrderSubmitted: () => _activityRefresh.value++);
   Widget _marketDepth() => MarketDepthPanel(symbol: selectedSymbol, exchange: selectedExchange);
   Widget _activity() => ActivityPanel(
+    groups: groups,
+    selectedGroupId: selectedGroupId,
+    onGroupSelected: (id) => setState(() { selectedGroupId = id; _selectedActivityAccountId = null; }),
     groupId: selectedGroupId,
     refreshSignal: _activityRefresh,
     selectedAccountId: _selectedActivityAccountId,
@@ -514,19 +517,11 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   );
 
   Widget _workspace(double width, double height) {
-    final Widget tradingPanels = width >= 1250
-      ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(flex: 30, child: Padding(padding: const EdgeInsets.fromLTRB(10, 0, 5, 0), child: _watchlist())),
-          Expanded(flex: 48, child: Padding(padding: const EdgeInsets.fromLTRB(5, 0, 5, 0), child: _chart())),
-          Expanded(flex: 22, child: Padding(padding: const EdgeInsets.fromLTRB(5, 0, 10, 0), child: _marketDepth())),
-        ])
-      : Column(children: [
-          Expanded(flex: 70, child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(flex: 36, child: Padding(padding: const EdgeInsets.fromLTRB(10, 0, 5, 0), child: _watchlist())),
-            Expanded(flex: 64, child: Padding(padding: const EdgeInsets.fromLTRB(5, 0, 10, 0), child: _chart())),
-          ])),
-          Expanded(flex: 30, child: Padding(padding: const EdgeInsets.fromLTRB(10, 5, 10, 0), child: _marketDepth())),
-        ]);
+    final Widget tradingPanels = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(flex: 30, child: Padding(padding: const EdgeInsets.fromLTRB(10, 0, 5, 0), child: _watchlist())),
+      Expanded(flex: 48, child: Padding(padding: const EdgeInsets.fromLTRB(5, 0, 5, 0), child: _chart())),
+      Expanded(flex: 22, child: Padding(padding: const EdgeInsets.fromLTRB(5, 0, 10, 0), child: _marketDepth())),
+    ]);
     return Column(children: [
       Expanded(flex: _workspaceTopFlex, child: tradingPanels),
       _workspaceDivider(height),
@@ -545,11 +540,9 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     child: LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
       final compact = width < 1450;
-      // Keep tabs only on very narrow phones. Every viewport at 500px and
-      // wider uses the three-panel terminal grid.
+      // Mobile tabs are used only below 500px; all wider layouts keep the PC grid.
       final useGridWorkspace = width >= 500;
       return Column(children: [
-        _terminalHeader(compact),
         Expanded(child: useGridWorkspace
           ? _workspace(width, constraints.maxHeight - 120)
           : _mobileTerminal()),
