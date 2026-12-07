@@ -52,7 +52,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _mobileTabs = TabController(length: 3, vsync: this);
+    _mobileTabs = TabController(length: 4, vsync: this);
     _loadGroups();
   }
 
@@ -498,10 +498,10 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(13), border: Border.all(color: Theme.of(context).dividerColor)),
       child: TabBar(controller: _mobileTabs, dividerColor: Colors.transparent, indicatorSize: TabBarIndicatorSize.tab,
         indicator: BoxDecoration(color: _terminalBlue.withValues(alpha: .17), borderRadius: BorderRadius.circular(9)),
-        tabs: const [Tab(icon: Icon(Icons.view_list_rounded, size: 17), text: 'Watchlist'), Tab(icon: Icon(Icons.show_chart_rounded, size: 17), text: 'Chart'), Tab(icon: Icon(Icons.receipt_long_rounded, size: 17), text: 'Activity')],
+        tabs: const [Tab(icon: Icon(Icons.view_list_rounded, size: 17), text: 'Watchlist'), Tab(icon: Icon(Icons.show_chart_rounded, size: 17), text: 'Chart'), Tab(icon: Icon(Icons.menu_book_rounded, size: 17), text: 'Depth'), Tab(icon: Icon(Icons.receipt_long_rounded, size: 17), text: 'Activity')],
         labelStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800), unselectedLabelStyle: const TextStyle(fontSize: 10)),
     ),
-    Expanded(child: TabBarView(controller: _mobileTabs, children: [_watchlist(), _chart(), _activity()])),
+    Expanded(child: TabBarView(controller: _mobileTabs, children: [_watchlist(), _chart(), _marketDepth(), _activity()])),
   ]);
 
   Widget _workspaceDivider(double extent) => GestureDetector(
