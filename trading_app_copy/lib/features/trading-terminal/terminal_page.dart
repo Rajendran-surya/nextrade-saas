@@ -465,7 +465,10 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     final children = _childBrokerAccounts;
     final connected = _connectedCount;
     final cs = Theme.of(context).colorScheme;
-    final selectedAccount = accounts.where((a) => a['id']?.toString() == _selectedActivityAccountId).firstOrNull;
+    Map<String, dynamic>? selectedAccount;
+    for (final account in accounts) {
+      if (account['id']?.toString() == _selectedActivityAccountId) { selectedAccount = account; break; }
+    }
     final accountLabel = selectedAccount == null
       ? 'All accounts'
       : '${selectedAccount['groupRole'] == 'MASTER' ? 'MASTER' : 'CHILD'} · ${(selectedAccount['accountName'] ?? selectedAccount['clientId'] ?? 'Account').toString()}';
