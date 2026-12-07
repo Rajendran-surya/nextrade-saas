@@ -6,6 +6,7 @@ import '../groups/trading_groups_page.dart';
 import '../watchlists/watchlist_panel.dart';
 import 'chart_panel.dart';
 import 'activity_panel.dart';
+import 'market_depth_panel.dart';
 
 const _terminalBg = Color(0xFF1E1E1E);
 const _terminalPanel = Color(0xFF252526);
@@ -312,6 +313,9 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
             onPressed: () => setState(() { selectedGroupId = null; _selectedActivityAccountId = null; }),
             icon: Icon(Icons.close_rounded, size: 16, color: cs.onSurfaceVariant),
           ),
+          IconButton(visualDensity: VisualDensity.compact, tooltip: 'Search child/master accounts',
+            onPressed: accounts.isEmpty ? null : _openTerminalAccountPicker,
+            icon: const Icon(Icons.manage_search_rounded, size: 17)),
           IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh groups', onPressed: _loadGroups,
             icon: const Icon(Icons.refresh_rounded, size: 17)),
           IconButton(visualDensity: VisualDensity.compact, tooltip: 'Broker connections', onPressed: _openBrokerLogin,
@@ -379,6 +383,35 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
           Text('$connected/${accounts.length}', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900,
             color: accounts.isNotEmpty && connected == accounts.length ? _terminalGreen : _terminalGold)),
         ])),
+        if (accounts.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 190),
+            child: OutlinedButton.icon(
+              onPressed: _openTerminalAccountPicker,
+              icon: const Icon(Icons.manage_search_rounded, size: 15),
+              label: Text(
+                _selectedActivityAccountId == null
+                  ? 'All accounts'
+                  : (() {
+                      for (final account in accounts) {
+                        if (account['id']?.toString() == _selectedActivityAccountId) {
+                          return (account['accountName'] ?? account['clientId'] ?? 'Selected account').toString();
+                        }
+                      }
+                      return 'All accounts';
+                    })(),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+              ),
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                minimumSize: const Size(0, 34),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(width: 6),
         IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh groups',
           onPressed: _loadGroups, icon: const Icon(Icons.refresh_rounded, size: 17)),
@@ -398,7 +431,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     }),
   );
 
-  Widget _chart() => ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId, childAccounts: _childBrokerAccounts, onOrderSubmitted: () => _activityRefresh.value++);
+  Widget _chart() => ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId, childAccounts: _childBrokerAccounts, onOrderSubmitted: () => _activityRefresh.value++);\n  Widget _marketDepth() => MarketDepthPanel(symbol: selectedSymbol, exchange: selectedExchange);
   Widget _activity() => ActivityPanel(
     groupId: selectedGroupId,
     refreshSignal: _activityRefresh,
@@ -459,60 +492,6 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     setState(() => _selectedActivityAccountId = selected == '__ALL__' ? null : selected);
   }
 
-  Widget _groupCommandOverview() {
-    final group = _selectedGroup;
-    final accounts = _groupBrokerAccounts;
-    final children = _childBrokerAccounts;
-    final connected = _connectedCount;
-    final cs = Theme.of(context).colorScheme;
-    Map<String, dynamic>? selectedAccount;
-    for (final account in accounts) {
-      if (account['id']?.toString() == _selectedActivityAccountId) { selectedAccount = account; break; }
-    }
-    final accountLabel = selectedAccount == null
-      ? 'All accounts'
-      : '${selectedAccount['groupRole'] == 'MASTER' ? 'MASTER' : 'CHILD'} · ${(selectedAccount['accountName'] ?? selectedAccount['clientId'] ?? 'Account').toString()}';
-    Widget metric(String label, String value, IconData icon, Color color) => Expanded(child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .7))),
-      child: Row(children: [Icon(icon, size: 18, color: color), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 2), Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: cs.onSurface, fontWeight: FontWeight.w900)),
-      ]))],
-    )));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-      child: Row(children: [
-        Expanded(flex: 4, child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(color: cs.primary.withValues(alpha: .09), borderRadius: BorderRadius.circular(11), border: Border.all(color: cs.primary.withValues(alpha: .28))),
-          child: Row(children: [
-            Icon(Icons.hub_rounded, color: cs.primary, size: 22), const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('ACTIVE TRADING GROUP', style: TextStyle(fontSize: 9, letterSpacing: .9, color: cs.primary, fontWeight: FontWeight.w900)),
-              Text(group == null ? 'Select a group' : (group['name'] ?? 'Trading group').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: cs.onSurface)),
-              Text(group == null ? 'Choose a workspace to view accounts' : (group['groupCode'] ?? 'Group workspace').toString(), style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant)),
-            ])),
-            IconButton(tooltip: 'Change trading group', onPressed: _openGroupPicker, icon: const Icon(Icons.expand_more_rounded)),
-          ]),
-        )),
-        const SizedBox(width: 10),
-        Expanded(flex: 5, child: Row(children: [
-          metric('CHILD ACCOUNTS', '${children.length}', Icons.groups_2_outlined, cs.primary),
-          const SizedBox(width: 8),
-          metric('CONNECTED', '$connected / ${accounts.length}', Icons.wifi_rounded, connected == accounts.length && accounts.isNotEmpty ? _terminalGreen : _terminalGold),
-          const SizedBox(width: 8),
-          Expanded(child: OutlinedButton.icon(
-            onPressed: accounts.isEmpty ? null : _openTerminalAccountPicker,
-            icon: const Icon(Icons.manage_search_rounded, size: 18),
-            label: Text(accountLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 10), foregroundColor: cs.primary, side: BorderSide(color: cs.primary.withValues(alpha: .4))),
-          )),
-        ])),
-      ]),
-    );
-  }
-
   Widget _mobileTerminal() => Column(children: [
     Container(margin: const EdgeInsets.fromLTRB(12, 0, 12, 9), padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(13), border: Border.all(color: Theme.of(context).dividerColor)),
@@ -533,20 +512,31 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     )),
   );
 
-  Widget _workspace(double width, double height) => Column(children: [
-    _groupCommandOverview(),
-    Expanded(flex: _workspaceTopFlex, child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(flex: 36, child: Padding(padding: const EdgeInsets.fromLTRB(10, 0, 5, 0), child: _watchlist())),
-      Expanded(flex: 64, child: Padding(padding: const EdgeInsets.fromLTRB(5, 0, 10, 0), child: _chart())),
-    ])),
-    _workspaceDivider(height),
-    Expanded(flex: _workspaceBottomFlex, child: Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10), child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .65)), borderRadius: BorderRadius.circular(12)), child: _activity()),
-      ),
-    )),
-  ]);
+  Widget _workspace(double width, double height) {
+    final Widget tradingPanels = width >= 1250
+      ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(flex: 30, child: Padding(padding: const EdgeInsets.fromLTRB(10, 0, 5, 0), child: _watchlist())),
+          Expanded(flex: 48, child: Padding(padding: const EdgeInsets.fromLTRB(5, 0, 5, 0), child: _chart())),
+          Expanded(flex: 22, child: Padding(padding: const EdgeInsets.fromLTRB(5, 0, 10, 0), child: _marketDepth())),
+        ])
+      : Column(children: [
+          Expanded(flex: 70, child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(flex: 36, child: Padding(padding: const EdgeInsets.fromLTRB(10, 0, 5, 0), child: _watchlist())),
+            Expanded(flex: 64, child: Padding(padding: const EdgeInsets.fromLTRB(5, 0, 10, 0), child: _chart())),
+          ])),
+          Expanded(flex: 30, child: Padding(padding: const EdgeInsets.fromLTRB(10, 5, 10, 0), child: _marketDepth())),
+        ]);
+    return Column(children: [
+      Expanded(flex: _workspaceTopFlex, child: tradingPanels),
+      _workspaceDivider(height),
+      Expanded(flex: _workspaceBottomFlex, child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 10), child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .65)), borderRadius: BorderRadius.circular(12)), child: _activity()),
+        ),
+      )),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) => Container(
