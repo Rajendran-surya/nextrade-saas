@@ -6,10 +6,13 @@ import '../../core/api/api_client.dart';
 
 class ActivityPanel extends StatefulWidget {
   final String? groupId;
+  final List<Map<String, dynamic>> groups;
+  final String? selectedGroupId;
+  final ValueChanged<String?>? onGroupSelected;
   final ValueListenable<int>? refreshSignal;
   final String? selectedAccountId;
   final ValueChanged<String?>? onAccountSelected;
-  const ActivityPanel({super.key, required this.groupId, this.refreshSignal, this.selectedAccountId, this.onAccountSelected});
+  const ActivityPanel({super.key, required this.groupId, this.groups = const [], this.selectedGroupId, this.onGroupSelected, this.refreshSignal, this.selectedAccountId, this.onAccountSelected});
   @override
   State<ActivityPanel> createState() => _ActivityPanelState();
 }
@@ -554,22 +557,58 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         : warning?.toString();
     return Column(children: [
       Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.primary.withValues(alpha: .075),
           border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: .28))),
         ),
-        child: Row(children: [
-          Icon(Icons.account_tree_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 8),
-          const Expanded(child: Text('GROUP ACTIVITY', style: TextStyle(fontSize: 13, letterSpacing: .55, fontWeight: FontWeight.w900))),
-          if (_accountSnapshots.isNotEmpty)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 230),
-              child: OutlinedButton.icon(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.account_tree_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('GROUP ACTIVITY', style: TextStyle(fontSize: 13, letterSpacing: .55, fontWeight: FontWeight.w900))),
+            if (_loading) const Padding(padding: EdgeInsets.only(right: 8), child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5))),
+            IconButton(onPressed: _loading ? null : () => _load(), tooltip: 'Refresh live activity', icon: const Icon(Icons.refresh, size: 18)),
+          ]),
+          const SizedBox(height: 7),
+          Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text('GROUP', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            PopupMenuButton<String>(
+              tooltip: 'Select trading group',
+              onSelected: (value) => widget.onGroupSelected?.call(value == '__ALL__' ? null : value),
+              itemBuilder: (context) => [
+                const PopupMenuItem<String>(value: '__ALL__', child: Text('No group selected')),
+                ...widget.groups.map((group) => PopupMenuItem<String>(
+                  value: group['id']?.toString() ?? '',
+                  child: Text((group['name'] ?? 'Trading group').toString()),
+                )),
+              ],
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 240, minHeight: 34),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: .35)),
+                  borderRadius: BorderRadius.circular(8),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: .08),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.hub_outlined, size: 14),
+                  const SizedBox(width: 6),
+                  Flexible(child: Text(
+                    (() { for (final g in widget.groups) { if (g['id']?.toString() == widget.selectedGroupId) return (g['name'] ?? 'Trading group').toString(); } return 'Select group'; })(),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  )),
+                  const Icon(Icons.arrow_drop_down, size: 17),
+                ]),
+              ),
+            ),
+            Text('ACCOUNT', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            if (_accountSnapshots.isNotEmpty)
+              OutlinedButton.icon(
                 onPressed: _openAccountPicker,
-                icon: const Icon(Icons.search_rounded, size: 14),
-                label: Flexible(child: Text(
+                icon: const Icon(Icons.manage_search_rounded, size: 14),
+                label: Text(
                   _selectedAccountId == null
                     ? 'All accounts'
                     : (() {
@@ -579,10 +618,8 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                         );
                         return '${account['accountRole'] == 'MASTER' ? 'MASTER · ' : 'CHILD · '}${account['accountName'] ?? account['clientId'] ?? _selectedAccountId}';
                       })(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
-                )),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11),
+                ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Theme.of(context).colorScheme.primary,
                   backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: .08),
@@ -591,10 +628,10 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   minimumSize: const Size(0, 34),
                 ),
-              ),
-            ),
-          if (_loading) const Padding(padding: EdgeInsets.only(right: 8), child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5))),
-          IconButton(onPressed: _loading ? null : () => _load(), tooltip: 'Refresh live activity', icon: const Icon(Icons.refresh, size: 18)),
+              )
+            else
+              const Text('No broker accounts', style: TextStyle(fontSize: 11)),
+          ]),
         ]),
       ),
       Material(
