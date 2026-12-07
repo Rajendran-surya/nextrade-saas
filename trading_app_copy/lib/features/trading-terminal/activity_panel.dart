@@ -558,7 +558,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         child: Row(children: [
           Icon(Icons.account_tree_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
-          const Expanded(child: Text('GROUP ACTIVITY', style: TextStyle(fontSize: 11, letterSpacing: .8, fontWeight: FontWeight.w900))),
+          const Expanded(child: Text('GROUP ACTIVITY', style: TextStyle(fontSize: 13, letterSpacing: .55, fontWeight: FontWeight.w900))),
           if (_accountSnapshots.isNotEmpty)
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 230),
@@ -577,7 +577,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                       })(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10),
+                  style: const TextStyle(fontSize: 12),
                 )),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Theme.of(context).colorScheme.primary,
@@ -607,8 +607,8 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
           ),
           labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-          labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
-          unselectedLabelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+          unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           tabs: const [
         Tab(text: 'Orders'), Tab(text: 'Positions'), Tab(text: 'Holdings'),
         Tab(text: 'Trades'), Tab(text: 'P&L'), Tab(text: 'Funds'), Tab(text: 'Execution'),
@@ -634,7 +634,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
               ),
             ),
             child: Text(warningText, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 9, color: Theme.of(context).colorScheme.onSurface)),
+              style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface)),
           )),
           IconButton(
             visualDensity: VisualDensity.compact,
