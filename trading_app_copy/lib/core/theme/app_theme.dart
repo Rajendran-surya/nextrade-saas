@@ -32,7 +32,16 @@ class AppTheme {
       outlineVariant: Color(0xFF24344A),
       surfaceTint: Colors.transparent,
     ),
-    textTheme: _fontTheme(ThemeData.dark().textTheme, prefs, const Color(0xFFDCE4EF), const Color(0xFFEAF0F8)),
+    textTheme: _fontTheme(ThemeData.dark().textTheme, prefs, const Color(0xFFDCE4EF), const Color(0xFFEAF0F8)).copyWith(
+      bodyLarge: const TextStyle(fontSize: 14, height: 1.4, fontWeight: FontWeight.w500),
+      bodyMedium: const TextStyle(fontSize: 13, height: 1.4, fontWeight: FontWeight.w500),
+      bodySmall: const TextStyle(fontSize: 12, height: 1.35, fontWeight: FontWeight.w500),
+      labelLarge: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      labelMedium: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      labelSmall: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+      titleSmall: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+      titleMedium: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: background, foregroundColor: Color(0xFFE8EEF8),
       elevation: 0, centerTitle: false, surfaceTintColor: Colors.transparent,
