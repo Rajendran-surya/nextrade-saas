@@ -7,7 +7,9 @@ import '../../core/api/api_client.dart';
 class ActivityPanel extends StatefulWidget {
   final String? groupId;
   final ValueListenable<int>? refreshSignal;
-  const ActivityPanel({super.key, required this.groupId, this.refreshSignal});
+  final String? selectedAccountId;
+  final ValueChanged<String?>? onAccountSelected;
+  const ActivityPanel({super.key, required this.groupId, this.refreshSignal, this.selectedAccountId, this.onAccountSelected});
   @override
   State<ActivityPanel> createState() => _ActivityPanelState();
 }
@@ -44,7 +46,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     });
   }
   @override
-  void didUpdateWidget(covariant ActivityPanel oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.groupId != widget.groupId) _load(); if (oldWidget.refreshSignal != widget.refreshSignal) { oldWidget.refreshSignal?.removeListener(_onRefreshSignal); widget.refreshSignal?.addListener(_onRefreshSignal); } }
+  void didUpdateWidget(covariant ActivityPanel oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.groupId != widget.groupId) _load(); if (oldWidget.selectedAccountId != widget.selectedAccountId) _selectedAccountId = widget.selectedAccountId; if (oldWidget.refreshSignal != widget.refreshSignal) { oldWidget.refreshSignal?.removeListener(_onRefreshSignal); widget.refreshSignal?.addListener(_onRefreshSignal); } }
   @override
   void dispose() { widget.refreshSignal?.removeListener(_onRefreshSignal); _tabController.dispose(); _activityVerticalScrollController.dispose(); _activityHorizontalScrollController.dispose(); super.dispose(); }
 
@@ -534,7 +536,9 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     );
     search.dispose();
     if (!mounted || selected == null) return;
-    setState(() => _selectedAccountId = selected == '__ALL__' ? null : selected);
+    final next = selected == '__ALL__' ? null : selected;
+    setState(() => _selectedAccountId = next);
+    widget.onAccountSelected?.call(next);
   }
 
   @override
