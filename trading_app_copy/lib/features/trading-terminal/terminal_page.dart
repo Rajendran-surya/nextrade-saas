@@ -34,17 +34,17 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   final ValueNotifier<int> _activityRefresh = ValueNotifier<int>(0);
   // Full-height three-column execution workspace. Group Activity receives
   // the largest share while Watchlist and Chart remain equally usable.
-  final List<double> _panelFlex = [0.30, 0.30, 0.40];
+  String? _selectedActivityAccountId;
+  int _workspaceTopFlex = 58;
+  int _workspaceBottomFlex = 42;
 
-  void _resizePanelDivider(int divider, double delta, double extent) {
+  void _resizeWorkspace(double delta, double extent) {
     if (extent <= 0) return;
-    final change = delta / extent;
-    final left = _panelFlex[divider] + change;
-    final right = _panelFlex[divider + 1] - change;
-    if (left < 0.18 || right < 0.18) return;
+    final change = (delta / extent * 100).round();
+    final nextTop = (_workspaceTopFlex + change).clamp(35, 70);
     setState(() {
-      _panelFlex[divider] = left;
-      _panelFlex[divider + 1] = right;
+      _workspaceTopFlex = nextTop;
+      _workspaceBottomFlex = 100 - nextTop;
     });
   }
 
@@ -399,7 +399,116 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   );
 
   Widget _chart() => ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId, childAccounts: _childBrokerAccounts, onOrderSubmitted: () => _activityRefresh.value++);
-  Widget _activity() => ActivityPanel(groupId: selectedGroupId, refreshSignal: _activityRefresh);
+  Widget _activity() => ActivityPanel(
+    groupId: selectedGroupId,
+    refreshSignal: _activityRefresh,
+    selectedAccountId: _selectedActivityAccountId,
+    onAccountSelected: (id) => setState(() => _selectedActivityAccountId = id),
+  );
+
+  Future<void> _openTerminalAccountPicker() async {
+    final search = TextEditingController();
+    String query = '';
+    final accounts = _groupBrokerAccounts;
+    final selected = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) {
+        final filtered = accounts.where((account) {
+          final q = query.trim().toLowerCase();
+          if (q.isEmpty) return true;
+          return ['accountName', 'clientId', 'brokerName', 'brokerCode'].any(
+            (key) => (account[key] ?? '').toString().toLowerCase().contains(q));
+        }).toList();
+        return AlertDialog(
+          title: const Text('Choose group account'),
+          content: SizedBox(width: 420, height: 420, child: Column(children: [
+            TextField(controller: search, autofocus: true,
+              onChanged: (value) => refresh(() => query = value),
+              decoration: const InputDecoration(hintText: 'Search account name, client ID or broker', prefixIcon: Icon(Icons.search_rounded))),
+            const SizedBox(height: 10),
+            Expanded(child: ListView.separated(
+              itemCount: filtered.length + 1,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (_, index) {
+                if (index == 0) return ListTile(
+                  leading: const Icon(Icons.groups_2_outlined), title: const Text('All accounts'),
+                  selected: _selectedActivityAccountId == null,
+                  trailing: _selectedActivityAccountId == null ? const Icon(Icons.check_circle_rounded) : null,
+                  onTap: () => Navigator.of(dialogContext).pop('__ALL__'));
+                final account = filtered[index - 1];
+                final id = account['id']?.toString();
+                final role = (account['groupRole'] ?? 'CHILD').toString();
+                final name = (account['accountName'] ?? account['clientId'] ?? 'Broker account').toString();
+                final active = id != null && id == _selectedActivityAccountId;
+                return ListTile(
+                  leading: Icon(role == 'MASTER' ? Icons.workspace_premium_outlined : Icons.person_outline_rounded),
+                  title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('$role · ${(account['brokerName'] ?? account['brokerCode'] ?? account['clientId'] ?? '').toString()}'),
+                  selected: active, trailing: active ? const Icon(Icons.check_circle_rounded) : null,
+                  onTap: id == null ? null : () => Navigator.of(dialogContext).pop(id));
+              },
+            )),
+            if (filtered.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No matching accounts')),
+          ])),
+          actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Close'))],
+        );
+      }),
+    );
+    search.dispose();
+    if (!mounted || selected == null) return;
+    setState(() => _selectedActivityAccountId = selected == '__ALL__' ? null : selected);
+  }
+
+  Widget _groupCommandOverview() {
+    final group = _selectedGroup;
+    final accounts = _groupBrokerAccounts;
+    final children = _childBrokerAccounts;
+    final connected = _connectedCount;
+    final cs = Theme.of(context).colorScheme;
+    final selectedAccount = accounts.where((a) => a['id']?.toString() == _selectedActivityAccountId).firstOrNull;
+    final accountLabel = selectedAccount == null
+      ? 'All accounts'
+      : '${selectedAccount['groupRole'] == 'MASTER' ? 'MASTER' : 'CHILD'} · ${(selectedAccount['accountName'] ?? selectedAccount['clientId'] ?? 'Account').toString()}';
+    Widget metric(String label, String value, IconData icon, Color color) => Expanded(child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .7))),
+      child: Row(children: [Icon(icon, size: 18, color: color), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 2), Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: cs.onSurface, fontWeight: FontWeight.w900)),
+      ]))],
+    )));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+      child: Row(children: [
+        Expanded(flex: 4, child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(color: cs.primary.withValues(alpha: .09), borderRadius: BorderRadius.circular(11), border: Border.all(color: cs.primary.withValues(alpha: .28))),
+          child: Row(children: [
+            Icon(Icons.hub_rounded, color: cs.primary, size: 22), const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('ACTIVE TRADING GROUP', style: TextStyle(fontSize: 9, letterSpacing: .9, color: cs.primary, fontWeight: FontWeight.w900)),
+              Text(group == null ? 'Select a group' : (group['name'] ?? 'Trading group').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: cs.onSurface)),
+              Text(group == null ? 'Choose a workspace to view accounts' : (group['groupCode'] ?? 'Group workspace').toString(), style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant)),
+            ])),
+            IconButton(tooltip: 'Change trading group', onPressed: _openGroupPicker, icon: const Icon(Icons.expand_more_rounded)),
+          ]),
+        )),
+        const SizedBox(width: 10),
+        Expanded(flex: 5, child: Row(children: [
+          metric('CHILD ACCOUNTS', '${children.length}', Icons.groups_2_outlined, cs.primary),
+          const SizedBox(width: 8),
+          metric('CONNECTED', '$connected / ${accounts.length}', Icons.wifi_rounded, connected == accounts.length && accounts.isNotEmpty ? _terminalGreen : _terminalGold),
+          const SizedBox(width: 8),
+          Expanded(child: OutlinedButton.icon(
+            onPressed: accounts.isEmpty ? null : _openTerminalAccountPicker,
+            icon: const Icon(Icons.manage_search_rounded, size: 18),
+            label: Text(accountLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 10), foregroundColor: cs.primary, side: BorderSide(color: cs.primary.withValues(alpha: .4))),
+          )),
+        ])),
+      ]),
+    );
+  }
 
   Widget _mobileTerminal() => Column(children: [
     Container(margin: const EdgeInsets.fromLTRB(12, 0, 12, 9), padding: const EdgeInsets.all(4),
@@ -412,49 +521,29 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     Expanded(child: TabBarView(controller: _mobileTabs, children: [_watchlist(), _chart(), _activity()])),
   ]);
 
-  Widget _panelDivider(int divider, double extent) => GestureDetector(
+  Widget _workspaceDivider(double extent) => GestureDetector(
     behavior: HitTestBehavior.translucent,
-    onPanUpdate: (details) => _resizePanelDivider(divider, details.delta.dx, extent),
-    child: MouseRegion(
-      cursor: SystemMouseCursors.resizeColumn,
-      child: SizedBox(
-        width: 10,
-        child: Center(
-          child: Container(
-            width: 2,
-            height: 42,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.outlineVariant,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-        ),
-      ),
-    ),
+    onPanUpdate: (details) => _resizeWorkspace(details.delta.dy, extent),
+    child: MouseRegion(cursor: SystemMouseCursors.resizeRow, child: SizedBox(
+      height: 10, child: Center(child: Container(width: 48, height: 3,
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.outlineVariant, borderRadius: BorderRadius.circular(4)))),
+    )),
   );
 
-  Widget _workspace(double width, double height) {
-    final flex = _panelFlex.map((value) => (value * 1000).round().clamp(1, 1000).toInt()).toList();
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(flex: flex[0], child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 0, 8),
-          child: _watchlist(),
-        )),
-        _panelDivider(0, width),
-        Expanded(flex: flex[1], child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 0),
-          child: _chart(),
-        )),
-        _panelDivider(1, width),
-        Expanded(flex: flex[2], child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 0, 8, 8),
-          child: _activity(),
-        )),
-      ],
-    );
-  }
+  Widget _workspace(double width, double height) => Column(children: [
+    _groupCommandOverview(),
+    Expanded(flex: _workspaceTopFlex, child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(flex: 36, child: Padding(padding: const EdgeInsets.fromLTRB(10, 0, 5, 0), child: _watchlist())),
+      Expanded(flex: 64, child: Padding(padding: const EdgeInsets.fromLTRB(5, 0, 10, 0), child: _chart())),
+    ])),
+    _workspaceDivider(height),
+    Expanded(flex: _workspaceBottomFlex, child: Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10), child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .65)), borderRadius: BorderRadius.circular(12)), child: _activity()),
+      ),
+    )),
+  ]);
 
   @override
   Widget build(BuildContext context) => Container(
