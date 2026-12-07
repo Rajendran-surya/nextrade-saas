@@ -431,7 +431,8 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     }),
   );
 
-  Widget _chart() => ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId, childAccounts: _childBrokerAccounts, onOrderSubmitted: () => _activityRefresh.value++);\n  Widget _marketDepth() => MarketDepthPanel(symbol: selectedSymbol, exchange: selectedExchange);
+  Widget _chart() => ChartPanel(symbol: selectedSymbol, exchange: selectedExchange, canTrade: widget.canTrade, groupId: selectedGroupId, childAccounts: _childBrokerAccounts, onOrderSubmitted: () => _activityRefresh.value++);
+  Widget _marketDepth() => MarketDepthPanel(symbol: selectedSymbol, exchange: selectedExchange);
   Widget _activity() => ActivityPanel(
     groupId: selectedGroupId,
     refreshSignal: _activityRefresh,
