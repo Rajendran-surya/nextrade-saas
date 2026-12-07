@@ -32,18 +32,25 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   String? groupError;
   late final TabController _mobileTabs;
   final ValueNotifier<int> _activityRefresh = ValueNotifier<int>(0);
-  final List<double> _panelFlex = [0.30, 0.25, 0.45];
+  double _chartFlex = 0.58;
+  final List<double> _bottomFlex = [0.36, 0.64];
 
-  void _resizePanels(int divider, double delta, double extent) {
+  void _resizeBottomPanels(int divider, double delta, double extent) {
     if (extent <= 0) return;
     final change = delta / extent;
-    final left = _panelFlex[divider] + change;
-    final right = _panelFlex[divider + 1] - change;
-    if (left < 0.14 || right < 0.14) return;
+    final left = _bottomFlex[divider] + change;
+    final right = _bottomFlex[divider + 1] - change;
+    if (left < 0.20 || right < 0.30) return;
     setState(() {
-      _panelFlex[divider] = left;
-      _panelFlex[divider + 1] = right;
+      _bottomFlex[divider] = left;
+      _bottomFlex[divider + 1] = right;
     });
+  }
+
+  void _resizeRows(double delta, double extent) {
+    if (extent <= 0) return;
+    final next = (_chartFlex + delta / extent).clamp(0.38, 0.76);
+    setState(() => _chartFlex = next);
   }
 
   @override
@@ -410,45 +417,76 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     Expanded(child: TabBarView(controller: _mobileTabs, children: [_watchlist(), _chart(), _activity()])),
   ]);
 
-  Widget _workspaceDivider(int index, Axis axis, double extent) {
-    final horizontal = axis == Axis.horizontal;
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onPanUpdate: (details) => _resizePanels(
-        index,
-        horizontal ? details.delta.dx : details.delta.dy,
-        extent,
-      ),
-      child: MouseRegion(
-        cursor: horizontal ? SystemMouseCursors.resizeColumn : SystemMouseCursors.resizeRow,
-        child: SizedBox(
-          width: horizontal ? 9 : double.infinity,
-          height: horizontal ? double.infinity : 9,
-          child: Center(
-            child: Container(
-              width: horizontal ? 2 : 34,
-              height: horizontal ? 34 : 2,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.outlineVariant,
-                borderRadius: BorderRadius.circular(4),
-              ),
+  Widget _rowDivider() => GestureDetector(
+    behavior: HitTestBehavior.translucent,
+    onPanUpdate: (details) => _resizeRows(details.delta.dy, context.size?.height ?? 1),
+    child: MouseRegion(
+      cursor: SystemMouseCursors.resizeRow,
+      child: SizedBox(
+        height: 9,
+        child: Center(
+          child: Container(
+            width: 42,
+            height: 2,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.outlineVariant,
+              borderRadius: BorderRadius.circular(4),
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+
+  Widget _bottomDivider(double extent) => GestureDetector(
+    behavior: HitTestBehavior.translucent,
+    onPanUpdate: (details) => _resizeBottomPanels(0, details.delta.dx, extent),
+    child: MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      child: SizedBox(
+        width: 9,
+        child: Center(
+          child: Container(
+            width: 2,
+            height: 34,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.outlineVariant,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   Widget _workspace(double width, double height) {
-    final panes = [_watchlist(), _chart(), _activity()];
-    final flex = _panelFlex.map((v) => (v * 1000).round().clamp(1, 1000).toInt()).toList();
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(flex: flex[0], child: panes[0]),
-      _workspaceDivider(0, Axis.horizontal, width),
-      Expanded(flex: flex[1], child: panes[1]),
-      _workspaceDivider(1, Axis.horizontal, width),
-      Expanded(flex: flex[2], child: panes[2]),
-    ]);
+    final bottom = _bottomFlex.map((v) => (v * 1000).round().clamp(1, 1000).toInt()).toList();
+    final top = (_chartFlex * 1000).round();
+    final lower = ((1 - _chartFlex) * 1000).round();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(flex: top, child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+          child: _chart(),
+        )),
+        _rowDivider(),
+        Expanded(flex: lower, child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: bottom[0], child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 0, 8),
+              child: _watchlist(),
+            )),
+            _bottomDivider(width),
+            Expanded(flex: bottom[1], child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, 0, 8, 8),
+              child: _activity(),
+            )),
+          ],
+        )),
+      ],
+    );
   }
 
   @override
