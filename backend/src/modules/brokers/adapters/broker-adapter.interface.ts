@@ -149,6 +149,7 @@ export interface BrokerAdapter {
   getOrders(session: BrokerSession): Promise<BrokerOrder[]>;
   getTrades(session: BrokerSession): Promise<BrokerTrade[]>;
   getQuotes(session: BrokerSession, symbols: string[]): Promise<BrokerQuote[]>;
+  getMarketDepth?(session: BrokerSession, symbol: string, exchange: string, token: string): Promise<any>;
   getCandles(session: BrokerSession, symbolToken: string, exchange: string, interval: string, fromDate: string, toDate: string): Promise<BrokerCandle[]>;
   subscribeMarketData(
     session: BrokerSession,
