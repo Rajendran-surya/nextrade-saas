@@ -317,7 +317,7 @@ class _ChartPanelState extends State<ChartPanel> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.circle, size: 7, color: live ? Colors.green : Colors.orange),
                   const SizedBox(width: 6),
-                  Text(live ? 'LIVE' : 'OFFLINE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: live ? Colors.green : Colors.orange, letterSpacing: .6)),
+                  Text(live ? 'LIVE' : ltp != null ? 'LAST PRICE' : 'OFFLINE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: live ? Colors.green : Colors.orange, letterSpacing: .4)),
                 ]),
               ),
               IconButton(onPressed: _loading ? null : _loadQuote, tooltip: 'Refresh quote', icon: const Icon(Icons.refresh)),
@@ -370,7 +370,7 @@ class _ChartPanelState extends State<ChartPanel> {
                   DropdownMenuItem(value: 'ONE_HOUR', child: Text('1 hour')),
                   DropdownMenuItem(value: 'ONE_DAY', child: Text('1 day')),
                 ],
-                onChanged: (value) { if (value != null) setState(() { _interval = value; }); _loadCandles(); },
+                onChanged: (value) { if (value != null) setState(() { _interval = value; _candles = []; _candlesLoading = true; }); _loadCandles(); },
               )),
             ],
           );
