@@ -66,11 +66,15 @@ class _ChartPanelState extends State<ChartPanel> {
     _quoteRequestInFlight = true;
     if (!silent && mounted) setState(() { _loading = true; _error = null; });
     try {
+      final requestedSymbol = widget.symbol;
+      final requestedExchange = widget.exchange;
       final response = await ApiClient.instance.get('/api/v1/market-data/quote',
-        queryParameters: {'symbol': widget.symbol, 'exchange': widget.exchange});
+        queryParameters: {'symbol': requestedSymbol, 'exchange': requestedExchange});
       final data = _unwrap(response.data);
+      if (!mounted || requestedSymbol != widget.symbol || requestedExchange != widget.exchange) return;
       if (mounted) setState(() {
         _quote = data is Map ? Map<String, dynamic>.from(data) : {};
+        _mergeLivePriceIntoCandles();
         _loading = false;
         _error = null;
       });
@@ -86,21 +90,63 @@ class _ChartPanelState extends State<ChartPanel> {
   }
 
   Future<void> _loadCandles() async {
-    if (mounted) setState(() { _candlesLoading = true; _candleError = null; });
+    final requestedSymbol = widget.symbol;
+    final requestedExchange = widget.exchange;
+    final requestedInterval = _interval;
+    if (mounted) setState(() { _candlesLoading = _candles.isEmpty; _candleError = null; });
     try {
       final response = await ApiClient.instance.get('/api/v1/market-data/candles',
-        queryParameters: {'symbol': widget.symbol, 'exchange': widget.exchange, 'interval': _interval});
+        queryParameters: {'symbol': requestedSymbol, 'exchange': requestedExchange, 'interval': requestedInterval});
       final data = _unwrap(response.data);
       final raw = data is Map ? data['candles'] : null;
-      if (!mounted) return;
+      if (!mounted || requestedSymbol != widget.symbol || requestedExchange != widget.exchange || requestedInterval != _interval) return;
       setState(() {
         _candles = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
         _candlesLoading = false;
         if (data is Map && data['marketDataStatus'] == 'BROKER_NOT_CONNECTED') _candleError = 'Connect Angel One to load historical candles';
+        _mergeLivePriceIntoCandles();
       });
     } on DioException catch (error) {
-      if (mounted) setState(() { _candleError = _apiMessage(error); _candlesLoading = false; });
+      if (mounted && requestedSymbol == widget.symbol && requestedExchange == widget.exchange && requestedInterval == _interval) {
+        setState(() { _candleError = _apiMessage(error); _candlesLoading = false; });
+      }
     }
+  }
+
+  // Angel One supplies historical OHLCV bars and live LTP separately. While
+  // the market is streaming, merge each genuine broker LTP into the active
+  // interval candle so the visible chart moves without re-downloading history.
+  // Tick-built volume is intentionally not fabricated; the broker's historical
+  // volume is retained when available.
+  void _mergeLivePriceIntoCandles() {
+    final ltp = (_quote['ltp'] as num?)?.toDouble();
+    if (_quote['marketDataStatus'] != 'LIVE' || ltp == null || ltp <= 0 || _candles.isEmpty) return;
+    final now = _epochMillis(_quote['timestamp'], DateTime.now().millisecondsSinceEpoch);
+    final intervalMs = _chartDuration.inMilliseconds;
+    final bucket = (now ~/ intervalMs) * intervalMs;
+    final rows = _candles.map((row) => Map<String, dynamic>.from(row)).toList();
+    final last = rows.last;
+    final lastTime = _epochMillis(last['timestamp'] ?? last['time'] ?? last['date'] ?? last['datetime'], 0);
+    final lastBucket = (lastTime ~/ intervalMs) * intervalMs;
+    if (lastBucket == bucket) {
+      final oldHigh = (last['high'] as num?)?.toDouble() ?? ltp;
+      final oldLow = (last['low'] as num?)?.toDouble() ?? ltp;
+      last['high'] = oldHigh > ltp ? oldHigh : ltp;
+      last['low'] = oldLow < ltp ? oldLow : ltp;
+      last['close'] = ltp;
+    } else if (bucket > lastBucket) {
+      final previousClose = (last['close'] as num?)?.toDouble() ?? ltp;
+      rows.add({
+        'timestamp': DateTime.fromMillisecondsSinceEpoch(bucket).toIso8601String(),
+        'open': previousClose,
+        'high': previousClose > ltp ? previousClose : ltp,
+        'low': previousClose < ltp ? previousClose : ltp,
+        'close': ltp,
+        'volume': 0,
+        'isLiveTickBar': true,
+      });
+    }
+    _candles = rows;
   }
 
   Duration get _chartDuration => switch (_interval) {
@@ -234,7 +280,7 @@ class _ChartPanelState extends State<ChartPanel> {
       padding: const EdgeInsets.all(10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
-          padding: const EdgeInsets.all(15),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: cs.surface,
             borderRadius: BorderRadius.circular(8),
@@ -243,7 +289,7 @@ class _ChartPanelState extends State<ChartPanel> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(widget.symbol, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: .2)),
+                Text(widget.symbol, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: .1)),
                 const SizedBox(height: 3),
                 Text('${widget.exchange}  ·  ${instrument['name'] ?? 'Equity instrument'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
               ])),
@@ -258,18 +304,18 @@ class _ChartPanelState extends State<ChartPanel> {
               ),
               IconButton(onPressed: _loading ? null : _loadQuote, tooltip: 'Refresh quote', icon: const Icon(Icons.refresh)),
             ]),
-            const SizedBox(height: 12),
+            const SizedBox(height: 7),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('LAST TRADED PRICE', style: TextStyle(fontSize: 9, letterSpacing: 1, color: Theme.of(context).hintColor, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 3),
-                Text(_loading ? 'Loading…' : ltp == null ? '—' : '₹${ltp}', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.5)),
+                Text('LAST TRADED PRICE', style: TextStyle(fontSize: 10, letterSpacing: .7, color: Theme.of(context).hintColor, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 1),
+                Text(_loading && ltp == null ? 'Loading…' : ltp == null ? '—' : '₹${ltp}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.4)),
               ])),
               Text(live ? 'Auto refresh · 5 sec' : (_error ?? 'Connect broker for live quotes'), textAlign: TextAlign.end, style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor)),
             ]),
           ]),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 7),
         LayoutBuilder(builder: (context, _) {
           return Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -304,7 +350,7 @@ class _ChartPanelState extends State<ChartPanel> {
             ],
           );
         }),
-        const SizedBox(height: 5),
+        const SizedBox(height: 3),
         Expanded(child: Container(
           width: double.infinity,
           decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface,
