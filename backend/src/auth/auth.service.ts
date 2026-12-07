@@ -3,6 +3,8 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../database/prisma.service';
 import * as bcrypt from 'bcryptjs';
 
+export const CURRENT_RISK_DISCLAIMER_VERSION = '2026-12-07-v1';
+
 export interface Tokens {
   accessToken: string;
   refreshToken: string;
@@ -110,6 +112,33 @@ export class AuthService {
     });
     const roles = this.orderedRoles(assignments.map((assignment) => assignment.role.code));
     return { ...user, name: [user.firstName, user.lastName].filter(Boolean).join(' '), roles, role: roles[0] ?? 'viewer' };
+  }
+
+  async recordRiskDisclaimerAcceptance(input: {
+    userId: string;
+    tenantId?: string;
+    ipAddress?: string;
+    userAgent?: string;
+  }) {
+    const user = await this.prisma.users.findUnique({
+      where: { id: input.userId },
+      select: { id: true, status: true, tenantId: true },
+    });
+    if (!user || user.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Active user session required');
+    }
+    // Append-only: retain one immutable acknowledgement record per sign-in.
+    const acceptance = await this.prisma.riskDisclaimerAcceptances.create({
+      data: {
+        userId: user.id,
+        tenantId: input.tenantId ?? user.tenantId ?? null,
+        disclaimerVersion: CURRENT_RISK_DISCLAIMER_VERSION,
+        ipAddress: input.ipAddress?.slice(0, 64),
+        userAgent: input.userAgent?.slice(0, 512),
+      },
+      select: { id: true, userId: true, tenantId: true, disclaimerVersion: true, acceptedAt: true, ipAddress: true, userAgent: true },
+    });
+    return { saved: true, acceptance };
   }
 
   async logout(userId: string) {
