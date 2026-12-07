@@ -7,14 +7,14 @@ import '../watchlists/watchlist_panel.dart';
 import 'chart_panel.dart';
 import 'activity_panel.dart';
 
-const _terminalBg = Color(0xFF080E19);
-const _terminalPanel = Color(0xFF101A2B);
-const _terminalLine = Color(0xFF23334B);
-const _terminalMuted = Color(0xFF8FA2BD);
-const _terminalBlue = Color(0xFF5B91FF);
-const _terminalGold = Color(0xFFD9B56F);
-const _terminalGreen = Color(0xFF31C99A);
-const _terminalRed = Color(0xFFFF7185);
+const _terminalBg = Color(0xFF1E1E1E);
+const _terminalPanel = Color(0xFF252526);
+const _terminalLine = Color(0xFF3C3C3C);
+const _terminalMuted = Color(0xFF9DA5B4);
+const _terminalBlue = Color(0xFF007ACC);
+const _terminalGold = Color(0xFFD7BA7D);
+const _terminalGreen = Color(0xFF4EC9B0);
+const _terminalRed = Color(0xFFF14C4C);
 
 class TerminalPage extends StatefulWidget {
   final bool canTrade;
