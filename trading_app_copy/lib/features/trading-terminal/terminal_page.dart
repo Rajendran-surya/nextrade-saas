@@ -32,25 +32,20 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   String? groupError;
   late final TabController _mobileTabs;
   final ValueNotifier<int> _activityRefresh = ValueNotifier<int>(0);
-  double _chartFlex = 0.50;
-  final List<double> _bottomFlex = [0.34, 0.66];
+  // Full-height three-column execution workspace. Group Activity receives
+  // the largest share while Watchlist and Chart remain equally usable.
+  final List<double> _panelFlex = [0.30, 0.30, 0.40];
 
-  void _resizeBottomPanels(int divider, double delta, double extent) {
+  void _resizePanelDivider(int divider, double delta, double extent) {
     if (extent <= 0) return;
     final change = delta / extent;
-    final left = _bottomFlex[divider] + change;
-    final right = _bottomFlex[divider + 1] - change;
-    if (left < 0.20 || right < 0.30) return;
+    final left = _panelFlex[divider] + change;
+    final right = _panelFlex[divider + 1] - change;
+    if (left < 0.18 || right < 0.18) return;
     setState(() {
-      _bottomFlex[divider] = left;
-      _bottomFlex[divider + 1] = right;
+      _panelFlex[divider] = left;
+      _panelFlex[divider + 1] = right;
     });
-  }
-
-  void _resizeRows(double delta, double extent) {
-    if (extent <= 0) return;
-    final next = (_chartFlex + delta / extent).clamp(0.38, 0.68);
-    setState(() => _chartFlex = next);
   }
 
   @override
@@ -417,38 +412,17 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     Expanded(child: TabBarView(controller: _mobileTabs, children: [_watchlist(), _chart(), _activity()])),
   ]);
 
-  Widget _rowDivider() => GestureDetector(
+  Widget _panelDivider(int divider, double extent) => GestureDetector(
     behavior: HitTestBehavior.translucent,
-    onPanUpdate: (details) => _resizeRows(details.delta.dy, context.size?.height ?? 1),
-    child: MouseRegion(
-      cursor: SystemMouseCursors.resizeRow,
-      child: SizedBox(
-        height: 9,
-        child: Center(
-          child: Container(
-            width: 42,
-            height: 2,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.outlineVariant,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-
-  Widget _bottomDivider(double extent) => GestureDetector(
-    behavior: HitTestBehavior.translucent,
-    onPanUpdate: (details) => _resizeBottomPanels(0, details.delta.dx, extent),
+    onPanUpdate: (details) => _resizePanelDivider(divider, details.delta.dx, extent),
     child: MouseRegion(
       cursor: SystemMouseCursors.resizeColumn,
       child: SizedBox(
-        width: 9,
+        width: 10,
         child: Center(
           child: Container(
             width: 2,
-            height: 34,
+            height: 42,
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.outlineVariant,
               borderRadius: BorderRadius.circular(4),
@@ -460,30 +434,23 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   );
 
   Widget _workspace(double width, double height) {
-    final bottom = _bottomFlex.map((v) => (v * 1000).round().clamp(1, 1000).toInt()).toList();
-    final top = (_chartFlex * 1000).round();
-    final lower = ((1 - _chartFlex) * 1000).round();
-    return Column(
+    final flex = _panelFlex.map((value) => (value * 1000).round().clamp(1, 1000).toInt()).toList();
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(flex: top, child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+        Expanded(flex: flex[0], child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 0, 8),
+          child: _watchlist(),
+        )),
+        _panelDivider(0, width),
+        Expanded(flex: flex[1], child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 0),
           child: _chart(),
         )),
-        _rowDivider(),
-        Expanded(flex: lower, child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(flex: bottom[0], child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 0, 8),
-              child: _watchlist(),
-            )),
-            _bottomDivider(width),
-            Expanded(flex: bottom[1], child: Padding(
-              padding: const EdgeInsets.fromLTRB(0, 0, 8, 8),
-              child: _activity(),
-            )),
-          ],
+        _panelDivider(1, width),
+        Expanded(flex: flex[2], child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 0, 8, 8),
+          child: _activity(),
         )),
       ],
     );
