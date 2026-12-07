@@ -39,6 +39,7 @@ model users {
   sessions        userSessions[]
   permissions     userPermissions[]
   favorites       userFavorites[]
+  riskDisclaimerAcceptances riskDisclaimerAcceptances[]
 
   @@map("users")
 }
@@ -554,4 +555,20 @@ model userFavorites {
 
   @@unique([userId, entityType, entityId])
   @@unique([userId, referenceType, referenceId])
+}
+
+
+model riskDisclaimerAcceptances {
+  id                 String   @id @default(uuid())
+  userId             String   @map("user_id")
+  tenantId           String?  @map("tenant_id")
+  disclaimerVersion String   @map("disclaimer_version")
+  acceptedAt         DateTime @default(now()) @map("accepted_at")
+  ipAddress          String?  @map("ip_address")
+  userAgent          String?  @map("user_agent")
+  user               users    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, acceptedAt])
+  @@index([tenantId, acceptedAt])
+  @@map("risk_disclaimer_acceptances")
 }
