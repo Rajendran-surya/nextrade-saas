@@ -539,13 +539,13 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .35),
-          border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: .55))),
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: .075),
+          border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: .28))),
         ),
         child: Row(children: [
-          const Icon(Icons.monitor_heart_outlined, size: 17),
+          Icon(Icons.account_tree_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
-          const Expanded(child: Text('GROUP ACTIVITY', style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w900))),
+          const Expanded(child: Text('GROUP ACTIVITY', style: TextStyle(fontSize: 11, letterSpacing: .8, fontWeight: FontWeight.w900))),
           if (_accountSnapshots.isNotEmpty)
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 230),
@@ -567,9 +567,12 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                   style: const TextStyle(fontSize: 10),
                 )),
                 style: OutlinedButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: .08),
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: .35)),
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  minimumSize: const Size(0, 34),
                 ),
               ),
             ),
@@ -579,7 +582,21 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       ),
       Material(
         color: Theme.of(context).colorScheme.surface,
-        child: TabBar(controller: _tabController, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [
+        child: TabBar(
+          controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          indicatorSize: TabBarIndicatorSize.tab,
+          dividerColor: Colors.transparent,
+          indicator: BoxDecoration(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: .13),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          labelColor: Theme.of(context).colorScheme.primary,
+          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+          labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+          unselectedLabelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          tabs: const [
         Tab(text: 'Orders'), Tab(text: 'Positions'), Tab(text: 'Holdings'),
         Tab(text: 'Trades'), Tab(text: 'P&L'), Tab(text: 'Funds'), Tab(text: 'Execution'),
       ]),
