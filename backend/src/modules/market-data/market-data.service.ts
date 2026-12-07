@@ -161,6 +161,27 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
     return quote ? { ...quote, instrument, marketDataStatus: 'LIVE' } : { symbol: instrument.symbol, exchange, instrument, ltp: null, marketDataStatus: 'UNAVAILABLE' };
   }
 
+  async getMarketDepth(symbol: string, exchange: string, tenantId: string) {
+    const instrument = await this.prisma.instruments.findFirst({
+      where: { exchange: exchange.toUpperCase(), isActive: true, OR: [
+        { symbol: { equals: symbol, mode: 'insensitive' } },
+        { tradingSymbol: { equals: symbol, mode: 'insensitive' } },
+      ] },
+    });
+    if (!instrument?.instrumentToken) throw new NotFoundException('Instrument/token not found in imported scrip master');
+    const account = await this.prisma.brokerAccounts.findFirst({
+      where: { tenantId, deletedAt: null, accountStatus: 'ACTIVE', authStatus: 'AUTHENTICATED',
+        connectionStatus: 'CONNECTED', broker: { code: 'ANGELONE' } },
+      orderBy: { lastLoginAt: 'desc' },
+    });
+    if (!account) return { symbol: instrument.tradingSymbol ?? instrument.symbol, exchange, bids: [], asks: [], marketDataStatus: 'BROKER_NOT_CONNECTED' };
+    const live = await this.brokerAccounts.getLiveSession(account.id, tenantId);
+    if (typeof live.adapter.getMarketDepth !== 'function') {
+      return { symbol: instrument.tradingSymbol ?? instrument.symbol, exchange, bids: [], asks: [], marketDataStatus: 'BROKER_NOT_SUPPORTED' };
+    }
+    return live.adapter.getMarketDepth(live.session, instrument.tradingSymbol ?? instrument.symbol, exchange.toUpperCase(), instrument.instrumentToken);
+  }
+
   async getCandles(symbol: string, exchange: string, interval: string, tenantId: string) {
     const instrument = await this.prisma.instruments.findFirst({
       where: { exchange, isActive: true, OR: [{ symbol: { equals: symbol, mode: 'insensitive' } }, { tradingSymbol: { equals: symbol, mode: 'insensitive' } }] },
