@@ -18,12 +18,12 @@ import '../../core/theme/theme_mode_controller.dart';
 import '../../core/theme/app_preferences.dart';
 import 'platform_settings_page.dart';
 
-const _bg = Color(0xFF0B1018);
-const _panel = Color(0xFF121A24);
-const _blue = Color(0xFF4C8DFF);
-const _gold = Color(0xFFD8B56D);
-const _green = Color(0xFF27C99A);
-const _red = Color(0xFFFF6B78);
+const _bg = Color(0xFF1E1E1E);
+const _panel = Color(0xFF252526);
+const _blue = Color(0xFF007ACC);
+const _gold = Color(0xFFD7BA7D);
+const _green = Color(0xFF4EC9B0);
+const _red = Color(0xFFF14C4C);
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
