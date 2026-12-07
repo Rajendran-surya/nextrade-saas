@@ -28,6 +28,7 @@ class AuthState {
   final String? refreshToken;
   final String? error;
   final dynamic user;
+  final bool hasAcceptedRiskDisclaimer;
 
   AuthState({
     this.isAuthenticated = false,
@@ -40,6 +41,7 @@ class AuthState {
     this.refreshToken,
     this.error,
     this.user,
+    this.hasAcceptedRiskDisclaimer = false,
   });
 
   AuthState copyWith({
@@ -53,6 +55,7 @@ class AuthState {
     String? refreshToken,
     String? error,
     dynamic user,
+    bool? hasAcceptedRiskDisclaimer,
   }) => AuthState(
     isAuthenticated: isAuthenticated ?? this.isAuthenticated,
     isInitializing: isInitializing ?? this.isInitializing,
@@ -64,6 +67,7 @@ class AuthState {
     refreshToken: refreshToken ?? this.refreshToken,
     error: error ?? this.error,
     user: user ?? this.user,
+    hasAcceptedRiskDisclaimer: hasAcceptedRiskDisclaimer ?? this.hasAcceptedRiskDisclaimer,
   );
 }
 
@@ -112,6 +116,7 @@ class AuthNotifier extends Notifier<AuthState> {
         accessToken: accessToken,
         refreshToken: refreshToken,
         user: user,
+        hasAcceptedRiskDisclaimer: false,
       );
       return true;
     } on DioException catch (e) {
@@ -172,11 +177,17 @@ class AuthNotifier extends Notifier<AuthState> {
         tenantId: user['tenantId']?.toString() ?? await StorageService.getTenantId(),
         accessToken: token,
         user: user,
+        hasAcceptedRiskDisclaimer: false,
       );
     } catch (_) {
       await StorageService.clear();
       state = AuthState(isInitializing: false, error: 'Session expired. Please sign in again.');
     }
+  }
+
+  void acceptRiskDisclaimer() {
+    if (!state.isAuthenticated) return;
+    state = state.copyWith(hasAcceptedRiskDisclaimer: true);
   }
 
   Future<void> expireSession() async {
