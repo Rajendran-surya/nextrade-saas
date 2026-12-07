@@ -17,8 +17,16 @@ class _RiskDisclaimerPageState extends ConsumerState<RiskDisclaimerPage> {
   Future<void> _continue() async {
     if (!_accepted || _busy) return;
     setState(() => _busy = true);
-    ref.read(authProvider.notifier).acceptRiskDisclaimer();
-    if (mounted) context.go('/app');
+    final saved = await ref.read(authProvider.notifier).recordRiskDisclaimerAcceptance();
+    if (!mounted) return;
+    if (saved) {
+      context.go('/app');
+    } else {
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('We could not save your agreement. Please check your connection and try again.')),
+      );
+    }
   }
 
   Future<void> _decline() async {
