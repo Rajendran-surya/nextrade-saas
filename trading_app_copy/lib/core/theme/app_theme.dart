@@ -3,8 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app_preferences.dart';
 
 class AppTheme {
-  static const Color background = Color(0xFF0D1522);
-  static const Color surface = Color(0xFF152133);
+  static const Color background = Color(0xFF0B111B);
+  static const Color surface = Color(0xFF121D2C);
   static const Color accent = Color(0xFF4C8DFF);
   static const Color _darkIcon = Color(0xFFB7C5D8);
   static const Color _lightIcon = Color(0xFF53647A);
@@ -81,7 +81,7 @@ class AppTheme {
     dividerColor: const Color(0xFF1D2A3D),
     dialogTheme: DialogThemeData(backgroundColor: surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
     popupMenuTheme: PopupMenuThemeData(color: surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-    cardTheme: CardThemeData(color: surface, elevation: 0, surfaceTintColor: Colors.transparent, margin: const EdgeInsets.all(6), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+    cardTheme: CardThemeData(color: surface, elevation: 0, surfaceTintColor: Colors.transparent, margin: const EdgeInsets.all(6), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
     dataTableTheme: DataTableThemeData(
       headingRowColor: const WidgetStatePropertyAll(Color(0xFF182332)),
       dataRowColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -119,7 +119,7 @@ class AppTheme {
         iconSize: 20,
       ),
     ),
-    scaffoldBackgroundColor: const Color(0xFFF6F8FC),
+    scaffoldBackgroundColor: const Color(0xFFF3F6FA),
     colorScheme: const ColorScheme.light(
       primary: Color(0xFF245FD6),
       secondary: Color(0xFF9B742F),
@@ -192,7 +192,7 @@ class AppTheme {
       fillColor: const Color(0xFFF7F9FD),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFD9E1ED))),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFD9E1ED))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF245FD6), width: 1.4)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF245FD6), width: 1.4)),
       labelStyle: const TextStyle(color: Color(0xFF65748B)),
     ),
   );
