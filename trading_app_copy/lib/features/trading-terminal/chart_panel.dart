@@ -122,6 +122,15 @@ class _ChartPanelState extends State<ChartPanel> {
     }
   }
 
+  bool get _hasFreshLiveQuote {
+    if (_quote['marketDataStatus'] != 'LIVE') return false;
+    final rawTimestamp = _quote['timestamp'];
+    if (rawTimestamp == null) return false;
+    final timestamp = DateTime.tryParse(rawTimestamp.toString());
+    if (timestamp == null) return false;
+    return DateTime.now().difference(timestamp.toLocal()).abs() <= const Duration(seconds: 90);
+  }
+
   // Angel One supplies historical OHLCV bars and live LTP separately. While
   // the market is streaming, merge each genuine broker LTP into the active
   // interval candle so the visible chart moves without re-downloading history.
@@ -129,7 +138,7 @@ class _ChartPanelState extends State<ChartPanel> {
   // volume is retained when available.
   void _mergeLivePriceIntoCandles() {
     final ltp = (_quote['ltp'] as num?)?.toDouble();
-    if (_quote['marketDataStatus'] != 'LIVE' || ltp == null || ltp <= 0 || _candles.isEmpty) return;
+    if (!_hasFreshLiveQuote || ltp == null || ltp <= 0 || _candles.isEmpty) return;
     final now = _epochMillis(_quote['timestamp'], DateTime.now().millisecondsSinceEpoch);
     final intervalMs = _chartDuration.inMilliseconds;
     final bucket = (now ~/ intervalMs) * intervalMs;
@@ -283,7 +292,7 @@ class _ChartPanelState extends State<ChartPanel> {
   Widget build(BuildContext context) {
     final ltp = _quote['ltp'];
     final instrument = _quote['instrument'] is Map ? Map<String, dynamic>.from(_quote['instrument']) : <String, dynamic>{};
-    final live = _quote['marketDataStatus'] == 'LIVE';
+    final live = _hasFreshLiveQuote;
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.all(10),
@@ -341,13 +350,13 @@ class _ChartPanelState extends State<ChartPanel> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(
-                  color: (_quote['marketDataStatus'] == 'LIVE' ? Colors.green : cs.primary).withValues(alpha: .10),
+                  color: (live ? Colors.green : cs.primary).withValues(alpha: .10),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  _quote['marketDataStatus'] == 'LIVE' ? 'LIVE · ${_candles.length} BARS' : '${_candles.length} BARS',
+                  live ? 'LIVE · ${_candles.length} BARS' : '${_candles.length} BARS',
                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .25,
-                    color: _quote['marketDataStatus'] == 'LIVE' ? Colors.green : cs.primary),
+                    color: live ? Colors.green : cs.primary),
                 ),
               ),
               DropdownButtonHideUnderline(child: DropdownButton<String>(
