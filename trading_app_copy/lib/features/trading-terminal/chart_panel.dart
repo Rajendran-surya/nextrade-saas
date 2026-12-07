@@ -399,13 +399,13 @@ class _ChartPanelState extends State<ChartPanel> {
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF168653), padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4EC9B0), padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               icon: const Icon(Icons.trending_up), label: const Text('BUY'),
               onPressed: () => _openOrderPopup('BUY'),
             )),
             const SizedBox(width: 10),
             Expanded(child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFC43D4B), padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF14C4C), padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               icon: const Icon(Icons.trending_down), label: const Text('SELL'),
               onPressed: () => _openOrderPopup('SELL'),
             )),
