@@ -374,7 +374,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                                 height: 34,
                                 child: FilledButton(
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF168653),
+                                    backgroundColor: const Color(0xFF4EC9B0),
                                     padding: const EdgeInsets.symmetric(horizontal: 6),
                                     visualDensity: VisualDensity.compact,
                                   ),
@@ -388,7 +388,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                                 height: 34,
                                 child: FilledButton(
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFFC43D4B),
+                                    backgroundColor: const Color(0xFFF14C4C),
                                     padding: const EdgeInsets.symmetric(horizontal: 6),
                                     visualDensity: VisualDensity.compact,
                                   ),
