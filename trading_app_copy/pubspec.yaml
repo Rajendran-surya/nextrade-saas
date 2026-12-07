@@ -50,6 +50,7 @@ dependencies:
   shimmer: ^4.0.0
   equatable: ^3.0.0
   collection: ^1.19.1
+  candle_chart: ^0.15.0
 
 dev_dependencies:
   flutter_test:
