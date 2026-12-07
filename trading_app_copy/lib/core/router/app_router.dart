@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/authentication/login_page.dart';
+import '../../features/authentication/risk_disclaimer_page.dart';
 import '../../features/dashboard/app_shell.dart';
 
 class AppRouter {
   static GoRouter create({
     required bool Function() isAuthenticated,
+    required bool Function() hasAcceptedRiskDisclaimer,
     required bool Function() isInitializing,
     required Listenable refreshListenable,
   }) => GoRouter(
@@ -20,7 +22,10 @@ class AppRouter {
       final authenticated = isAuthenticated();
       final onLogin = state.matchedLocation == '/login';
       final onLoading = state.matchedLocation == '/loading';
+      final onRiskDisclaimer = state.matchedLocation == '/risk-disclaimer';
       if (!authenticated && !onLogin) return '/login';
+      if (authenticated && !hasAcceptedRiskDisclaimer() && !onRiskDisclaimer) return '/risk-disclaimer';
+      if (authenticated && authRiskAcceptedPlaceholder && onRiskDisclaimer) return '/app';
       if (authenticated && (onLogin || onLoading)) return '/app';
       return null;
     },
@@ -64,6 +69,7 @@ class AppRouter {
         ),
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
+      GoRoute(path: '/risk-disclaimer', builder: (context, state) => const RiskDisclaimerPage()),
       GoRoute(path: '/app', builder: (context, state) => const AppShell()),
       GoRoute(path: '/terminal', redirect: (_, __) => '/app'),
       GoRoute(path: '/broker-accounts', redirect: (_, __) => '/app'),
