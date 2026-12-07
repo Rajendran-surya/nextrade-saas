@@ -22,6 +22,7 @@ export class AngelOneAdapter implements BrokerAdapter {
     session: BrokerSession,
     apiKey: string,
     exchangeTokens: Record<string, string[]>,
+    mode = 'LTP',
   ) {
     let release!: () => void;
     const previous = this.marketDataQueue;
@@ -36,7 +37,7 @@ export class AngelOneAdapter implements BrokerAdapter {
         session,
         apiKey,
         'POST',
-        { mode: 'LTP', exchangeTokens },
+        { mode, exchangeTokens },
       );
     } finally {
       release();
@@ -324,6 +325,25 @@ export class AngelOneAdapter implements BrokerAdapter {
     }
     return output;
   }
+  async getMarketDepth(session: BrokerSession, symbol: string, exchange: string, token: string): Promise<any> {
+    const response: any = await this.getMarketDataBatch(
+      session, (session.raw as any).apiKey, { [exchange.toUpperCase()]: [String(token)] }, 'FULL',
+    );
+    const fetched = Array.isArray(response?.fetched) ? response.fetched : [];
+    const row = fetched.find((item: any) => String(item?.symbolToken ?? item?.symboltoken ?? item?.token ?? '') === String(token));
+    if (!row) return { symbol, exchange, marketDataStatus: 'UNAVAILABLE', bids: [], asks: [] };
+    const depth = row.depth ?? {};
+    const normalize = (levels: any[]) => (Array.isArray(levels) ? levels : []).slice(0, 5).map((level: any) => ({
+      price: Number(level.price ?? 0), quantity: Number(level.quantity ?? 0), orders: Number(level.orders ?? 0),
+    })).filter((level: any) => Number.isFinite(level.price) && level.price > 0 && Number.isFinite(level.quantity));
+    return {
+      symbol, exchange, ltp: Number(row.ltp ?? 0),
+      bids: normalize(depth.buy), asks: normalize(depth.sell),
+      timestamp: row.exchFeedTime ? new Date(row.exchFeedTime).toISOString() : new Date().toISOString(),
+      marketDataStatus: 'LIVE', source: 'ANGELONE_MARKET_DATA_FULL',
+    };
+  }
+
   async getCandles(session: BrokerSession, symbolToken: string, exchange: string, interval: string, fromDate: string, toDate: string): Promise<BrokerCandle[]> {
     const data: any = await this.request('/rest/secure/angelbroking/historical/v1/getCandleData', session, (session.raw as any).apiKey, 'POST', {
       exchange, symboltoken: symbolToken, interval, fromdate: fromDate, todate: toDate,
