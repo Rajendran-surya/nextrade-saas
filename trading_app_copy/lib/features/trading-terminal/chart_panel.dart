@@ -40,7 +40,16 @@ class _ChartPanelState extends State<ChartPanel> {
   void didUpdateWidget(covariant ChartPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.symbol != widget.symbol || oldWidget.exchange != widget.exchange) {
-      _loadQuote(); _loadCandles();
+      setState(() {
+        _quote = {};
+        _candles = [];
+        _loading = true;
+        _candlesLoading = true;
+        _error = null;
+        _candleError = null;
+      });
+      _loadQuote();
+      _loadCandles();
     }
   }
   @override
@@ -331,8 +340,15 @@ class _ChartPanelState extends State<ChartPanel> {
                 onPressed: _candles.isEmpty ? null : _openFullChart, icon: const Icon(Icons.fullscreen_rounded, size: 20)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(color: cs.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(20)),
-                child: Text('${_candles.length} BARS', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .4, color: cs.primary)),
+                decoration: BoxDecoration(
+                  color: (_quote['marketDataStatus'] == 'LIVE' ? Colors.green : cs.primary).withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  _quote['marketDataStatus'] == 'LIVE' ? 'LIVE · ${_candles.length} BARS' : '${_candles.length} BARS',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .25,
+                    color: _quote['marketDataStatus'] == 'LIVE' ? Colors.green : cs.primary),
+                ),
               ),
               DropdownButtonHideUnderline(child: DropdownButton<String>(
                 value: _interval,
