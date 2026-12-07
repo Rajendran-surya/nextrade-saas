@@ -317,7 +317,7 @@ class _ChartPanelState extends State<ChartPanel> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.circle, size: 7, color: live ? Colors.green : Colors.orange),
                   const SizedBox(width: 6),
-                  Text(live ? 'LIVE' : ltp != null ? 'LAST PRICE' : 'OFFLINE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: live ? Colors.green : Colors.orange, letterSpacing: .4)),
+                  Text(live ? 'LIVE' : ltp != null ? 'LAST PRICE' : 'OFFLINE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: live ? Colors.green : Colors.orange, letterSpacing: .4)),
                 ]),
               ),
               IconButton(onPressed: _loading ? null : _loadQuote, tooltip: 'Refresh quote', icon: const Icon(Icons.refresh)),
@@ -325,7 +325,7 @@ class _ChartPanelState extends State<ChartPanel> {
             const SizedBox(height: 7),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('LAST TRADED PRICE', style: TextStyle(fontSize: 10, letterSpacing: .7, color: Theme.of(context).hintColor, fontWeight: FontWeight.w800)),
+                Text('LAST TRADED PRICE', style: TextStyle(fontSize: 11, letterSpacing: .7, color: Theme.of(context).hintColor, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 1),
                 Text(_loading && ltp == null ? 'Loading…' : ltp == null ? '—' : '₹${ltp}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.4)),
               ])),
@@ -343,7 +343,7 @@ class _ChartPanelState extends State<ChartPanel> {
             children: [
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 6),
-                child: Text('PRICE ACTION', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 1.1)),
+                child: Text('PRICE ACTION', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1.1)),
               ),
               IconButton(tooltip: 'Open full-screen chart', visualDensity: VisualDensity.compact,
                 onPressed: _candles.isEmpty ? null : _openFullChart, icon: const Icon(Icons.fullscreen_rounded, size: 20)),
@@ -355,7 +355,7 @@ class _ChartPanelState extends State<ChartPanel> {
                 ),
                 child: Text(
                   live ? 'LIVE · ${_candles.length} BARS' : '${_candles.length} BARS',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .25,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .25,
                     color: live ? Colors.green : cs.primary),
                 ),
               ),
