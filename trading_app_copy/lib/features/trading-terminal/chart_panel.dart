@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:candle_chart/candle_chart.dart';
 import '../../core/api/api_client.dart';
 import '../watchlists/widgets/order_popup.dart';
 
@@ -111,6 +112,81 @@ class _ChartPanelState extends State<ChartPanel> {
     }
   }
 
+  Duration get _chartDuration => switch (_interval) {
+    'ONE_MINUTE' => const Duration(minutes: 1),
+    'FIVE_MINUTE' => const Duration(minutes: 5),
+    'FIFTEEN_MINUTE' => const Duration(minutes: 15),
+    'ONE_HOUR' => const Duration(hours: 1),
+    'ONE_DAY' => const Duration(days: 1),
+    _ => const Duration(minutes: 5),
+  };
+
+  int _epochMillis(dynamic value, int fallback) {
+    if (value is num) {
+      final number = value.toInt();
+      return number.abs() < 100000000000 ? number * 1000 : number;
+    }
+    if (value != null) {
+      final parsed = DateTime.tryParse(value.toString());
+      if (parsed != null) return parsed.millisecondsSinceEpoch;
+    }
+    return fallback;
+  }
+
+  List<ChartCandle> get _chartCandles {
+    final intervalMs = _chartDuration.inMilliseconds;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final rows = <ChartCandle>[];
+    for (var i = 0; i < _candles.length; i++) {
+      final row = _candles[i];
+      final timestamp = _epochMillis(row['timestamp'] ?? row['time'] ?? row['date'] ?? row['datetime'],
+        now - (_candles.length - i) * intervalMs);
+      final open = (row['open'] as num?)?.toDouble();
+      final high = (row['high'] as num?)?.toDouble();
+      final low = (row['low'] as num?)?.toDouble();
+      final close = (row['close'] as num?)?.toDouble();
+      if (open == null || high == null || low == null || close == null) continue;
+      rows.add(ChartCandle(timestamp: timestamp, endTimestamp: timestamp + intervalMs - 1,
+        open: open, high: high, low: low, close: close,
+        volume: (row['volume'] as num?)?.toDouble() ?? 0));
+    }
+    rows.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    return rows;
+  }
+
+  Widget _interactiveChart() {
+    final candles = _chartCandles;
+    if (candles.isEmpty) return Center(child: Text(_candleError ?? 'Historical candles are not available'));
+    return TradingChart(
+      candles: candles, lines: const [], orderLines: const [], positions: const [],
+      style: const ChartStyle(),
+      indicators: const [
+        ChartEma(period: 20, color: Color(0xFFF2B84B)),
+        ChartVolume(label: 'Volume'),
+        ChartRsi(color: Color(0xFF9B8AFB), label: 'RSI 14'),
+      ],
+      interval: _chartDuration, viewConfig: const ChartViewConfig(),
+      viewResetKey: '${widget.symbol}-$_interval',
+      formatPrice: (price) => price.toStringAsFixed(2),
+      onPointerDownInChart: (position, priceAxis, timeAxis, isMobile) {},
+      onPointerDownOutsideChart: () {},
+      onDragUpdate: (delta, coordinate, priceAxis) => false,
+      onDragEnd: () async {},
+    );
+  }
+
+  Future<void> _openFullChart() async {
+    await showDialog<void>(context: context, builder: (dialogContext) => Dialog.fullscreen(
+      child: Scaffold(
+        appBar: AppBar(title: Text('${widget.symbol} · $_interval'), actions: [
+          IconButton(tooltip: 'Close chart', onPressed: () => Navigator.of(dialogContext).pop(),
+            icon: const Icon(Icons.close_rounded)),
+        ]),
+        body: SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: _interactiveChart())),
+      ),
+    ));
+  }
+
   Future<void> _showOrderSuccess() async {
     if (!mounted) return;
     showDialog<void>(context: context, barrierDismissible: false, builder: (successContext) => Dialog(
@@ -214,11 +290,8 @@ class _ChartPanelState extends State<ChartPanel> {
                 padding: EdgeInsets.symmetric(vertical: 6),
                 child: Text('PRICE ACTION', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 1.1)),
               ),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(tooltip: 'Zoom out', visualDensity: VisualDensity.compact, onPressed: _zoom <= 1 ? null : () => _setZoom(_zoom - .5), icon: const Icon(Icons.remove_circle_outline, size: 18)),
-                IconButton(tooltip: 'Reset zoom', visualDensity: VisualDensity.compact, onPressed: _zoom == 1 ? null : () => _setZoom(1), icon: const Icon(Icons.center_focus_strong, size: 17)),
-                IconButton(tooltip: 'Zoom in', visualDensity: VisualDensity.compact, onPressed: _zoom >= 5 ? null : () => _setZoom(_zoom + .5), icon: const Icon(Icons.add_circle_outline, size: 18)),
-              ]),
+              IconButton(tooltip: 'Open full-screen chart', visualDensity: VisualDensity.compact,
+                onPressed: _candles.isEmpty ? null : _openFullChart, icon: const Icon(Icons.fullscreen_rounded, size: 20)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(color: cs.primary.withValues(alpha: .10), borderRadius: BorderRadius.circular(20)),
@@ -243,27 +316,22 @@ class _ChartPanelState extends State<ChartPanel> {
         const SizedBox(height: 5),
         Expanded(child: Container(
           width: double.infinity,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .55)),
-          ),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .55))),
           clipBehavior: Clip.antiAlias,
           child: _candlesLoading ? const Center(child: CircularProgressIndicator())
             : _candles.isEmpty ? Center(child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.candlestick_chart, size: 34, color: Theme.of(context).hintColor),
+                  Icon(Icons.candlestick_chart_rounded, size: 34, color: Theme.of(context).hintColor),
                   const SizedBox(height: 8),
-                  Text(_candleError ?? 'Historical candles are not available', textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
-                  if (_candleError != null) TextButton.icon(onPressed: _loadCandles, icon: const Icon(Icons.refresh, size: 16), label: const Text('Retry')),
+                  Text(_candleError ?? 'Historical candles are not available', textAlign: TextAlign.center,
+                    style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+                  if (_candleError != null) TextButton.icon(onPressed: _loadCandles,
+                    icon: const Icon(Icons.refresh, size: 16), label: const Text('Retry')),
                 ]),
-              ))
-            : InteractiveViewer(
-                transformationController: _chartTransform,
-                minScale: 1, maxScale: 5, panEnabled: true, scaleEnabled: true,
-                child: CustomPaint(painter: _CandlestickPainter(_candles), child: const SizedBox.expand()),
-              ),
+              )) : _interactiveChart(),
         )),
         if (widget.canTrade) ...[
           const SizedBox(height: 10),
