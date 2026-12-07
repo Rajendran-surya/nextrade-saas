@@ -32,7 +32,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   String? groupError;
   late final TabController _mobileTabs;
   final ValueNotifier<int> _activityRefresh = ValueNotifier<int>(0);
-  final List<double> _panelFlex = [0.40, 0.20, 0.40];
+  final List<double> _panelFlex = [0.30, 0.25, 0.45];
 
   void _resizePanels(int divider, double delta, double extent) {
     if (extent <= 0) return;
@@ -286,9 +286,9 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
         margin: const EdgeInsets.fromLTRB(10, 7, 10, 7),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          color: cs.surface,
+          color: cs.primary.withValues(alpha: .075),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .55)),
+          border: Border.all(color: cs.primary.withValues(alpha: .32)),
         ),
         child: Row(children: [
           Icon(Icons.account_tree_rounded, size: 16, color: cs.primary),
@@ -322,8 +322,8 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: cs.surface,
-        border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .55)),
+        color: cs.primary.withValues(alpha: .055),
+        border: Border.all(color: cs.primary.withValues(alpha: .28)),
         borderRadius: BorderRadius.circular(13),
       ),
       child: Row(children: [
