@@ -185,9 +185,21 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  void acceptRiskDisclaimer() {
-    if (!state.isAuthenticated) return;
-    state = state.copyWith(hasAcceptedRiskDisclaimer: true);
+  Future<bool> recordRiskDisclaimerAcceptance() async {
+    if (!state.isAuthenticated) return false;
+    try {
+      final response = await ApiClient.instance.post(
+        Endpoints.authRiskDisclaimerAccept,
+        data: const {},
+      );
+      final root = response.data;
+      final payload = root is Map && root['data'] is Map ? root['data'] as Map : root;
+      if (payload is! Map || payload['saved'] != true) return false;
+      state = state.copyWith(hasAcceptedRiskDisclaimer: true);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> expireSession() async {
