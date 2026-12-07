@@ -264,8 +264,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         padding: const EdgeInsets.fromLTRB(10, 12, 8, 8),
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Watchlist', style: TextStyle(fontWeight: FontWeight.bold)),
-            Text(_watchlistName ?? 'Your saved instruments', style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+            const Text('MARKET WATCH · BUY / SELL', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: .45)),
+            Text(_watchlistName ?? 'Select a symbol to load its chart · Trade directly from each row', style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ])),
           IconButton(onPressed: _loading ? null : _load, tooltip: 'Refresh', icon: const Icon(Icons.refresh, size: 18)),
           IconButton(onPressed: _manageWatchlists, tooltip: 'Manage watchlists', icon: const Icon(Icons.playlist_add_rounded, size: 19)),
@@ -334,8 +334,13 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                   itemBuilder: (context, index) {
                     final item = visible[index];
                     return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                      child: Column(children: [
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .22),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Column(children: [
                         ListTile(
                           dense: true,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 6),
@@ -395,6 +400,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                           ),
                         ),
                       ]),
+                      ),
                     );
                   },
                 );
