@@ -62,6 +62,7 @@ class _TradingAppState extends ConsumerState<TradingApp> {
     _routerRefresh = ValueNotifier<int>(0);
     _router = AppRouter.create(
       isAuthenticated: () => ref.read(authProvider).isAuthenticated,
+      hasAcceptedRiskDisclaimer: () => ref.read(authProvider).hasAcceptedRiskDisclaimer,
       isInitializing: () => ref.read(authProvider).isInitializing,
       refreshListenable: _routerRefresh,
     );
