@@ -32,8 +32,8 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
   String? groupError;
   late final TabController _mobileTabs;
   final ValueNotifier<int> _activityRefresh = ValueNotifier<int>(0);
-  double _chartFlex = 0.58;
-  final List<double> _bottomFlex = [0.36, 0.64];
+  double _chartFlex = 0.50;
+  final List<double> _bottomFlex = [0.34, 0.66];
 
   void _resizeBottomPanels(int divider, double delta, double extent) {
     if (extent <= 0) return;
@@ -49,7 +49,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
 
   void _resizeRows(double delta, double extent) {
     if (extent <= 0) return;
-    final next = (_chartFlex + delta / extent).clamp(0.38, 0.76);
+    final next = (_chartFlex + delta / extent).clamp(0.38, 0.68);
     setState(() => _chartFlex = next);
   }
 
