@@ -128,7 +128,7 @@ class _ChartPanelState extends State<ChartPanel> {
     if (rawTimestamp == null) return false;
     final timestamp = DateTime.tryParse(rawTimestamp.toString());
     if (timestamp == null) return false;
-    return DateTime.now().difference(timestamp.toLocal()).abs() <= const Duration(seconds: 90);
+    return DateTime.now().difference(timestamp.toLocal()).inSeconds.abs() <= 90;
   }
 
   // Angel One supplies historical OHLCV bars and live LTP separately. While
