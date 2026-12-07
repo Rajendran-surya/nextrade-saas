@@ -30,6 +30,8 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   List<dynamic> _apiErrors = [];
   List<dynamic> _disconnectedAccounts = [];
   double _realizedPnl = 0;
+  final ScrollController _activityVerticalScrollController = ScrollController();
+  final ScrollController _activityHorizontalScrollController = ScrollController();
 
   @override
   void initState() { super.initState(); _tabController = TabController(length: 7, vsync: this); widget.refreshSignal?.addListener(_onRefreshSignal); _load(); }
@@ -44,7 +46,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   @override
   void didUpdateWidget(covariant ActivityPanel oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.groupId != widget.groupId) _load(); if (oldWidget.refreshSignal != widget.refreshSignal) { oldWidget.refreshSignal?.removeListener(_onRefreshSignal); widget.refreshSignal?.addListener(_onRefreshSignal); } }
   @override
-  void dispose() { widget.refreshSignal?.removeListener(_onRefreshSignal); _tabController.dispose(); super.dispose(); }
+  void dispose() { widget.refreshSignal?.removeListener(_onRefreshSignal); _tabController.dispose(); _activityVerticalScrollController.dispose(); _activityHorizontalScrollController.dispose(); super.dispose(); }
 
   dynamic _unwrap(dynamic value) {
     if (value is Map && value.containsKey('data')) return _unwrap(value['data']);
@@ -318,9 +320,18 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)));
     return RefreshIndicator(
       onRefresh: _load,
-      child: LayoutBuilder(builder: (context, constraints) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
+      child: LayoutBuilder(builder: (context, constraints) => Scrollbar(
+        controller: _activityVerticalScrollController,
+        thumbVisibility: true,
         child: SingleChildScrollView(
+        controller: _activityVerticalScrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Scrollbar(
+          controller: _activityHorizontalScrollController,
+          thumbVisibility: true,
+          notificationPredicate: (notification) => notification.metrics.axis == Axis.horizontal,
+          child: SingleChildScrollView(
+          controller: _activityHorizontalScrollController,
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
@@ -385,6 +396,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
               }).toList(),
             ),
           ),
+        ),
         ),
       )),
     );
