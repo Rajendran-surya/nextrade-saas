@@ -1,0 +1,31 @@
+name: Flutter Web Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'trading_app_copy/**'
+      - '.github/workflows/flutter-web.yml'
+  pull_request:
+    paths:
+      - 'trading_app_copy/**'
+      - '.github/workflows/flutter-web.yml'
+
+jobs:
+  flutter-web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: trading_app_copy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve packages
+        run: flutter pub get
+      - name: Analyze Flutter code
+        run: flutter analyze
+      - name: Build release web app
+        run: flutter build web --release
