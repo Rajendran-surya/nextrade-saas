@@ -39,6 +39,17 @@ export class AuthController {
     return this.auth.logout(req.user.userId);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Post('risk-disclaimer/accept')
+  acceptRiskDisclaimer(@Request() req: any, @Headers('user-agent') userAgent?: string) {
+    return this.auth.recordRiskDisclaimerAcceptance({
+      userId: req.user.userId,
+      tenantId: req.user.tenantId,
+      ipAddress: req.ip,
+      userAgent,
+    });
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   me(@Request() req: any) {
