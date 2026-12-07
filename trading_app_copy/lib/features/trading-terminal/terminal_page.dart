@@ -272,7 +272,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     );
     search.dispose();
     if (selected == null || !mounted) return;
-    setState(() => selectedGroupId = selected.isEmpty ? null : selected);
+    setState(() { selectedGroupId = selected.isEmpty ? null : selected; _selectedActivityAccountId = null; });
   }
 
   Widget _terminalHeader(bool compact) {
@@ -309,7 +309,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
           if (selectedGroupId != null) IconButton(
             visualDensity: VisualDensity.compact,
             tooltip: 'Clear selected group',
-            onPressed: () => setState(() => selectedGroupId = null),
+            onPressed: () => setState(() { selectedGroupId = null; _selectedActivityAccountId = null; }),
             icon: Icon(Icons.close_rounded, size: 16, color: cs.onSurfaceVariant),
           ),
           IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh groups', onPressed: _loadGroups,
@@ -351,7 +351,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
         )),
         if (selectedGroupId != null) IconButton(
           visualDensity: VisualDensity.compact, tooltip: 'Clear selected group',
-          onPressed: () => setState(() => selectedGroupId = null),
+          onPressed: () => setState(() { selectedGroupId = null; _selectedActivityAccountId = null; }),
           icon: Icon(Icons.close_rounded, size: 16, color: cs.onSurfaceVariant),
         ),
         const SizedBox(width: 7),
