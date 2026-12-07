@@ -4,6 +4,7 @@ abstract class Endpoints {
   static const authRefresh = "/api/v1/auth/refresh";
   static const authLogout = "/api/v1/auth/logout";
   static const authMe = "/api/v1/auth/me";
+  static const authRiskDisclaimerAccept = "/api/v1/auth/risk-disclaimer/accept";
   static const tenants = "/api/v1/tenants";
   static const groups = "/api/v1/groups";
   static const brokerAccounts = "/api/v1/broker-accounts";
