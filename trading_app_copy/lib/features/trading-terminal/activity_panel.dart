@@ -168,7 +168,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                 : Colors.orange;
     return Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(18)),
-      child: Text(status.replaceAll('_', ' '), style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.w900)));
+      child: Text(status.replaceAll('_', ' '), style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900)));
   }
 
   String _display(dynamic value) => value == null || value.toString().isEmpty ? '—' : value.toString();
@@ -341,7 +341,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
               headingRowHeight: 34,
               dataRowMinHeight: 38,
               dataRowMaxHeight: 48,
-              headingTextStyle: TextStyle(fontSize: 9, fontWeight: FontWeight.w900,
+              headingTextStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w900,
                 letterSpacing: .35, color: Theme.of(context).colorScheme.onSurfaceVariant),
               columns: [
                 const DataColumn(label: Text('ACTIONS')),
@@ -432,7 +432,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       if (visibleErrors.isNotEmpty) ...[
         const Divider(),
         const Text('Broker API warnings', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
-        for (final item in visibleErrors.whereType<Map>()) ListTile(dense: true, title: Text('${item['accountName'] ?? 'Account'} · ${item['api'] ?? 'API'}'), subtitle: Text(item['message']?.toString() ?? 'Request failed', style: const TextStyle(fontSize: 10))),
+        for (final item in visibleErrors.whereType<Map>()) ListTile(dense: true, title: Text('${item['accountName'] ?? 'Account'} · ${item['api'] ?? 'API'}'), subtitle: Text(item['message']?.toString() ?? 'Request failed', style: const TextStyle(fontSize: 11))),
       ],
     ]));
   }
