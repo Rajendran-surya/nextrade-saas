@@ -399,6 +399,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         ),
         ),
       )),
+      ),
     );
   }
 
