@@ -264,8 +264,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         padding: const EdgeInsets.fromLTRB(10, 12, 8, 8),
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('MARKET WATCH · BUY / SELL', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: .45)),
-            Text(_watchlistName ?? 'Select a symbol to load its chart · Trade directly from each row', style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            const Text('MARKET WATCH · BUY / SELL', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: .35)),
+            Text(_watchlistName ?? 'Select a symbol to load its chart · Trade directly from each row', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ])),
           IconButton(onPressed: _loading ? null : _load, tooltip: 'Refresh', icon: const Icon(Icons.refresh, size: 18)),
           IconButton(onPressed: _manageWatchlists, tooltip: 'Manage watchlists', icon: const Icon(Icons.playlist_add_rounded, size: 19)),
@@ -345,8 +345,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                           dense: true,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 6),
                           leading: const Icon(Icons.show_chart, size: 19),
-                          title: Text(item['symbol'].toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace')),
-                          subtitle: Text('${item['exchange']} · LTP ${item['ltp'] ?? '—'}'),
+                          title: Text(item['symbol'].toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace', fontSize: 13)),
+                          subtitle: Text('${item['exchange']} · LTP ${item['ltp'] ?? '—'}', style: const TextStyle(fontSize: 12)),
                           onTap: () => widget.onSymbolSelected?.call(item['symbol'].toString(), item['exchange'].toString()),
                           trailing: PopupMenuButton<String>(
                             tooltip: 'Manage symbol',
@@ -371,7 +371,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                             children: [
                               SizedBox(
                                 width: 76,
-                                height: 30,
+                                height: 34,
                                 child: FilledButton(
                                   style: FilledButton.styleFrom(
                                     backgroundColor: const Color(0xFF168653),
@@ -379,13 +379,13 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                                     visualDensity: VisualDensity.compact,
                                   ),
                                   onPressed: () => _openSymbolOrder(item, 'BUY'),
-                                  child: const Text('BUY', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                                  child: const Text('BUY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
                                 ),
                               ),
                               const SizedBox(width: 7),
                               SizedBox(
                                 width: 76,
-                                height: 30,
+                                height: 34,
                                 child: FilledButton(
                                   style: FilledButton.styleFrom(
                                     backgroundColor: const Color(0xFFC43D4B),
@@ -393,7 +393,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                                     visualDensity: VisualDensity.compact,
                                   ),
                                   onPressed: () => _openSymbolOrder(item, 'SELL'),
-                                  child: const Text('SELL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                                  child: const Text('SELL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
                                 ),
                               ),
                             ],
