@@ -52,7 +52,7 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
     final cs = theme.colorScheme;
     final wide = MediaQuery.sizeOf(context).width > 900;
     return Scaffold(
-      backgroundColor: const Color(0xFF07101E),
+      backgroundColor: const Color(0xFF1E1E1E),
       body: Stack(children: [
         Positioned.fill(
           child: AnimatedBuilder(
@@ -70,18 +70,18 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
                 Container(
                   width: 44, height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4C8DFF).withValues(alpha: .18),
+                    color: const Color(0xFF007ACC).withValues(alpha: .18),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF8DB6FF).withValues(alpha: .24)),
+                    border: Border.all(color: const Color(0xFF75BEFF).withValues(alpha: .24)),
                   ),
-                  child: AppPreferences.instance.logoBytes == null ? const Icon(Icons.candlestick_chart_rounded, color: Color(0xFF9CC1FF), size: 24) : ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(AppPreferences.instance.logoBytes!, fit: BoxFit.contain)),
+                  child: AppPreferences.instance.logoBytes == null ? const Icon(Icons.candlestick_chart_rounded, color: Color(0xFF75BEFF), size: 24) : ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(AppPreferences.instance.logoBytes!, fit: BoxFit.contain)),
                 ),
                 const SizedBox(width: 13),
                 Text(AppPreferences.instance.appName.toUpperCase(), style: const TextStyle(
                   color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 2)),
                 const Spacer(),
                 const Text('SECURE TRADING WORKSPACE', style: TextStyle(
-                  color: Color(0xFF9EB2CE), fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+                  color: Color(0xFF9DA5B4), fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
               ]),
             ),
             Expanded(
@@ -107,10 +107,10 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
                                 SizedBox(height: 18),
                                 SizedBox(width: 470, child: Text(
                                   'One workspace for live markets, connected broker accounts and precise multi-account execution.',
-                                  style: TextStyle(color: Color(0xFFB5C5DA), fontSize: 14, height: 1.7))),
+                                  style: TextStyle(color: Color(0xFFCCCCCC), fontSize: 14, height: 1.7))),
                                 SizedBox(height: 28),
                                 Text('LIVE MARKETS   ·   MULTI-BROKER   ·   SECURE EXECUTION',
-                                  style: TextStyle(color: Color(0xFF8DB6FF), fontSize: 10,
+                                  style: TextStyle(color: Color(0xFF75BEFF), fontSize: 10,
                                     fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                               ],
                             ),
@@ -128,7 +128,7 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
                                     color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900)),
                                   const SizedBox(height: 7),
                                   const Text('Sign in to your trading workspace',
-                                    style: TextStyle(color: Color(0xFFB5C5DA), fontSize: 13)),
+                                    style: TextStyle(color: Color(0xFFCCCCCC), fontSize: 13)),
                                   const SizedBox(height: 30),
                                   _fieldLabel('EMAIL ADDRESS', theme),
                                   const SizedBox(height: 8),
@@ -144,7 +144,7 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
                                       suffix: IconButton(
                                         onPressed: () => setState(() => _obscure = !_obscure),
                                         icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                                          color: const Color(0xFF9EB2CE))))),
+                                          color: const Color(0xFF9DA5B4))))),
                                   const SizedBox(height: 18),
                                   _fieldLabel('TENANT / WORKSPACE', theme),
                                   const SizedBox(height: 8),
@@ -162,7 +162,7 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
                                   SizedBox(width: double.infinity, height: 50,
                                     child: FilledButton(
                                       style: FilledButton.styleFrom(
-                                        backgroundColor: const Color(0xFF4C8DFF),
+                                        backgroundColor: const Color(0xFF007ACC),
                                         foregroundColor: Colors.white,
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
                                       onPressed: _busy ? null : _login,
@@ -173,7 +173,7 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
                                             style: TextStyle(fontWeight: FontWeight.w800)))),
                                   const SizedBox(height: 18),
                                   const Center(child: Text('Secure access  ·  Session protected',
-                                    style: TextStyle(color: Color(0xFF91A8C5), fontSize: 10))),
+                                    style: TextStyle(color: Color(0xFF9DA5B4), fontSize: 10))),
                                 ],
                               ),
                             ),
@@ -188,7 +188,7 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text('${AppPreferences.instance.appName.toUpperCase()}  ©  SECURE MULTI-BROKER TRADING',
-                style: TextStyle(color: const Color(0xFF91A8C5).withValues(alpha: .72),
+                style: TextStyle(color: const Color(0xFF9DA5B4).withValues(alpha: .72),
                   fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w700)),
             ),
           ]),
@@ -199,24 +199,24 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
 
   InputDecoration _loginDecoration(String hint, IconData icon, {Widget? suffix}) => InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: Color(0xFF8095B2), fontSize: 12),
-    prefixIcon: Icon(icon, color: const Color(0xFF9EB2CE), size: 19),
+    hintStyle: const TextStyle(color: Color(0xFF858585), fontSize: 12),
+    prefixIcon: Icon(icon, color: const Color(0xFF9DA5B4), size: 19),
     suffixIcon: suffix,
     filled: true,
-    fillColor: const Color(0xFF0C1A2C).withValues(alpha: .76),
+    fillColor: const Color(0xFF3C3C3C).withValues(alpha: .76),
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(9),
-      borderSide: BorderSide(color: const Color(0xFF8DB6FF).withValues(alpha: .19))),
+      borderSide: BorderSide(color: const Color(0xFF75BEFF).withValues(alpha: .19))),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(9),
-      borderSide: const BorderSide(color: Color(0xFF6FA4FF), width: 1.3)),
+      borderSide: const BorderSide(color: Color(0xFF007ACC), width: 1.3)),
   );
 
   Widget _featurePill(IconData icon, String label) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(color: Colors.white.withValues(alpha: .055), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.withValues(alpha: .10))),
-    child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: const Color(0xFF8EB3FF)), const SizedBox(width: 7), Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))]),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: const Color(0xFF75BEFF)), const SizedBox(width: 7), Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))]),
   );
 
   Widget _fieldLabel(String value, ThemeData theme) => Text(value,
@@ -233,14 +233,14 @@ class _TradingVisualPainter extends CustomPainter {
     final center = Offset(size.width * .29, size.height * .48);
     final radius = math.min(size.width, size.height) * .24;
     final glow = Paint()..shader = RadialGradient(colors: [
-      const Color(0xFF397BDB).withValues(alpha: .22),
-      const Color(0xFF397BDB).withValues(alpha: .07),
+      const Color(0xFF007ACC).withValues(alpha: .22),
+      const Color(0xFF007ACC).withValues(alpha: .07),
       Colors.transparent,
     ]).createShader(Rect.fromCircle(center: center, radius: radius * 2.1));
     canvas.drawCircle(center, radius * 2.1, glow);
 
     final orbit = Paint()
-      ..color = const Color(0xFF8DB6FF).withValues(alpha: .23)
+      ..color = const Color(0xFF75BEFF).withValues(alpha: .23)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     for (var i = 0; i < 3; i++) {
@@ -253,14 +253,14 @@ class _TradingVisualPainter extends CustomPainter {
 
     final sphere = Paint()
       ..shader = const RadialGradient(center: Alignment(-.35, -.42), radius: .95, colors: [
-        Color(0xFFB9D6FF), Color(0xFF4F8FEA), Color(0xFF15345F), Color(0xFF09182D),
+        Color(0xFFB9D6FF), Color(0xFF4F8FEA), Color(0xFF252526), Color(0xFF1E1E1E),
       ]).createShader(Rect.fromCircle(center: center, radius: radius * .54));
     canvas.drawCircle(center, radius * .54, sphere);
     canvas.drawCircle(center.translate(-radius * .16, -radius * .19), radius * .10,
       Paint()..color = Colors.white.withValues(alpha: .20)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
 
     final chartRect = Rect.fromLTWH(size.width * .12, size.height * .69, size.width * .78, size.height * .16);
-    final grid = Paint()..color = const Color(0xFF8BA9D6).withValues(alpha: .12)..strokeWidth = 1;
+    final grid = Paint()..color = const Color(0xFF5A5A5A).withValues(alpha: .12)..strokeWidth = 1;
     for (var i = 0; i < 4; i++) {
       final y = chartRect.top + chartRect.height * i / 3;
       canvas.drawLine(Offset(chartRect.left, y), Offset(chartRect.right, y), grid);
@@ -272,7 +272,7 @@ class _TradingVisualPainter extends CustomPainter {
       final wave = math.sin(i * .72 + progress * math.pi * 2) * .22;
       final base = chartRect.top + chartRect.height * (.52 - wave);
       final rising = i % 4 != 0;
-      bars.color = (rising ? const Color(0xFF51D6AC) : const Color(0xFFFF8292)).withValues(alpha: .72);
+      bars.color = (rising ? const Color(0xFF4EC9B0) : const Color(0xFFF14C4C)).withValues(alpha: .72);
       canvas.drawLine(Offset(x, base - chartRect.height * .13), Offset(x, base + chartRect.height * .13), bars);
       final body = Rect.fromCenter(center: Offset(x, base), width: 5, height: chartRect.height * .12);
       canvas.drawRRect(RRect.fromRectAndRadius(body, const Radius.circular(1.5)), Paint()..color = bars.color);
@@ -284,11 +284,11 @@ class _TradingVisualPainter extends CustomPainter {
       final y = chartRect.top + chartRect.height * (.48 - .19 * math.sin(i * .14 + progress * math.pi * 2) - .06 * math.cos(i * .39));
       if (i == 0) { line.moveTo(x, y); } else { line.lineTo(x, y); }
     }
-    canvas.drawPath(line, Paint()..color = const Color(0xFF8DB6FF).withValues(alpha: .85)..style = PaintingStyle.stroke..strokeWidth = 1.8);
+    canvas.drawPath(line, Paint()..color = const Color(0xFF75BEFF).withValues(alpha: .85)..style = PaintingStyle.stroke..strokeWidth = 1.8);
     for (var i = 0; i < 9; i++) {
       final angle = progress * math.pi * 2 + i * math.pi * 2 / 9;
       final point = center + Offset(math.cos(angle) * radius * 1.12, math.sin(angle) * radius * .42);
-      canvas.drawCircle(point, 2.2, Paint()..color = const Color(0xFFB8D5FF).withValues(alpha: .8));
+      canvas.drawCircle(point, 2.2, Paint()..color = const Color(0xFFCCCCCC).withValues(alpha: .8));
     }
   }
 
