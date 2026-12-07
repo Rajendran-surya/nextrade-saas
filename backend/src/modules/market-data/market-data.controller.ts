@@ -14,6 +14,11 @@ export class MarketDataController {
     return this.service.getQuote(symbol, exchange || 'NSE', user.tenantId);
   }
 
+  @Get('depth')
+  depth(@Query('symbol') symbol: string, @Query('exchange') exchange: string, @CurrentUser() user: any) {
+    return this.service.getMarketDepth(symbol, exchange || 'NSE', user.tenantId);
+  }
+
   @Get('candles')
   candles(@Query('symbol') symbol: string, @Query('exchange') exchange: string, @Query('interval') interval: string, @CurrentUser() user: any) {
     return this.service.getCandles(symbol, exchange || 'NSE', interval || 'FIVE_MINUTE', user.tenantId);
