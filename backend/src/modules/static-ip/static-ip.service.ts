@@ -77,6 +77,47 @@ export class StaticIpService {
     });
   }
 
+  async registerExternalIp(
+    tenantId: string,
+    input: { provider: string; publicIpv4: string; serviceReference?: string; notes?: string },
+  ) {
+    const provider = String(input?.provider ?? '').trim().slice(0, 80);
+    const publicIpv4 = String(input?.publicIpv4 ?? '').trim();
+    const serviceReference = String(input?.serviceReference ?? '').trim().slice(0, 120);
+    const notes = String(input?.notes ?? '').trim().slice(0, 1000);
+    if (!provider) throw new BadRequestException('Enter the static IP provider name.');
+    if (isIP(publicIpv4) !== 4) throw new BadRequestException('Enter a valid IPv4 address.');
+    const octets = publicIpv4.split('.').map(Number);
+    if (octets[0] === 10 || octets[0] === 127 || octets[0] === 0 ||
+        (octets[0] === 169 && octets[1] === 254) ||
+        (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+        (octets[0] === 192 && octets[1] === 168) || octets[0] >= 224) {
+      throw new BadRequestException('Enter a public IPv4 address, not a private or reserved address.');
+    }
+    try {
+      return await this.prisma.staticIpServers.create({
+        data: {
+          tenantId,
+          provider,
+          planCode: 'EXTERNAL',
+          planName: 'Externally purchased static IPv4',
+          monthlyPrice: '0.00',
+          currency: 'INR',
+          status: 'PROVISIONED',
+          publicIpv4,
+          externalOrderRef: serviceReference || null,
+          paymentStatus: 'NOT_APPLICABLE',
+          gatewayStatus: 'NOT_CONFIGURED',
+          routeStatus: 'NOT_CONFIGURED',
+          notes: notes || 'Registered manually. Configure and verify the actual egress gateway before broker use.',
+        },
+      });
+    } catch (error: any) {
+      if (error?.code === 'P2002') throw new ConflictException('This public IPv4 address is already registered.');
+      throw error;
+    }
+  }
+
   async createPurchaseRequest(
     tenantId: string,
     userId: string,

@@ -29,6 +29,15 @@ class _RiskDisclaimerPageState extends ConsumerState<RiskDisclaimerPage> {
     }
   }
 
+  Future<void> _retryStatus() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final ok = await ref.read(authProvider.notifier).refreshRiskDisclaimerStatus();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok && ref.read(authProvider).hasAcceptedRiskDisclaimer) context.go('/app');
+  }
+
   Future<void> _decline() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -40,6 +49,26 @@ class _RiskDisclaimerPageState extends ConsumerState<RiskDisclaimerPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final auth = ref.watch(authProvider);
+    if (!auth.riskDisclaimerStatusLoaded) {
+      return Scaffold(
+        appBar: AppBar(automaticallyImplyLeading: false, title: const Text('Checking saved agreement')),
+        body: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.verified_user_outlined, size: 42),
+            const SizedBox(height: 16),
+            Text('We could not verify your saved agreement', style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(auth.error ?? 'Connect to NexTrade and retry. We will not assume that an agreement has or has not been accepted.', textAlign: TextAlign.center),
+            const SizedBox(height: 18),
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _retryStatus, child: Text(_busy ? 'Checking…' : 'Retry status check')),
+            ),
+            TextButton(onPressed: _busy ? null : _decline, child: const Text('Sign out')),
+          ])),
+        )),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -68,7 +97,7 @@ class _RiskDisclaimerPageState extends ConsumerState<RiskDisclaimerPage> {
                     style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
                     textAlign: TextAlign.center),
                   const SizedBox(height: 6),
-                  Text('This acknowledgement is required for every new sign-in session.',
+                  Text('This acknowledgement is required once for your account and this disclosure version.',
                     style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   Expanded(

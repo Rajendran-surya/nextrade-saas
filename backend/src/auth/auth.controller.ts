@@ -40,6 +40,12 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('risk-disclaimer/status')
+  riskDisclaimerStatus(@Request() req: any) {
+    return this.auth.getRiskDisclaimerStatus(req.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('risk-disclaimer/accept')
   acceptRiskDisclaimer(@Request() req: any, @Headers('user-agent') userAgent?: string) {
     return this.auth.recordRiskDisclaimerAcceptance({

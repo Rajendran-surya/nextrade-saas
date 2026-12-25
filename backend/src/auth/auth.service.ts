@@ -114,6 +114,27 @@ export class AuthService {
     return { ...user, name: [user.firstName, user.lastName].filter(Boolean).join(' '), roles, role: roles[0] ?? 'viewer' };
   }
 
+  async getRiskDisclaimerStatus(userId: string) {
+    const user = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: { id: true, status: true },
+    });
+    if (!user || user.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Active user session required');
+    }
+    const acceptance = await this.prisma.riskDisclaimerAcceptances.findFirst({
+      where: { userId, disclaimerVersion: CURRENT_RISK_DISCLAIMER_VERSION },
+      orderBy: { acceptedAt: 'desc' },
+      select: { id: true, disclaimerVersion: true, acceptedAt: true },
+    });
+    return {
+      accepted: Boolean(acceptance),
+      required: !acceptance,
+      disclaimerVersion: CURRENT_RISK_DISCLAIMER_VERSION,
+      acceptedAt: acceptance?.acceptedAt ?? null,
+    };
+  }
+
   async recordRiskDisclaimerAcceptance(input: {
     userId: string;
     tenantId?: string;
@@ -127,7 +148,14 @@ export class AuthService {
     if (!user || user.status !== 'ACTIVE') {
       throw new UnauthorizedException('Active user session required');
     }
-    // Append-only: retain one immutable acknowledgement record per sign-in.
+    const existing = await this.prisma.riskDisclaimerAcceptances.findFirst({
+      where: { userId: user.id, disclaimerVersion: CURRENT_RISK_DISCLAIMER_VERSION },
+      orderBy: { acceptedAt: 'desc' },
+      select: { id: true, userId: true, tenantId: true, disclaimerVersion: true, acceptedAt: true, ipAddress: true, userAgent: true },
+    });
+    if (existing) return { saved: true, alreadyAccepted: true, acceptance: existing };
+
+    // One persistent acknowledgement per user and disclaimer version.
     const acceptance = await this.prisma.riskDisclaimerAcceptances.create({
       data: {
         userId: user.id,

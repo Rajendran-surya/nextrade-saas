@@ -30,6 +30,15 @@ export class StaticIpController {
     return this.service.listServers(user.tenantId);
   }
 
+  @Post('external')
+  @Permissions('broker-accounts:create')
+  registerExternalIp(
+    @Body() body: { provider: string; publicIpv4: string; serviceReference?: string; notes?: string },
+    @CurrentUser() user: any,
+  ) {
+    return this.service.registerExternalIp(user.tenantId, body);
+  }
+
   @Post('purchase-requests')
   @Permissions('broker-accounts:create')
   createPurchaseRequest(

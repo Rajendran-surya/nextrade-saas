@@ -29,6 +29,7 @@ class AuthState {
   final String? error;
   final dynamic user;
   final bool hasAcceptedRiskDisclaimer;
+  final bool riskDisclaimerStatusLoaded;
 
   AuthState({
     this.isAuthenticated = false,
@@ -42,6 +43,7 @@ class AuthState {
     this.error,
     this.user,
     this.hasAcceptedRiskDisclaimer = false,
+    this.riskDisclaimerStatusLoaded = false,
   });
 
   AuthState copyWith({
@@ -56,6 +58,7 @@ class AuthState {
     String? error,
     dynamic user,
     bool? hasAcceptedRiskDisclaimer,
+    bool? riskDisclaimerStatusLoaded,
   }) => AuthState(
     isAuthenticated: isAuthenticated ?? this.isAuthenticated,
     isInitializing: isInitializing ?? this.isInitializing,
@@ -68,6 +71,7 @@ class AuthState {
     error: error ?? this.error,
     user: user ?? this.user,
     hasAcceptedRiskDisclaimer: hasAcceptedRiskDisclaimer ?? this.hasAcceptedRiskDisclaimer,
+    riskDisclaimerStatusLoaded: riskDisclaimerStatusLoaded ?? this.riskDisclaimerStatusLoaded,
   );
 }
 
@@ -109,6 +113,7 @@ class AuthNotifier extends Notifier<AuthState> {
       );
       state = AuthState(
         isAuthenticated: true,
+        isInitializing: true,
         role: _parseRole(user['role'] ?? (user['roles'] is List && (user['roles'] as List).isNotEmpty ? user['roles'][0] : null)),
         name: user['name']?.toString() ?? email.split('@').first,
         email: user['email']?.toString() ?? email,
@@ -117,7 +122,9 @@ class AuthNotifier extends Notifier<AuthState> {
         refreshToken: refreshToken,
         user: user,
         hasAcceptedRiskDisclaimer: false,
+        riskDisclaimerStatusLoaded: false,
       );
+      await refreshRiskDisclaimerStatus();
       return true;
     } on DioException catch (e) {
       final body = e.response?.data;
@@ -169,7 +176,7 @@ class AuthNotifier extends Notifier<AuthState> {
       final user = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
       final roles = user['roles'] is List ? user['roles'] as List : <dynamic>[];
       state = AuthState(
-        isInitializing: false,
+        isInitializing: true,
         isAuthenticated: true,
         role: _parseRole(user['role'] ?? (roles.isNotEmpty ? roles.first : null)),
         name: user['name']?.toString() ?? user['email']?.toString().split('@').first,
@@ -178,10 +185,37 @@ class AuthNotifier extends Notifier<AuthState> {
         accessToken: token,
         user: user,
         hasAcceptedRiskDisclaimer: false,
+        riskDisclaimerStatusLoaded: false,
       );
+      await refreshRiskDisclaimerStatus();
     } catch (_) {
       await StorageService.clear();
       state = AuthState(isInitializing: false, error: 'Session expired. Please sign in again.');
+    }
+  }
+
+  Future<bool> refreshRiskDisclaimerStatus() async {
+    if (!state.isAuthenticated) return false;
+    try {
+      final response = await ApiClient.instance.get(Endpoints.authRiskDisclaimerStatus);
+      final root = response.data;
+      final payload = root is Map && root['data'] is Map ? root['data'] as Map : root;
+      if (payload is! Map || payload['accepted'] is! bool) {
+        throw Exception('The server returned an invalid risk-disclaimer status.');
+      }
+      state = state.copyWith(
+        isInitializing: false,
+        hasAcceptedRiskDisclaimer: payload['accepted'] == true,
+        riskDisclaimerStatusLoaded: true,
+      );
+      return true;
+    } catch (_) {
+      state = state.copyWith(
+        isInitializing: false,
+        riskDisclaimerStatusLoaded: false,
+        error: 'Unable to verify your saved risk-disclaimer acceptance. Please retry.',
+      );
+      return false;
     }
   }
 
@@ -195,7 +229,7 @@ class AuthNotifier extends Notifier<AuthState> {
       final root = response.data;
       final payload = root is Map && root['data'] is Map ? root['data'] as Map : root;
       if (payload is! Map || payload['saved'] != true) return false;
-      state = state.copyWith(hasAcceptedRiskDisclaimer: true);
+      state = state.copyWith(hasAcceptedRiskDisclaimer: true, riskDisclaimerStatusLoaded: true);
       return true;
     } catch (_) {
       return false;
