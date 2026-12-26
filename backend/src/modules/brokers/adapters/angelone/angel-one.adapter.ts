@@ -4,6 +4,7 @@ import {
   BrokerAdapter, BrokerCredentials, BrokerSession, BrokerProfile, BrokerFunds,
   BrokerPosition, BrokerHolding, BrokerOrder, BrokerTrade, BrokerQuote,
   BrokerOrderAck, BrokerOrderStatus, BrokerCandle, NormalizedOrderRequest, OrderStatus,
+  BrokerStaticIpRoute,
 } from '../broker-adapter.interface';
 
 const IPV4_BASE='https://apiconnect.angelone.in';
@@ -68,8 +69,16 @@ export class AngelOneAdapter implements BrokerAdapter {
     }
   }
 
-  private async request(path: string, session: BrokerSession | null, apiKey: string, method = 'GET', body?: unknown, includeEnvelope = false) {
-    const route=(session?.raw as any)?.staticIpRoute??null;
+  private async request(
+    path: string,
+    session: BrokerSession | null,
+    apiKey: string,
+    method = 'GET',
+    body?: unknown,
+    includeEnvelope = false,
+    staticIpRoute?: BrokerStaticIpRoute,
+  ) {
+    const route = staticIpRoute ?? (session?.raw as any)?.staticIpRoute ?? null;
     const ipFamily=route?.ipFamily??'IPV4';
     const localIp = process.env.ANGELONE_CLIENT_LOCAL_IP ?? '';
     const publicIp=route?.publicIp??process.env.ANGELONE_CLIENT_PUBLIC_IP??'';
@@ -134,14 +143,17 @@ export class AngelOneAdapter implements BrokerAdapter {
         rawText=await response.text();
       }
     } catch (error: any) {
+      const transportError = route?.proxyUrl
+        ? 'Configured TrueIP proxy transport failed.'
+        : error?.message ?? 'Network error';
       this.logger.error(`Angel One transport failure ${JSON.stringify({
         method, url, durationMs: Date.now() - startedAt,
-        message: error?.message ?? 'Network error',
+        message: transportError,
       })}`);
       throw new BadGatewayException({
         message: 'Unable to reach Angel One API',
         broker: 'ANGELONE', endpoint: url, method,
-        transportError: error?.message ?? 'Network error',
+        transportError,
       });
     }
     let payload: any;
@@ -165,19 +177,19 @@ export class AngelOneAdapter implements BrokerAdapter {
       if (response.status === 401 || response.status === 403) {
         throw new UnauthorizedException({
           message, broker: 'ANGELONE', endpoint: url, method,
-          httpStatus: response.status, errorCode: brokerErrorCode, brokerResponse: payload,
+          httpStatus: response.status, errorCode: brokerErrorCode, brokerResponse: redact(payload),
         });
       }
       throw new BadGatewayException({
         message, broker: 'ANGELONE', endpoint: url, method,
-        httpStatus: response.status, errorCode: brokerErrorCode, brokerResponse: payload,
+        httpStatus: response.status, errorCode: brokerErrorCode, brokerResponse: redact(payload),
       });
     }
     if (!Object.prototype.hasOwnProperty.call(payload, 'data')) {
       throw new BadGatewayException({
         message: 'Angel One response did not contain a data field',
         broker: 'ANGELONE', endpoint: url, method,
-        httpStatus: response.status, brokerResponse: payload,
+        httpStatus: response.status, brokerResponse: redact(payload),
       });
     }
     return includeEnvelope
@@ -195,7 +207,7 @@ export class AngelOneAdapter implements BrokerAdapter {
     }
     const data: any = await this.request('/rest/auth/angelbroking/user/v1/loginByPassword', null, apiKey, 'POST', {
       clientcode: clientId, password: pin, totp,
-    });
+    }, false, credentials.staticIpRoute);
     if (!data?.jwtToken || !data?.feedToken) throw new UnauthorizedException('Angel One login did not return a valid trading session');
     const now = new Date();
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -211,14 +223,22 @@ export class AngelOneAdapter implements BrokerAdapter {
       refreshToken: data.refreshToken,
       clientId,
       expiresAt: sessionExpiresAt,
-      raw: { feedToken: data.feedToken, apiKey },
+      raw: { feedToken: data.feedToken, apiKey, staticIpRoute: credentials.staticIpRoute },
     };
   }
 
   async refreshSession(session: BrokerSession): Promise<BrokerSession> {
     const apiKey = (session.raw as any)?.apiKey;
     if (!apiKey || !session.refreshToken) throw new UnauthorizedException('Angel One refresh credentials are unavailable; reconnect the account');
-    const data: any = await this.request('/rest/auth/angelbroking/jwt/v1/generateTokens', null, apiKey, 'POST', { refreshToken: session.refreshToken });
+    const data: any = await this.request(
+      '/rest/auth/angelbroking/jwt/v1/generateTokens',
+      null,
+      apiKey,
+      'POST',
+      { refreshToken: session.refreshToken },
+      false,
+      (session.raw as any)?.staticIpRoute,
+    );
     return { ...session, accessToken: data.jwtToken, refreshToken: data.refreshToken, raw: { ...session.raw, feedToken: data.feedToken } };
   }
 

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/trading_service.dart';
@@ -83,7 +84,28 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
             const SizedBox(height: 10),
             TextFormField(controller: pin, obscureText: true, decoration: const InputDecoration(labelText: 'Trading PIN', prefixIcon: Icon(Icons.lock_outline)), validator: (v) => (v == null || v.trim().isEmpty) ? 'Trading PIN is required' : null),
             const SizedBox(height: 10),
-            TextFormField(controller: staticIp, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Registered Primary Static Public IPv4 *', hintText: 'e.g. 203.0.113.10', prefixIcon: Icon(Icons.language_outlined), helperText: 'Must match the public static IP registered with Angel One SmartAPI.'), validator: (v) { final ip = (v ?? '').trim(); final parts = ip.split('.'); if (parts.length != 4 || parts.any((part) { final n = int.tryParse(part); return n == null || n < 0 || n > 255 || part.isEmpty; })) return 'Enter a valid IPv4 address'; return null; }),
+            TextFormField(
+              controller: staticIp,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Registered Static Public IP *',
+                hintText: 'IPv4 or IPv6 address',
+                prefixIcon: Icon(Icons.language_outlined),
+                helperText: 'Must match a public IP registered with Angel One SmartAPI.',
+              ),
+              validator: (value) {
+                final ip = (value ?? '').trim();
+                final parsed = InternetAddress.tryParse(ip);
+                if (parsed == null) return 'Enter a valid IPv4 or IPv6 address';
+                if (parsed.type == InternetAddressType.IPv4) {
+                  final octets = ip.split('.').map(int.tryParse).toList();
+                  if (octets.any((octet) => octet == null || octet < 0 || octet > 255)) {
+                    return 'Enter a valid IPv4 address';
+                  }
+                }
+                return null;
+              },
+            ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
@@ -412,9 +434,18 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
             child: Row(children: [
               const Icon(Icons.router_outlined, size: 17),
               const SizedBox(width: 8),
-              Expanded(child: Text(
-                'Assigned static IP · ${account['staticIpServer']['publicIpv4'] ?? account['staticIp'] ?? '—'}',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Assigned static IP · ${account['staticIpServer']['ipFamily'] ?? 'IPV4'}',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    'IPv4 ${account['staticIpServer']['publicIpv4'] ?? '—'}  ·  IPv6 ${account['staticIpServer']['publicIpv6'] ?? '—'}',
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                ],
               )),
               Text(
                 (account['staticIpServer']['routeStatus'] ?? 'NOT_CONFIGURED').toString().replaceAll('_', ' '),

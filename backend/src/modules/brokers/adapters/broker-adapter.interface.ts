@@ -1,3 +1,9 @@
+export interface BrokerStaticIpRoute {
+  ipFamily: string;
+  publicIp: string;
+  proxyUrl?: string;
+}
+
 export interface BrokerCredentials {
   apiKey?: string;
   apiSecret?: string;
@@ -6,6 +12,7 @@ export interface BrokerCredentials {
   clientId?: string;
   password?: string;
   totp?: string;
+  staticIpRoute?: BrokerStaticIpRoute;
 }
 
 export interface BrokerSession {

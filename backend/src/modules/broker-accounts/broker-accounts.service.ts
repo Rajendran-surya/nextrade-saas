@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException, ConflictException, NotImplementedException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import * as crypto from 'crypto';
+import { isIP } from 'node:net';
 import { BrokerAdapterFactory } from '../brokers/adapters/broker-adapter.factory';
+import { BrokerStaticIpRoute } from '../brokers/adapters/broker-adapter.interface';
 
 const configuredKey = process.env.ENCRYPTION_KEY ?? 'nextrade-local-development-key-change-before-production';
 const ENCRYPTION_KEY = /^[0-9a-fA-F]{64}$/.test(configuredKey)
@@ -23,12 +25,52 @@ function encrypt(text: string): string {
 }
 
 function decryptProxyValue(value: string): string {
-  if (!value || !value.includes(':')) {
+  if (!value || !/^[0-9a-f]{32}:[0-9a-f]+$/i.test(value)) {
     throw new Error('Stored proxy credential has an invalid encrypted format.');
   }
   const [ivHex, encrypted] = value.split(':');
+  if (encrypted.length % 32 !== 0) {
+    throw new Error('Stored proxy credential has an invalid encrypted format.');
+  }
   const decipher = crypto.createDecipheriv('aes-256-cbc', ENCRYPTION_KEY, Buffer.from(ivHex, 'hex'));
   return decipher.update(encrypted, 'hex', 'utf8') + decipher.final('utf8');
+}
+
+function createStaticIpRoute(server: {
+  ipFamily: string;
+  publicIpv4: string | null;
+  publicIpv6: string | null;
+  proxyProtocol: string | null;
+  proxyHostEncrypted: string | null;
+  proxyPort: number | null;
+  proxyUsernameEncrypted: string | null;
+  proxyPasswordEncrypted: string | null;
+}): BrokerStaticIpRoute {
+  const publicIp = server.ipFamily === 'IPV4' ? server.publicIpv4 : server.publicIpv6;
+  if (!publicIp) throw new ConflictException(`Assigned ${server.ipFamily} address is missing.`);
+
+  const route: BrokerStaticIpRoute = { ipFamily: server.ipFamily, publicIp };
+  const proxyValues = [
+    server.proxyHostEncrypted,
+    server.proxyUsernameEncrypted,
+    server.proxyPasswordEncrypted,
+    server.proxyPort,
+  ];
+  if (proxyValues.some(Boolean)) {
+    if (!server.proxyHostEncrypted || !server.proxyUsernameEncrypted ||
+        !server.proxyPasswordEncrypted || !server.proxyPort) {
+      throw new ConflictException('Assigned TrueIP proxy configuration is incomplete.');
+    }
+    const host = decryptProxyValue(server.proxyHostEncrypted);
+    const proxyHost = isIP(host) === 6 ? `[${host}]` : host;
+    const username = encodeURIComponent(decryptProxyValue(server.proxyUsernameEncrypted));
+    const password = encodeURIComponent(decryptProxyValue(server.proxyPasswordEncrypted));
+    route.proxyUrl = `${server.proxyProtocol ?? 'http'}://${username}:${password}@${proxyHost}:${server.proxyPort}`;
+  }
+  if (server.ipFamily !== 'IPV4' && !route.proxyUrl) {
+    throw new ConflictException('Assigned IPv6 route has no configured TrueIP proxy.');
+  }
+  return route;
 }
 
 @Injectable()
@@ -40,7 +82,7 @@ export class BrokerAccountsService {
     accountStatus: true, authStatus: true, connectionStatus: true, staticIp: true,
     lastLoginAt: true, createdAt: true, broker: true,
     groupAccounts: { include: { group: { select: { id: true, name: true, groupCode: true } } } },
-    staticIpServer: { select: { id: true, planName: true, publicIpv4: true, status: true, routeStatus: true } },
+    staticIpServer: { select: { id: true, planName: true, publicIpv4: true, publicIpv6: true, ipFamily: true, status: true, routeStatus: true } },
   } as const;
 
   findBrokers(tenantId: string) {
@@ -75,9 +117,8 @@ export class BrokerAccountsService {
     if (!broker) throw new NotFoundException('Enabled broker not found in this tenant');
     if (broker.code === 'ANGELONE') {
       const ip = String(data.staticIp ?? '').trim();
-      const parts = ip.split('.');
-      if (parts.length !== 4 || parts.some((part) => !/^\d{1,3}$/.test(part) || Number(part) > 255)) {
-        throw new ConflictException('A valid registered Primary Static Public IPv4 address is required for Angel One accounts');
+      if (isIP(ip) === 0) {
+        throw new ConflictException('A valid registered static public IPv4 or IPv6 address is required for Angel One accounts');
       }
     }
     const existing = await this.prisma.brokerAccounts.findFirst({
@@ -145,21 +186,21 @@ export class BrokerAccountsService {
     if (account.staticIpServer && (account.staticIpServer.routeStatus !== 'READY' || account.staticIpServer.gatewayStatus !== 'READY')) {
       throw new ConflictException('A static IP is assigned, but its dedicated egress gateway and broker route are not both configured and verified. Broker login is blocked to prevent requests leaving through the wrong IP.');
     }
+    if (account.staticIpServer && !account.staticIpServer.ipVerifiedAt) {
+      throw new ConflictException('The assigned static IP route has not been verified.');
+    }
     if (account.broker.code !== 'ANGELONE') throw new NotImplementedException('Live connection is currently enabled for Angel One only');
     if (!account.encryptedApiKey || !account.encryptedApiSecret) throw new ConflictException('Save the Angel One API key and PIN before connecting');
     if (!/^\d{6}$/.test(String(totp ?? ''))) throw new ConflictException('Enter the current 6-digit authenticator TOTP');
     const adapter = this.adapters.getAdapter(account.broker.code);
-    const session = await adapter.authenticate({ clientId: account.clientId, apiKey: decrypt(account.encryptedApiKey), password: decrypt(account.encryptedApiSecret), totp } as any);
-    if(account.staticIpServer) {
-      const route=account.staticIpServer;
-      if(!route.ipVerifiedAt||route.gatewayStatus!=='READY'||route.routeStatus!=='READY') throw new ConflictException('Assigned static IP route is not verified and READY.');
-      const publicIp = route.ipFamily === 'IPV4' ? route.publicIpv4 : route.publicIpv6;
-      (session.raw as any).staticIpRoute={
-        ipFamily:route.ipFamily??'IPV4',publicIp,
-        proxyUrl:route.proxyHostEncrypted?`${route.proxyProtocol??'http'}://${encodeURIComponent(decryptProxyValue(route.proxyUsernameEncrypted))}:${encodeURIComponent(decryptProxyValue(route.proxyPasswordEncrypted))}@${decryptProxyValue(route.proxyHostEncrypted)}:${route.proxyPort}`:undefined,
-      };
-      if((route.ipFamily === 'IPV6' || route.ipFamily === 'BOTH')&&!publicIp) throw new ConflictException('Assigned IPv6 address is missing.');
-    }
+    const staticIpRoute = account.staticIpServer ? createStaticIpRoute(account.staticIpServer) : undefined;
+    const session = await adapter.authenticate({
+      clientId: account.clientId,
+      apiKey: decrypt(account.encryptedApiKey),
+      password: decrypt(account.encryptedApiSecret),
+      totp,
+      staticIpRoute,
+    });
     const profile=await adapter.getProfile(session);
     await this.prisma.brokerAccounts.update({ where: { id }, data: {
       encryptedAccessToken: encrypt(session.accessToken),
@@ -223,11 +264,7 @@ export class BrokerAccountsService {
       raw:{
         apiKey:decrypt(account.encryptedApiKey),
         feedToken:account.encryptedFeedToken?decrypt(account.encryptedFeedToken):undefined,
-        staticIpRoute:account.staticIpServer?{
-          ipFamily:account.staticIpServer.ipFamily??'IPV4',
-          publicIp:account.staticIpServer.ipFamily === 'IPV4' ? account.staticIpServer.publicIpv4 : account.staticIpServer.publicIpv6,
-          proxyUrl:account.staticIpServer.proxyHostEncrypted?`${account.staticIpServer.proxyProtocol??'http'}://${encodeURIComponent(decryptProxyValue(account.staticIpServer.proxyUsernameEncrypted))}:${encodeURIComponent(decryptProxyValue(account.staticIpServer.proxyPasswordEncrypted))}@${decryptProxyValue(account.staticIpServer.proxyHostEncrypted)}:${account.staticIpServer.proxyPort}`:undefined,
-        }:undefined,
+        staticIpRoute:account.staticIpServer ? createStaticIpRoute(account.staticIpServer) : undefined,
       },
     };
 
