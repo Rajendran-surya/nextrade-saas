@@ -67,9 +67,9 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
     String? masterId;
     final form = GlobalKey<FormState>();
     final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
-      title: const Text('Create trading group'),
+      title: const Text('Create trade community'),
       content: SizedBox(width: 420, child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Group name'), validator: (v) => v == null || v.trim().isEmpty ? 'Group name is required' : null),
+        TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Community name'), validator: (v) => v == null || v.trim().isEmpty ? 'Community name is required' : null),
         const SizedBox(height: 12),
         TextFormField(controller: description, maxLines: 2, decoration: const InputDecoration(labelText: 'Description (optional)')),
         const SizedBox(height: 12),
@@ -81,7 +81,7 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
       ]))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Create group')),
+        FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Create community')),
       ],
     )));
     if (saved == true) {
@@ -101,10 +101,10 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
     if (!_accounts.any((account) => account['id']?.toString() == masterId)) masterId = '';
     final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDialog) => AlertDialog(
-        title: const Text('Edit trading group'),
+        title: const Text('Edit trade community'),
         content: SizedBox(width: 440, child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Group name'),
-            validator: (v) => v == null || v.trim().isEmpty ? 'Group name is required' : null),
+          TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Community name'),
+            validator: (v) => v == null || v.trim().isEmpty ? 'Community name is required' : null),
           const SizedBox(height: 10),
           TextFormField(controller: description, maxLines: 2, decoration: const InputDecoration(labelText: 'Description')),
           const SizedBox(height: 10),
@@ -156,12 +156,12 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
 
   Future<void> _deleteGroup(Map<String, dynamic> group) async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Delete trading group?'),
-      content: Text('Delete "${group['name'] ?? 'this group'}"? This removes the group from the active workspace.'),
+      title: const Text('Delete trade community?'),
+      content: Text('Delete "${group['name'] ?? 'this trade community'}"? This removes the group from the active workspace.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true),
-          style: FilledButton.styleFrom(backgroundColor: Colors.redAccent), child: const Text('Delete group')),
+          style: FilledButton.styleFrom(backgroundColor: Colors.redAccent), child: const Text('Delete community')),
       ],
     ));
     if (yes == true) {
@@ -201,7 +201,7 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
   Future<void> _removeChild(Map<String, dynamic> child) async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Remove child account?'),
-      content: Text('Remove ${child['brokerAccount']?['accountName'] ?? 'this account'} from the group?'),
+      content: Text('Remove ${child['brokerAccount']?['accountName'] ?? 'this account'} from the trade community?'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
@@ -237,13 +237,13 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
     return Card(margin: const EdgeInsets.only(bottom: 14), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(group['name']?.toString() ?? 'Trading group', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+          Text(group['name']?.toString() ?? 'Trade community', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
           const SizedBox(height: 3),
           Text('${group['groupCode'] ?? ''} · ${children.length} child accounts', style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor)),
         ])),
         _status(group['status']?.toString() ?? 'UNKNOWN'),
-        IconButton(tooltip: 'Edit group', onPressed: () => _editGroup(group), icon: const Icon(Icons.edit_outlined, size: 18)),
-        IconButton(tooltip: 'Delete group', onPressed: () => _deleteGroup(group), icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent)),
+        IconButton(tooltip: 'Edit community', onPressed: () => _editGroup(group), icon: const Icon(Icons.edit_outlined, size: 18)),
+        IconButton(tooltip: 'Delete community', onPressed: () => _deleteGroup(group), icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent)),
         IconButton(tooltip: 'Add child account', onPressed: () => _addChild(group), icon: const Icon(Icons.person_add_alt_1_rounded)),
       ]),
       const Divider(height: 18),
