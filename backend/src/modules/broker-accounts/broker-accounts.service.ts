@@ -301,6 +301,7 @@ export class BrokerAccountsService implements OnModuleInit, OnModuleDestroy {
     this.autoLoginRunning = true;
     try {
       const dayStart = istStartOfDay(now);
+      const retryBefore = new Date(now.getTime() - 5 * 60_000);
       const accounts: any[] = await this.prisma.brokerAccounts.findMany({
         where: { autoLogin: true, encryptedTotpSecret: { not: null }, deletedAt: null, accountStatus: 'ACTIVE' },
         include: { broker: true, staticIpServer: true },
@@ -309,7 +310,7 @@ export class BrokerAccountsService implements OnModuleInit, OnModuleDestroy {
         if (account.broker?.code !== 'ANGELONE' || !account.encryptedApiKey || !account.encryptedApiSecret) continue;
         if (account.lastLoginAt && new Date(account.lastLoginAt).getTime() >= dayStart.getTime()) continue;
         const claim = await this.prisma.brokerAccounts.updateMany({
-          where: { id: account.id, autoLogin: true, OR: [{ autoLoginAttemptAt: null }, { autoLoginAttemptAt: { lt: dayStart } }] },
+          where: { id: account.id, autoLogin: true, OR: [{ autoLoginAttemptAt: null }, { autoLoginAttemptAt: { lt: retryBefore } }] },
           data: { autoLoginAttemptAt: now },
         });
         if (!claim.count) continue;
