@@ -208,21 +208,61 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     final payload = response is Map ? Map<String, dynamic>.from(response) : <String, dynamic>{'response': response};
     final brokerResponse = payload['brokerResponse'] ?? payload;
     final pretty = const JsonEncoder.withIndent('  ').convert(brokerResponse);
-    await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
-      title: Text('Angel One · $action response'),
+    final status = (payload['status'] ?? 'RESPONSE_RECEIVED').toString().toUpperCase();
+    final failed = payload['success'] == false || const {'FAILED', 'REJECTED', 'ERROR'}.contains(status);
+    final heading = failed ? '$action request failed' : '$action request sent';
+    final detail = (payload['message'] ?? (failed ? 'The broker did not accept this request.' : 'Angel One returned a response for this order.')).toString();
+    await showDialog<void>(context: context, barrierDismissible: false, builder: (dialogContext) => AlertDialog(
+      title: Text('Angel One · $action order'),
       content: SizedBox(width: 520, child: SingleChildScrollView(child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Status: ${payload['status'] ?? 'RESPONSE_RECEIVED'}', style: const TextStyle(fontWeight: FontWeight.w800)),
-          if (payload['message'] != null) ...[const SizedBox(height: 6), Text(payload['message'].toString())],
-          if (payload['brokerOrderId'] != null) ...[const SizedBox(height: 6), SelectableText('Broker order ID: ${payload['brokerOrderId']}')],
-          const SizedBox(height: 12), const Text('Raw broker response', style: TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6), SelectableText(pretty, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 950),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, child) => Transform.translate(
+              offset: Offset(0, -28 * value),
+              child: Transform.rotate(angle: -.18 * value, child: child),
+            ),
+            child: Icon(failed ? Icons.error_rounded : Icons.rocket_launch_rounded,
+              size: 54, color: failed ? Colors.redAccent : const Color(0xFF168653)),
+          ),
+          const SizedBox(height: 4),
+          Text(heading, textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900,
+              color: failed ? Colors.redAccent : const Color(0xFF168653))),
           const SizedBox(height: 8),
-          const Text('A successful API acknowledgement is not proof that the order is finally modified/cancelled. Refresh the broker Order Book to verify.', style: TextStyle(fontSize: 11)),
+          Text(detail, textAlign: TextAlign.center),
+          const SizedBox(height: 10),
+          Container(width: double.infinity, padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(10)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('BROKER STATUS  ·  $status', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11)),
+              if (payload['brokerOrderId'] != null) ...[
+                const SizedBox(height: 5),
+                SelectableText('Broker order ID: ${payload['brokerOrderId']}'),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 10),
+          Text(failed
+            ? 'Review the broker response below. Refresh the Order Book before taking another action.'
+            : 'Request acknowledged by the API is not final confirmation. Refresh the Angel One Order Book to verify the modified/cancelled order.',
+            style: const TextStyle(fontSize: 11)),
+          const SizedBox(height: 12),
+          Align(alignment: Alignment.centerLeft,
+            child: Text('RAW BROKER RESPONSE', style: TextStyle(fontSize: 10,
+              fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurfaceVariant))),
+          const SizedBox(height: 5),
+          Container(width: double.infinity, padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(border: Border.all(color: Theme.of(context).dividerColor),
+              borderRadius: BorderRadius.circular(8)),
+            child: SelectableText(pretty, style: const TextStyle(fontFamily: 'monospace', fontSize: 10))),
         ],
       ))),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+      actions: [FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Done'))],
     ));
   }
 
