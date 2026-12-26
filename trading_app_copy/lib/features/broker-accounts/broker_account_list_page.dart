@@ -127,13 +127,8 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
               ),
               validator: (value) {
                 final ip = (value ?? '').trim();
-                final parsed = InternetAddress.tryParse(ip);
-                if (parsed == null) return 'Enter a valid IPv4 or IPv6 address';
-                if (parsed.type == InternetAddressType.IPv4) {
-                  final octets = ip.split('.').map(int.tryParse).toList();
-                  if (octets.any((octet) => octet == null || octet < 0 || octet > 255)) {
-                    return 'Enter a valid IPv4 address';
-                  }
+                if (!_isValidIpAddress(ip)) {
+                  return 'Enter a valid IPv4 or IPv6 address';
                 }
                 return null;
               },
