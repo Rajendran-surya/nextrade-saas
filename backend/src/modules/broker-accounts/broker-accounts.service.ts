@@ -20,12 +20,15 @@ function encrypt(text: string): string {
   let encrypted = cipher.update(text, 'utf8', 'hex');
   encrypted += cipher.final('hex');
   return iv.toString('hex') + ':' + encrypted;
-function decryptProxyValue(value:string):string {
-  const [ivHex,encrypted]=value.split(':');
-  const decipher=crypto.createDecipheriv('aes-256-cbc',ENCRYPTION_KEY,Buffer.from(ivHex,'hex'));
-  return decipher.update(encrypted,'hex','utf8')+decipher.final('utf8');
 }
 
+function decryptProxyValue(value: string): string {
+  if (!value || !value.includes(':')) {
+    throw new Error('Stored proxy credential has an invalid encrypted format.');
+  }
+  const [ivHex, encrypted] = value.split(':');
+  const decipher = crypto.createDecipheriv('aes-256-cbc', ENCRYPTION_KEY, Buffer.from(ivHex, 'hex'));
+  return decipher.update(encrypted, 'hex', 'utf8') + decipher.final('utf8');
 }
 
 @Injectable()
