@@ -694,7 +694,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
           ]),
           const SizedBox(height: 7),
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text('GROUP', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            Text('COMMUNITY', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             PopupMenuButton<String>(
               tooltip: 'Select trade community',
               onSelected: (value) => widget.onGroupSelected?.call(value == '__ALL__' ? null : value),
