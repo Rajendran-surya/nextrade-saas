@@ -75,121 +75,137 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
   bool _validIp(String value) => InternetAddress.tryParse(value.trim()) != null;
 
   Future<void> _addExternalIp() async {
-    final provider = TextEditingController(text: 'TrueIP');
-    final ipv4 = TextEditingController();
     final ipv6 = TextEditingController();
-    final proxyHost = TextEditingController();
+    final proxyHost = TextEditingController(text: 'ipv6-mumbai.trueip.in');
     final proxyPort = TextEditingController(text: '11603');
     final proxyUsername = TextEditingController();
     final proxyPassword = TextEditingController();
-    String ipFamily = 'IPV4';
-    String proxyProtocol = 'http';
-    final reference = TextEditingController();
-    final notes = TextEditingController();
     final formKey = GlobalKey<FormState>();
     final submitted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Register TrueIP static IP'),
-        content: SizedBox(width: 480, child: Form(
-          key: formKey,
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextFormField(controller: provider, decoration: const InputDecoration(labelText: 'IP provider', helperText: 'Provider name only. Enter your proxy username in Proxy connection details below.'), validator: (v) => v == null || v.trim().isEmpty ? 'Provider is required' : null),
-            const SizedBox(height: 10),
-            StatefulBuilder(builder: (context, setFormState) => Column(children: [
-              DropdownButtonFormField<String>(
-                value: ipFamily,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'IP version'),
-                items: const [
-                  DropdownMenuItem(value: 'IPV4', child: Text('IPv4 only')),
-                  DropdownMenuItem(value: 'IPV6', child: Text('IPv6 only · Angel One v2')),
-                  DropdownMenuItem(value: 'BOTH', child: Text('Both IPv4 + IPv6')),
-                ],
-                onChanged: (v) => setFormState(() => ipFamily = v ?? 'IPV4'),
-              ),
-              if (ipFamily == 'IPV4' || ipFamily == 'BOTH') ...[
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: ipv4,
-                  decoration: const InputDecoration(labelText: 'Purchased public IPv4'),
-                  validator: (v) => (ipFamily == 'IPV4' || ipFamily == 'BOTH') && (v == null || !_validIpv4(v))
-                      ? 'Enter a valid public IPv4 address' : null,
-                ),
-              ],
-              if (ipFamily == 'IPV6' || ipFamily == 'BOTH') ...[
-                const SizedBox(height: 10),
+        title: const Text('Add TrueIP IPv6'),
+        content: SizedBox(
+          width: 440,
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
                 TextFormField(
                   controller: ipv6,
-                  decoration: const InputDecoration(labelText: 'Purchased public IPv6'),
-                  validator: (v) => (ipFamily == 'IPV6' || ipFamily == 'BOTH') && (v == null || InternetAddress.tryParse(v.trim())?.type != InternetAddressType.IPv6)
-                      ? 'Enter a valid public IPv6 address' : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Public IPv6 address',
+                    hintText: '2600:....',
+                  ),
+                  validator: (value) => value == null ||
+                          InternetAddress.tryParse(value.trim())?.type != InternetAddressType.IPv6
+                      ? 'Enter your purchased TrueIP IPv6 address'
+                      : null,
                 ),
-              ],
-              if (ipFamily != 'IPV4') ...[
-                const SizedBox(height: 16),
-                const Align(alignment: Alignment.centerLeft, child: Text('Proxy connection details', style: TextStyle(fontWeight: FontWeight.w700))),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: proxyProtocol,
-                  decoration: const InputDecoration(labelText: 'Proxy protocol'),
-                  items: const [
-                    DropdownMenuItem(value: 'http', child: Text('HTTP')),
-                    DropdownMenuItem(value: 'https', child: Text('HTTPS')),
-                  ],
-                  onChanged: (value) => setFormState(() => proxyProtocol = value ?? 'http'),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: proxyHost,
+                  decoration: const InputDecoration(labelText: 'Proxy host'),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Proxy host is required'
+                      : null,
                 ),
-                const SizedBox(height: 10),
-                TextFormField(controller: proxyHost, decoration: const InputDecoration(labelText: 'Proxy host', hintText: 'e.g. ipv6-mumbai.trueip.in'), validator: (v) => ipFamily != 'IPV4' && (v == null || v.trim().isEmpty) ? 'Proxy host is required' : null),
-                const SizedBox(height: 10),
-                TextFormField(controller: proxyPort, decoration: const InputDecoration(labelText: 'Proxy port'), keyboardType: TextInputType.number, validator: (v) => ipFamily != 'IPV4' && (v == null || int.tryParse(v) == null || int.parse(v!) < 1 || int.parse(v) > 65535) ? 'Enter a valid proxy port' : null),
-                const SizedBox(height: 10),
-                TextFormField(controller: proxyUsername, decoration: const InputDecoration(labelText: 'Proxy username'), validator: (v) => ipFamily != 'IPV4' && (v == null || v.trim().isEmpty) ? 'Proxy username is required' : null),
-                const SizedBox(height: 10),
-                TextFormField(controller: proxyPassword, decoration: const InputDecoration(labelText: 'Proxy password'), obscureText: true, validator: (v) => ipFamily != 'IPV4' && (v == null || v.isEmpty) ? 'Proxy password is required' : null),
-              ],
-            ])),
-            const SizedBox(height: 10),
-            TextFormField(controller: reference, decoration: const InputDecoration(labelText: 'Provider service / order reference')),
-            const SizedBox(height: 10),
-            TextFormField(controller: notes, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Notes', hintText: 'Optional provider details')),
-            const SizedBox(height: 12),
-            const Text('You can assign this IP to a broker account after registration. Broker API access remains blocked until its real egress gateway and route are configured and verified.', style: TextStyle(fontSize: 11)),
-          ])),
-        )),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: proxyPort,
+                  decoration: const InputDecoration(labelText: 'Proxy port'),
+                  keyboardType: TextInputType.number,
+                  validator: (value) => value == null ||
+                          int.tryParse(value) == null ||
+                          int.parse(value) < 1 ||
+                          int.parse(value) > 65535
+                      ? 'Enter a valid proxy port'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: proxyUsername,
+                  decoration: const InputDecoration(labelText: 'Proxy username'),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Proxy username is required'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: proxyPassword,
+                  decoration: const InputDecoration(labelText: 'Proxy password'),
+                  obscureText: true,
+                  validator: (value) => value == null || value.isEmpty
+                      ? 'Proxy password is required'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Use the egress IPv6 shown in your TrueIP dashboard. Whitelist that address in Angel One SmartAPI.',
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ),
+              ]),
+            ),
+          ),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () { if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true); }, child: const Text('Save IP')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(dialogContext, true);
+              }
+            },
+            child: const Text('Save IP'),
+          ),
         ],
       ),
     );
+
     if (submitted == true && mounted) {
       setState(() => _saving = true);
       try {
         await ApiClient.instance.post('/api/v1/static-ip/external', data: {
-          'provider': provider.text.trim(),
-          'publicIpv4': ipv4.text.trim().isEmpty ? null : ipv4.text.trim(),
-          'publicIpv6': ipv6.text.trim().isEmpty ? null : ipv6.text.trim(),
-          'ipFamily': ipFamily,
-          'proxyProtocol': proxyProtocol,
-          'proxyHost': ipFamily == 'IPV4' ? null : proxyHost.text.trim(),
-          'proxyPort': ipFamily == 'IPV4' ? null : int.parse(proxyPort.text.trim()),
-          'proxyUsername': ipFamily == 'IPV4' ? null : proxyUsername.text.trim(),
-          'proxyPassword': ipFamily == 'IPV4' ? null : proxyPassword.text,
-          'serviceReference': reference.text.trim(),
-          'notes': notes.text.trim(),
+          'provider': 'TrueIP',
+          'ipFamily': 'IPV6',
+          'publicIpv6': ipv6.text.trim(),
+          'proxyProtocol': 'http',
+          'proxyHost': proxyHost.text.trim(),
+          'proxyPort': int.parse(proxyPort.text.trim()),
+          'proxyUsername': proxyUsername.text.trim(),
+          'proxyPassword': proxyPassword.text,
         });
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('External IP registered successfully.')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('TrueIP IPv6 registered successfully.')),
+          );
+        }
         await _load();
       } on DioException catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save IP: ${_message(e)}')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not save IP: ${_message(e)}')),
+          );
+        }
       } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save IP: $e')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not save IP: $e')),
+          );
+        }
       } finally {
         if (mounted) setState(() => _saving = false);
       }
     }
-    provider.dispose(); ipv4.dispose(); ipv6.dispose(); reference.dispose(); notes.dispose(); proxyHost.dispose(); proxyPort.dispose(); proxyUsername.dispose(); proxyPassword.dispose();
+
+    ipv6.dispose();
+    proxyHost.dispose();
+    proxyPort.dispose();
+    proxyUsername.dispose();
+    proxyPassword.dispose();
   }
 
   Future<void> _assign(Map<String, dynamic> server) async {
