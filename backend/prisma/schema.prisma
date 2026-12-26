@@ -317,6 +317,8 @@ model brokerAccounts {
   encryptedAccessToken  String?
   encryptedRefreshToken String?
   encryptedFeedToken    String?
+  autoLogin             Boolean               @default(false) @map("auto_login")
+  encryptedTotpSecret   String?               @map("encrypted_totp_secret")
   staticIp              String?
   lastLoginAt           DateTime?
   createdAt             DateTime              @default(now())
