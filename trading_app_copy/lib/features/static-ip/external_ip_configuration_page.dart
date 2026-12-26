@@ -247,8 +247,17 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
     try{
       final response=await ApiClient.instance.post('/api/v1/static-ip/servers/$id/verify-external');
       final data=_unwrap(response.data);
-      final observed=data is Map?data['observedIp']?.toString()??'unknown':'unknown';
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Verified. TrueIP exit IP: $observed. Angel One v2 endpoint reachable.')));
+      final observed = data is Map ? data['observedIp']?.toString() ?? 'unknown' : 'unknown';
+      final endpointStatus = data is Map ? data['endpointHttpStatus']?.toString() ?? 'unknown' : 'unknown';
+      final message = data is Map
+          ? data['message']?.toString() ?? 'TrueIP route verified.'
+          : 'TrueIP route verified. Exit IP: $observed.';
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 8),
+          content: Text('$message Exit IP: $observed · Angel One v2 HTTP: $endpointStatus'),
+        ));
+      }
       await _load();
     }on DioException catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(_message(e))));}
     finally{if(mounted)setState(()=>_verifyingId=null);}
@@ -346,8 +355,16 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
             : 'Assign this IP to the broker account that must use it. Assignment alone does not change server egress.', style: theme.textTheme.bodySmall),
         const SizedBox(height: 12),
         Wrap(spacing:8,runSpacing:8,children:[
-          if(assigned && server['provider']?.toString().toUpperCase() != 'E2E_NETWORKS' && server['ipFamily']?.toString() != 'IPV4' && server['ipVerifiedAt'] == null)
-            OutlinedButton.icon(onPressed:_verifyingId==server['id']?null:()=>_verifyExternal(server),icon:_verifyingId==server['id']?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.verified_user,size:16),label:const Text('Verify TrueIP + Angel One v2')),
+          if (server['provider']?.toString().toUpperCase() != 'E2E_NETWORKS' &&
+              server['ipFamily']?.toString() != 'IPV4' &&
+              server['ipVerifiedAt'] == null)
+            OutlinedButton.icon(
+              onPressed: _verifyingId == server['id'] ? null : () => _verifyExternal(server),
+              icon: _verifyingId == server['id']
+                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.verified_user, size: 16),
+              label: const Text('Verify IP from NexTrade'),
+            ),
           if (!assigned)
             FilledButton.icon(onPressed: _saving ? null : () => _assign(server), icon: const Icon(Icons.link, size: 16), label: const Text('Assign to broker account'))
           else
