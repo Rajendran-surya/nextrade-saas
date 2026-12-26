@@ -154,11 +154,24 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   }
 
   List<dynamic> _signalsForSelectedAccount() {
-    if (_selectedAccountId == null) return _signals;
     return _signals.where((raw) {
       if (raw is! Map) return false;
-      final jobs = raw['executionJobs'];
-      return jobs is List && jobs.any((job) => job is Map && job['brokerAccountId']?.toString() == _selectedAccountId);
+      final jobs = raw['executionJobs'] is List ? raw['executionJobs'] as List : <dynamic>[];
+      if (_selectedAccountId != null &&
+          !jobs.any((job) => job is Map && job['brokerAccountId']?.toString() == _selectedAccountId)) {
+        return false;
+      }
+      final accountNames = jobs.whereType<Map>()
+          .map((job) => job['brokerAccount'] is Map
+              ? (job['brokerAccount']['accountName'] ?? job['brokerAccount']['clientId'] ?? '').toString()
+              : '')
+          .where((name) => name.isNotEmpty).toSet().toList();
+      return {
+        ...Map<String, dynamic>.from(raw),
+        'accountName': _selectedAccountId == null
+            ? (accountNames.isEmpty ? 'Group signal' : 'Group · ${accountNames.length} accounts')
+            : accountNames.join(', '),
+      };
     }).toList();
   }
 
@@ -704,7 +717,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
           labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
           unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           tabs: const [
-        Tab(text: 'Orders'), Tab(text: 'Positions'), Tab(text: 'Holdings'),
+        Tab(text: 'Signals'), Tab(text: 'Orders'), Tab(text: 'Positions'), Tab(text: 'Holdings'),
         Tab(text: 'Trades'), Tab(text: 'P&L'), Tab(text: 'Funds'), Tab(text: 'Execution'),
       ]),
       ),
