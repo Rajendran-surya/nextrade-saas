@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/theme/app_preferences.dart';
+import '../../core/services/storage_service.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -17,12 +18,14 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
   final _tenant = TextEditingController(text: 'platform');
   bool _busy = false;
   bool _obscure = true;
+  bool _rememberMe = true;
   late final AnimationController _motion;
 
   @override
   void initState() {
     super.initState();
     _motion = AnimationController(vsync: this, duration: const Duration(seconds: 18))..repeat();
+    _loadSavedCredentials();
   }
 
   @override
@@ -34,6 +37,23 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
     super.dispose();
   }
 
+  Future<void> _loadSavedCredentials() async {
+    try {
+      final saved = await StorageService.getLoginCredentials();
+      if (!mounted) return;
+      if ((saved['email'] ?? '').isNotEmpty || (saved['password'] ?? '').isNotEmpty) {
+        setState(() {
+          _email.text = saved['email'] ?? '';
+          _password.text = saved['password'] ?? '';
+          _tenant.text = saved['tenantId']?.isNotEmpty == true ? saved['tenantId']! : 'platform';
+          _rememberMe = true;
+        });
+      }
+    } catch (_) {
+      // Keep the sign-in form usable if browser secure storage is unavailable.
+    }
+  }
+
   Future<void> _login() async {
     if (_email.text.trim().isEmpty || _password.text.isEmpty || _tenant.text.trim().isEmpty) return;
     setState(() => _busy = true);
@@ -42,7 +62,14 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
     );
     if (!mounted) return;
     setState(() => _busy = false);
-    if (ok) context.go('/app');
+    if (ok) {
+      if (_rememberMe) {
+        await StorageService.saveLoginCredentials(email: _email.text.trim(), password: _password.text, tenantId: _tenant.text.trim());
+      } else {
+        await StorageService.clearLoginCredentials();
+      }
+      if (mounted) context.go('/app');
+    }
   }
 
   @override
@@ -145,7 +172,18 @@ class _LoginPageState extends ConsumerState<LoginPage> with SingleTickerProvider
                                         onPressed: () => setState(() => _obscure = !_obscure),
                                         icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                                           color: const Color(0xFF9DA5B4))))),
-                                  const SizedBox(height: 18),
+                                  const SizedBox(height: 10),
+                                  Theme(data: theme.copyWith(unselectedWidgetColor: const Color(0xFF9DA5B4)), child: CheckboxListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    dense: true,
+                                    controlAffinity: ListTileControlAffinity.leading,
+                                    activeColor: const Color(0xFF007ACC),
+                                    checkColor: Colors.white,
+                                    value: _rememberMe,
+                                    onChanged: (value) => setState(() => _rememberMe = value ?? true),
+                                    title: const Text('Remember me', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                                  )),
+                                  const SizedBox(height: 8),
                                   _fieldLabel('TENANT / WORKSPACE', theme),
                                   const SizedBox(height: 8),
                                   TextField(controller: _tenant, style: const TextStyle(color: Colors.white),
