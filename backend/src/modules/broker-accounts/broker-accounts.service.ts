@@ -27,7 +27,7 @@ function encrypt(text: string): string {
 
 function generateTotp(secret: string, timestamp = Date.now()): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const normalized = String(secret ?? '').replace(/[\\s=]/g, '').toUpperCase();
+  const normalized = String(secret ?? '').replace(/[\s=]/g, '').toUpperCase();
   if (!normalized || !/^[A-Z2-7]+$/.test(normalized)) {
     throw new Error('The saved TOTP secret is not a valid Base32 authenticator key.');
   }
@@ -114,7 +114,7 @@ export class BrokerAccountsService {
   constructor(private prisma: PrismaService, private adapters: BrokerAdapterFactory) {}
 
   private readonly safeSelect = {
-    id: true, tenantId: true, brokerId: true, accountName: true, clientId: true,
+    id: true, tenantId: true, brokerId: true, accountName: true, clientId: true, autoLogin: true,
     accountStatus: true, authStatus: true, connectionStatus: true, staticIp: true,
     lastLoginAt: true, createdAt: true, broker: true,
     groupAccounts: { include: { group: { select: { id: true, name: true, groupCode: true } } } },
@@ -156,7 +156,7 @@ export class BrokerAccountsService {
     });
     if (existing) throw new ConflictException('Client ID already registered for this broker');
 
-    if (data.autoLogin && !data.totpSecret?.trim()) throw new ConflictException('Enter the authenticator TOTP secret key to enable automatic login');\n    if (data.totpSecret?.trim() && !/^[A-Z2-7=\\s]+$/i.test(data.totpSecret.trim())) throw new ConflictException('TOTP secret must be a valid Base32 authenticator key');\n\n    const account = await this.prisma.brokerAccounts.create({
+    if (data.autoLogin && !data.totpSecret?.trim()) throw new ConflictException('Enter the authenticator TOTP secret key to enable automatic login');\n    if (data.totpSecret?.trim() && !/^[A-Z2-7=\s]+$/i.test(data.totpSecret.trim())) throw new ConflictException('TOTP secret must be a valid Base32 authenticator key');\n\n    const account = await this.prisma.brokerAccounts.create({
       data: {
         tenantId,
         brokerId: data.brokerId,
