@@ -42,9 +42,14 @@ class ApiClient {
           final status = error.response?.statusCode;
           final isAuthEndpoint = request.path.contains('/auth/login') ||
               request.path.contains('/auth/refresh');
+          final responseData = error.response?.data;
+          final isBrokerAuthFailure = responseData is Map &&
+              (responseData['broker']?.toString().toUpperCase() == 'ANGELONE' ||
+               responseData['broker']?.toString().toUpperCase() == 'ANGEL ONE');
           final alreadyRetried = request.extra['authRetry'] == true;
 
-          if (status != 401 || isAuthEndpoint || alreadyRetried) {
+          // A broker's HTTP 401 must not expire the NexTrade user session.
+          if (status != 401 || isAuthEndpoint || isBrokerAuthFailure || alreadyRetried) {
             handler.next(error);
             return;
           }
