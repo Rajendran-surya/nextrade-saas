@@ -453,7 +453,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
           else
             OutlinedButton.icon(onPressed: _saving ? null : () => _unassign(server), icon: const Icon(Icons.link_off, size: 16), label: const Text('Unassign account')),
           OutlinedButton.icon(
-            onPressed: assigned || _saving ? null : () => _deleteExternalIp(server),
+            onPressed: _saving ? null : () => _deleteExternalIp(server),
             icon: const Icon(Icons.delete_outline, size: 16),
             label: const Text('Delete IP'),
             style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
