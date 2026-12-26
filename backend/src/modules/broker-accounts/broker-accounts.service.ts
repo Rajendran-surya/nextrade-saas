@@ -115,12 +115,6 @@ export class BrokerAccountsService {
       where: { id: data.brokerId, isEnabled: true, OR: [{ tenantId }, { tenantId: null }] },
     });
     if (!broker) throw new NotFoundException('Enabled broker not found in this tenant');
-    if (broker.code === 'ANGELONE') {
-      const ip = String(data.staticIp ?? '').trim();
-      if (isIP(ip) === 0) {
-        throw new ConflictException('A valid registered static public IPv4 or IPv6 address is required for Angel One accounts');
-      }
-    }
     const existing = await this.prisma.brokerAccounts.findFirst({
       where: { tenantId, clientId: data.clientId, brokerId: data.brokerId, deletedAt: null },
     });
@@ -132,7 +126,6 @@ export class BrokerAccountsService {
         brokerId: data.brokerId,
         accountName: data.accountName,
         clientId: data.clientId,
-        staticIp: data.staticIp,
         encryptedApiKey: data.apiKey ? encrypt(data.apiKey) : null,
         encryptedApiSecret: (data.pin || data.apiSecret) ? encrypt(data.pin || data.apiSecret) : null,
         encryptedAccessToken: data.accessToken ? encrypt(data.accessToken) : null,
