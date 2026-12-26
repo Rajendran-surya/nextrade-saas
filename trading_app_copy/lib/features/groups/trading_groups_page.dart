@@ -260,16 +260,16 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Trading groups', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+          Text('Trade Communities', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
           SizedBox(height: 4), Text('Manage master and child broker accounts', style: TextStyle(fontSize: 11)),
         ])),
         IconButton(onPressed: _load, tooltip: 'Refresh', icon: const Icon(Icons.refresh)),
-        FilledButton.icon(onPressed: _createGroup, icon: const Icon(Icons.add, size: 17), label: const Text('New group')),
+        FilledButton.icon(onPressed: _createGroup, icon: const Icon(Icons.add, size: 17), label: const Text('New community')),
       ]),
       const SizedBox(height: 14),
       Expanded(child: _loading ? const Center(child: CircularProgressIndicator())
         : _error != null ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!), TextButton(onPressed: _load, child: const Text('Retry'))]))
-        : _groups.isEmpty ? const Center(child: Text('Create your first trading group'))
+        : _groups.isEmpty ? const Center(child: Text('Create your first trade community'))
         : RefreshIndicator(onRefresh: _load, child: ListView(children: _groups.map(_groupCard).toList()))),
     ]),
   );
