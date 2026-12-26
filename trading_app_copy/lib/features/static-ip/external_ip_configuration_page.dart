@@ -180,7 +180,8 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
       builder: (dialogContext) => StatefulBuilder(builder: (context, setDialogState) => AlertDialog(
         title: const Text('Assign external IP to broker account'),
         content: SizedBox(width: 440, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('IP address: ${server['publicIpv4'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800, fontFamily: 'monospace')),
+          Text('IPv4: ${server['publicIpv4'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w700, fontFamily: 'monospace')),
+          if ((server['publicIpv6'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('IPv6: ${server['publicIpv6']}', style: const TextStyle(fontWeight: FontWeight.w700, fontFamily: 'monospace'))),
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             value: selectedId,
