@@ -110,7 +110,10 @@ function createStaticIpRoute(server: {
 }
 
 @Injectable()
-export class BrokerAccountsService {
+export class BrokerAccountsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(BrokerAccountsService.name);
+  private autoLoginTimer?: ReturnType<typeof setInterval>;
+  private autoLoginRunning = false;
   constructor(private prisma: PrismaService, private adapters: BrokerAdapterFactory) {}
 
   private readonly safeSelect = {
@@ -156,14 +159,19 @@ export class BrokerAccountsService {
     });
     if (existing) throw new ConflictException('Client ID already registered for this broker');
 
-    if (data.autoLogin && !data.totpSecret?.trim()) throw new ConflictException('Enter the authenticator TOTP secret key to enable automatic login');\n    if (data.totpSecret?.trim() && !/^[A-Z2-7=\s]+$/i.test(data.totpSecret.trim())) throw new ConflictException('TOTP secret must be a valid Base32 authenticator key');\n\n    const account = await this.prisma.brokerAccounts.create({
+    if (data.autoLogin && !data.totpSecret?.trim()) throw new ConflictException('Enter the authenticator TOTP secret key to enable automatic login');
+    if (data.totpSecret?.trim() && !/^[A-Z2-7=\s]+$/i.test(data.totpSecret.trim())) throw new ConflictException('TOTP secret must be a valid Base32 authenticator key');
+
+    const account = await this.prisma.brokerAccounts.create({
       data: {
         tenantId,
         brokerId: data.brokerId,
         accountName: data.accountName,
         clientId: data.clientId,
         encryptedApiKey: data.apiKey ? encrypt(data.apiKey) : null,
-        encryptedApiSecret: (data.pin || data.apiSecret) ? encrypt(data.pin || data.apiSecret) : null,\n        autoLogin: Boolean(data.autoLogin),\n        encryptedTotpSecret: data.totpSecret?.trim() ? encrypt(data.totpSecret.trim()) : null,
+        encryptedApiSecret: (data.pin || data.apiSecret) ? encrypt(data.pin || data.apiSecret) : null,
+        autoLogin: Boolean(data.autoLogin),
+        encryptedTotpSecret: data.totpSecret?.trim() ? encrypt(data.totpSecret.trim()) : null,
         encryptedAccessToken: data.accessToken ? encrypt(data.accessToken) : null,
         encryptedRefreshToken: data.refreshToken ? encrypt(data.refreshToken) : null,
       },
@@ -178,7 +186,16 @@ export class BrokerAccountsService {
     for (const key of ['accountName', 'clientId', 'staticIp', 'accountStatus']) {
       if (data[key] !== undefined) updateData[key] = data[key];
     }
-    if (data.autoLogin !== undefined) updateData.autoLogin = Boolean(data.autoLogin);\n    if (data.totpSecret !== undefined && String(data.totpSecret).trim()) {\n      if (!/^[A-Z2-7=\\s]+$/i.test(String(data.totpSecret).trim())) throw new ConflictException('TOTP secret must be a valid Base32 authenticator key');\n      updateData.encryptedTotpSecret = encrypt(String(data.totpSecret).trim());\n    }\n    if (data.autoLogin === true && !data.totpSecret?.trim()) {\n      const existing = await this.prisma.brokerAccounts.findFirst({ where: { id, tenantId }, select: { encryptedTotpSecret: true } });\n      if (!existing?.encryptedTotpSecret) throw new ConflictException('Enter the authenticator TOTP secret key before enabling automatic login');\n    }\n    if (data.apiKey) updateData.encryptedApiKey = encrypt(data.apiKey);
+    if (data.autoLogin !== undefined) updateData.autoLogin = Boolean(data.autoLogin);
+    if (data.totpSecret !== undefined && String(data.totpSecret).trim()) {
+      if (!/^[A-Z2-7=\s]+$/i.test(String(data.totpSecret).trim())) throw new ConflictException('TOTP secret must be a valid Base32 authenticator key');
+      updateData.encryptedTotpSecret = encrypt(String(data.totpSecret).trim());
+    }
+    if (data.autoLogin === true && !data.totpSecret?.trim()) {
+      const existing = await this.prisma.brokerAccounts.findFirst({ where: { id, tenantId }, select: { encryptedTotpSecret: true } });
+      if (!existing?.encryptedTotpSecret) throw new ConflictException('Enter the authenticator TOTP secret key before enabling automatic login');
+    }
+    if (data.apiKey) updateData.encryptedApiKey = encrypt(data.apiKey);
     if (data.apiSecret) updateData.encryptedApiSecret = encrypt(data.apiSecret);
     if (data.accessToken) updateData.encryptedAccessToken = encrypt(data.accessToken);
     if (data.refreshToken) updateData.encryptedRefreshToken = encrypt(data.refreshToken);
@@ -203,7 +220,9 @@ export class BrokerAccountsService {
       hasApiKey: Boolean(account.encryptedApiKey),
       hasApiSecret: Boolean(account.encryptedApiSecret),
       hasAccessToken: Boolean(account.encryptedAccessToken),
-      hasRefreshToken: Boolean(account.encryptedRefreshToken),\n      autoLogin: Boolean(account.autoLogin),\n      hasTotpSecret: Boolean(account.encryptedTotpSecret),
+      hasRefreshToken: Boolean(account.encryptedRefreshToken),
+      autoLogin: Boolean(account.autoLogin),
+      hasTotpSecret: Boolean(account.encryptedTotpSecret),
       authStatus: account.authStatus,
       connectionStatus: account.connectionStatus,
     };
