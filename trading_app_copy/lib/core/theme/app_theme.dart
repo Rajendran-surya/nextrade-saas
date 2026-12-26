@@ -92,8 +92,28 @@ class AppTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: elevatedSurface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6), side: const BorderSide(color: border)),
-        textStyle: const TextStyle(color: textPrimary, fontSize: 13),
+        elevation: 10,
+        position: PopupMenuPosition.under,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: Color(0xFF50545C))),
+        textStyle: const TextStyle(color: Color(0xFFF0F3F7), fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+      dropdownButtonTheme: DropdownButtonThemeData(
+        alignment: AlignmentDirectional.centerStart,
+        borderRadius: BorderRadius.circular(10),
+        dropdownColor: const Color(0xFF30343B),
+        menuMaxHeight: 440,
+        style: const TextStyle(color: Color(0xFFF0F3F7), fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        textStyle: const TextStyle(color: Color(0xFFF0F3F7), fontSize: 13, fontWeight: FontWeight.w600),
+        menuStyle: MenuStyle(
+          backgroundColor: const WidgetStatePropertyAll(Color(0xFF30343B)),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          elevation: const WidgetStatePropertyAll(10),
+          side: const WidgetStatePropertyAll(BorderSide(color: Color(0xFF50545C))),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 6)),
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -241,6 +261,28 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
       )),
+      popupMenuTheme: PopupMenuThemeData(
+        color: Colors.white, surfaceTintColor: Colors.transparent, elevation: 10,
+        position: PopupMenuPosition.under,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: Color(0xFFD5DEEA))),
+        textStyle: const TextStyle(color: Color(0xFF1D2B40), fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+      dropdownButtonTheme: DropdownButtonThemeData(
+        alignment: AlignmentDirectional.centerStart, borderRadius: BorderRadius.circular(10),
+        dropdownColor: Colors.white, menuMaxHeight: 440,
+        style: const TextStyle(color: Color(0xFF1D2B40), fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        textStyle: const TextStyle(color: Color(0xFF1D2B40), fontSize: 13, fontWeight: FontWeight.w600),
+        menuStyle: MenuStyle(
+          backgroundColor: const WidgetStatePropertyAll(Colors.white),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          elevation: const WidgetStatePropertyAll(10),
+          side: const WidgetStatePropertyAll(BorderSide(color: Color(0xFFD5DEEA))),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 6)),
+        ),
+      ),
       tabBarTheme: const TabBarThemeData(
         dividerColor: Colors.transparent, labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
         unselectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w500), indicatorSize: TabBarIndicatorSize.label,
