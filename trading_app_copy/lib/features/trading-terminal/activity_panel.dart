@@ -24,6 +24,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   bool _refreshPending = false;
   String? _error;
   List<dynamic> _orders = [];
+  List<dynamic> _signals = [];
   List<dynamic> _accountSnapshots = [];
   String? _selectedAccountId;
   List<dynamic> _storedOrders = [];
@@ -39,7 +40,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   final ScrollController _activityHorizontalScrollController = ScrollController();
 
   @override
-  void initState() { super.initState(); _tabController = TabController(length: 7, vsync: this); widget.refreshSignal?.addListener(_onRefreshSignal); _load(); }
+  void initState() { super.initState(); _tabController = TabController(length: 8, vsync: this); widget.refreshSignal?.addListener(_onRefreshSignal); _load(); }
   void _onRefreshSignal() {
     if (!mounted) return;
     _load(silent: true);
@@ -74,7 +75,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     if (_loadInFlight) { _refreshPending = true; return; }
     if (mounted && !silent) setState(() { _loading = true; _error = null; });
     if (widget.groupId == null) {
-      if (mounted) setState(() { _orders = []; _positions = []; _holdings = []; _trades = []; _funds = []; _executions = []; _loading = false; });
+      if (mounted) setState(() { _orders = []; _signals = []; _positions = []; _holdings = []; _trades = []; _funds = []; _executions = []; _loading = false; });
       return;
     }
     _loadInFlight = true;
@@ -83,12 +84,14 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         _safeGet('/api/v1/executions/live-activity', query: {'groupId': widget.groupId}),
         _safeGet('/api/v1/executions', query: {'groupId': widget.groupId}),
         _safeGet('/api/v1/executions/orders'),
+        _safeGet('/api/v1/signals', query: {'groupId': widget.groupId}),
       ]);
       final live = results[0].$1;
       final execs = results[1].$1;
       final storedOrders = results[2].$1;
+      final signals = results[3].$1;
       final requestErrors = <Map<String, dynamic>>[];
-      const requestNames = ['Live broker activity', 'Executions', 'NexTrade order records'];
+      const requestNames = ['Live broker activity', 'Executions', 'NexTrade order records', 'Group signals'];
       for (var i = 0; i < results.length; i++) {
         final message = results[i].$2;
         if (message != null) requestErrors.add({'api': requestNames[i], 'message': message});
@@ -105,6 +108,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         ];
         if (_selectedAccountId != null && !_accountSnapshots.any((a) => a is Map && a['accountId']?.toString() == _selectedAccountId)) _selectedAccountId = null;
         _orders = _list(live is Map ? live['orders'] : null);
+        _signals = _list(signals);
         _storedOrders = _list(storedOrders);
         _positions = _list(live is Map ? live['positions'] : null);
         _holdings = _list(live is Map ? live['holdings'] : null);
@@ -147,6 +151,15 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   List<dynamic> _forSelectedAccount(List<dynamic> rows) {
     if (_selectedAccountId == null) return rows;
     return rows.where((row) => row is Map && row['accountId']?.toString() == _selectedAccountId).toList();
+  }
+
+  List<dynamic> _signalsForSelectedAccount() {
+    if (_selectedAccountId == null) return _signals;
+    return _signals.where((raw) {
+      if (raw is! Map) return false;
+      final jobs = raw['executionJobs'];
+      return jobs is List && jobs.any((job) => job is Map && job['brokerAccountId']?.toString() == _selectedAccountId);
+    }).toList();
   }
 
   double get _selectedRealizedPnl {
@@ -728,6 +741,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         ]),
       ),
       Expanded(child: TabBarView(controller: _tabController, children: [
+        _recordList(_signalsForSelectedAccount(), 'No signals for this group/account'),
         _recordList(_forSelectedAccount(_orders), 'No live broker orders for this account', isOrder: true),
         _recordList(_forSelectedAccount(_positions), 'No live positions for this account', isPosition: true),
         _recordList(_forSelectedAccount(_holdings), 'No holdings for this account'),
