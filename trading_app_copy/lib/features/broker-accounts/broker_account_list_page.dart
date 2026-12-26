@@ -400,6 +400,29 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
             ],
           ),
         ]),
+        if (account['staticIpServer'] is Map) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(children: [
+              const Icon(Icons.router_outlined, size: 17),
+              const SizedBox(width: 8),
+              Expanded(child: Text(
+                'Assigned static IP · ${account['staticIpServer']['publicIpv4'] ?? account['staticIp'] ?? '—'}',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              )),
+              Text(
+                (account['staticIpServer']['routeStatus'] ?? 'NOT_CONFIGURED').toString().replaceAll('_', ' '),
+                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+              ),
+            ]),
+          ),
+        ],
         const Divider(height: 24),
         Row(children: [
           Expanded(child: _detail('AUTH STATUS', (account['authStatus'] ?? 'PENDING').toString())),

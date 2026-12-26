@@ -359,11 +359,21 @@ export class StaticIpService {
 
   async assignServer(id: string, tenantId: string, brokerAccountId: string) {
     const server = await this.findServer(id, tenantId);
-    if (!server.publicIpv4 || !server.ipVerifiedAt || server.status !== 'IP_VERIFIED') {
-      throw new ConflictException('Verify the server public IPv4 before assigning it.');
-    }
-    if (server.routeStatus !== 'READY' || server.gatewayStatus !== 'READY') {
-      throw new ConflictException('The dedicated egress gateway is not installed and verified yet. Assignment is blocked to prevent broker traffic using the wrong IP.');
+    const isExternalProvider = server.provider !== 'E2E_NETWORKS';
+    if (isExternalProvider) {
+      // External IPs can be linked to an account before routing is configured.
+      // Broker login and live API access remain blocked by BrokerAccountsService until
+      // gatewayStatus and routeStatus are both READY.
+      if (!server.publicIpv4 || !['PROVISIONED', 'IP_VERIFIED'].includes(server.status)) {
+        throw new ConflictException('Register a valid external public IPv4 before assigning it.');
+      }
+    } else {
+      if (!server.publicIpv4 || !server.ipVerifiedAt || server.status !== 'IP_VERIFIED') {
+        throw new ConflictException('Verify the server public IPv4 before assigning it.');
+      }
+      if (server.routeStatus !== 'READY' || server.gatewayStatus !== 'READY') {
+        throw new ConflictException('The dedicated egress gateway is not installed and verified yet. Assignment is blocked to prevent broker traffic using the wrong IP.');
+      }
     }
     if (server.assignedBrokerAccountId) throw new ConflictException('This server is already assigned.');
     const account = await this.prisma.brokerAccounts.findFirst({
