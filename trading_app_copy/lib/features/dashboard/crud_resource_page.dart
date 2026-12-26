@@ -30,7 +30,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
 
   String get _kind {
     switch (widget.title) {
-      case 'Trading groups': return 'groups';
+      case 'Trade Communities': return 'groups';
       case 'Broker accounts': return 'brokers';
       case 'Watchlists': return 'watchlists';
       case 'Users': return 'users';
