@@ -86,7 +86,7 @@ export class AngelOneAdapter implements BrokerAdapter {
       'X-PrivateKey': apiKey,
     };
     if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
-    const url=(ipFamily==='IPV6'?IPV6_BASE:IPV4_BASE)+path;
+    const url=((ipFamily === 'IPV6' || ipFamily === 'BOTH') ? IPV6_BASE : IPV4_BASE)+path;
     const safeBody = body && typeof body === 'object'
       ? Object.fromEntries(Object.entries(body as Record<string, unknown>).map(([key, value]) =>
           /password|pin|totp|jwtToken|refreshToken|feedToken|accessToken|apiKey|secret|clientcode/i.test(key) ? [key, '[REDACTED]'] : [key, value]))
@@ -114,7 +114,7 @@ export class AngelOneAdapter implements BrokerAdapter {
     let rawText = '';
     try {
       const proxyUrl=route?.proxyUrl as string|undefined;
-      if(ipFamily==='IPV6'&&!proxyUrl) throw new Error('Assigned Angel One IPv6 route has no configured TrueIP proxy.');
+      if((ipFamily === 'IPV6' || ipFamily === 'BOTH')&&!proxyUrl) throw new Error('Assigned Angel One IPv6 route has no configured TrueIP proxy.');
       if(proxyUrl) {
         const https=require('node:https'); const {HttpsProxyAgent}=require('https-proxy-agent');
         const agent=new HttpsProxyAgent(proxyUrl,{timeout:15000});
