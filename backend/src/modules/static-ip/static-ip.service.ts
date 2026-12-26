@@ -190,48 +190,37 @@ export class StaticIpService {
     }
   }
 
-  async verifyExternalIp(id:string,tenantId:string) {
-    const server=await this.findServer(id,tenantId);
-    if(server.provider==='E2E_NETWORKS') throw new ConflictException('Use E2E provider verification for E2E resources.');
-    if(!server.assignedBrokerAccountId) throw new ConflictException('Assign this IP to an Angel One broker account before verification.');
-    const account=await this.prisma.brokerAccounts.findFirst({where:{id:server.assignedBrokerAccountId,tenantId,deletedAt:null},include:{broker:true}});
-    if(!account) throw new NotFoundException('Assigned broker account not found.');
-    if(account.broker.code!=='ANGELONE') throw new ConflictException('TrueIP IPv6 verification is currently enabled only for Angel One.');
+  async verifyExternalIp(id: string, tenantId: string) {
+    const server = await this.findServer(id, tenantId);
+    if (server.provider === 'E2E_NETWORKS') {
+      throw new ConflictException('Use E2E provider verification for E2E resources.');
+    }
+    if (server.ipFamily === 'IPV4') {
+      throw new ConflictException('Direct IPv4 verification requires the NexTrade backend itself to egress through this purchased IPv4. Configure a supported gateway/proxy first.');
+    }
     const hasProxyDetails = [
       server.proxyHostEncrypted,
       server.proxyUsernameEncrypted,
       server.proxyPasswordEncrypted,
       server.proxyPort,
-    ].some(Boolean);
-    if (server.ipFamily !== 'IPV4' && !hasProxyDetails) {
-      throw new ConflictException('TrueIP proxy details are missing.');
+    ].every(Boolean);
+    if (!hasProxyDetails) {
+      throw new ConflictException('TrueIP proxy details are incomplete. Save the proxy host, port, username and password first.');
     }
-    if (hasProxyDetails && (!server.proxyHostEncrypted || !server.proxyUsernameEncrypted ||
-        !server.proxyPasswordEncrypted || !server.proxyPort)) {
-      throw new ConflictException('TrueIP proxy details are incomplete.');
+    if (!server.publicIpv6) {
+      throw new ConflictException('Registered public IPv6 address is missing.');
     }
-    const expectedIp = server.ipFamily === 'IPV4' ? server.publicIpv4 : server.publicIpv6;
-    if (server.ipFamily === 'BOTH' && !server.publicIpv4) throw new ConflictException('The IPv4 address is missing from this dual-stack registration.');
-    if(!expectedIp) throw new ConflictException('Registered public IP is missing.');
-    const proxyUrl = hasProxyDetails
-      ? createProxyUrl(
-          server.proxyProtocol ?? 'http',
-          decryptProxyValue(server.proxyHostEncrypted!),
-          server.proxyPort!,
-          decryptProxyValue(server.proxyUsernameEncrypted!),
-          decryptProxyValue(server.proxyPasswordEncrypted!),
-        )
-      : undefined;
-    const endpoint = server.ipFamily === 'IPV4'
-      ? 'https://apiconnect.angelone.in'
-      : 'https://apiconnect-v2.angelone.in';
-    const started=Date.now();
-    const probe = async (url: string): Promise<{status: number; body: string}> => {
-      if (!proxyUrl) {
-        const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
-        return { status: response.status, body: await response.text() };
-      }
-      return new Promise((resolve, reject) => {
+    const proxyUrl = createProxyUrl(
+      server.proxyProtocol ?? 'http',
+      decryptProxyValue(server.proxyHostEncrypted!),
+      server.proxyPort!,
+      decryptProxyValue(server.proxyUsernameEncrypted!),
+      decryptProxyValue(server.proxyPasswordEncrypted!),
+    );
+    const endpoint = 'https://apiconnect-v2.angelone.in';
+    const started = Date.now();
+    const probe = async (url: string): Promise<{ status: number; body: string }> =>
+      new Promise((resolve, reject) => {
         const https = require('node:https');
         const { HttpsProxyAgent } = require('https-proxy-agent');
         const agent = new HttpsProxyAgent(proxyUrl, { timeout: 12000 });
@@ -250,38 +239,52 @@ export class StaticIpService {
           reject(error);
         });
       });
-    };
     try {
-      const echo=await probe('https://ifconfig.co/json');
-      if(echo.status<200||echo.status>=300) throw new Error(`Exit-IP service returned HTTP ${echo.status}.`);
-      const observedIp=String(JSON.parse(echo.body)?.ip??'').trim();
-      if(isIP(observedIp)!==((server.ipFamily === 'IPV6' || server.ipFamily === 'BOTH') ? 6 : 4)) throw new Error('TrueIP proxy returned the wrong IP address family.');
-      if(observedIp.toLowerCase()!==expectedIp.toLowerCase()) throw new Error(`Proxy exit IP ${observedIp} does not match registered IP ${expectedIp}.`);
-      const api=await probe(`${endpoint}/`);
-      if(!api.status||api.status>=500) throw new Error(`Angel One v2 endpoint returned HTTP ${api.status}.`);
-      const verifiedAt=new Date();
-      await this.prisma.staticIpServers.update({where:{id},data:{ipVerifiedAt:verifiedAt,status:'IP_VERIFIED',gatewayStatus:'READY',routeStatus:'READY'}});
+      // This request originates from the NexTrade backend, through the saved TrueIP proxy.
+      const echo = await probe('https://ifconfig.co/json');
+      if (echo.status < 200 || echo.status >= 300) {
+        throw new Error(`Exit-IP service returned HTTP ${echo.status}.`);
+      }
+      const observedIp = String(JSON.parse(echo.body)?.ip ?? '').trim();
+      if (isIP(observedIp) !== 6) throw new Error('TrueIP proxy did not return a valid IPv6 exit address.');
+      if (observedIp.toLowerCase() !== server.publicIpv6.toLowerCase()) {
+        throw new Error(`Proxy exit IPv6 ${observedIp} does not match registered IPv6 ${server.publicIpv6}.`);
+      }
+      // An HTTP response (including an auth/route response such as 401/403/404)
+      // proves transport reachability only; it does not prove broker authentication.
+      const api = await probe(`${endpoint}/`);
+      if (!api.status || api.status >= 500) {
+        throw new Error(`Angel One v2 endpoint returned HTTP ${api.status}.`);
+      }
+      const verifiedAt = new Date();
+      await this.prisma.staticIpServers.update({
+        where: { id },
+        data: { ipVerifiedAt: verifiedAt, status: 'IP_VERIFIED', gatewayStatus: 'READY', routeStatus: 'READY' },
+      });
       return {
         verified: true,
         status: 'READY',
+        verificationSource: 'NEXTRADE_BACKEND_THROUGH_TRUEIP_PROXY',
         ipFamily: server.ipFamily,
-        expectedIp,
+        expectedIp: server.publicIpv6,
         observedIp,
         endpoint,
         endpointHttpStatus: api.status,
         durationMs: Date.now() - started,
         verifiedAt,
-        message: `Egress IP matched and the Angel One ${server.ipFamily === 'IPV4' ? 'v1' : 'v2'} endpoint was reachable. This does not confirm broker authentication.`,
+        message: 'The NexTrade backend reached the internet through the configured TrueIP proxy, and its observed IPv6 matched the registered address. Angel One v2 transport is reachable; broker authentication is not tested.',
       };
-    } catch {
+    } catch (error: any) {
       await this.prisma.staticIpServers.update({
         where: { id },
         data: { ipVerifiedAt: null, gatewayStatus: 'NOT_CONFIGURED', routeStatus: 'NOT_CONFIGURED', status: 'PROVISIONED' },
       });
+      const reason = String(error?.message ?? 'Unknown proxy verification failure').slice(0, 300);
       throw new ServiceUnavailableException({
         verified: false,
         status: 'FAILED',
-        message: 'TrueIP route verification failed. Confirm the proxy credentials, egress address and Angel One endpoint availability.',
+        message: 'TrueIP verification failed from the NexTrade backend.',
+        reason,
         endpoint,
       });
     }
