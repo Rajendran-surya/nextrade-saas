@@ -482,29 +482,37 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
               ],
               rows: rows.map((raw) {
                 final row = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{'value': raw};
-                final side = (row['transactionType'] ?? row['side'] ?? '').toString().toUpperCase();
+                final rawBroker = row['raw'] is Map ? row['raw'] as Map : const <String, dynamic>{};
+                final side = (row['transactionType'] ?? row['side'] ?? rawBroker['transactiontype'] ?? '').toString().toUpperCase();
                 final sideColor = side == 'BUY' ? Colors.green : side == 'SELL' ? Colors.redAccent : null;
-                final status = (row['status'] ?? row['brokerStatus'] ?? '—').toString();
-                final pnlValue = row['unrealizedPnl'] ?? row['pnl'] ?? row['realizedPnl'];
+                final status = (row['status'] ?? row['orderStatus'] ?? row['brokerStatus'] ?? rawBroker['orderstatus'] ?? rawBroker['status'] ?? '—').toString();
+                final pnlValue = row['unrealizedPnl'] ?? row['pnl'] ?? row['realizedPnl'] ?? rawBroker['pnl'];
                 final pnl = pnlValue is num ? pnlValue.toDouble() : double.tryParse(pnlValue?.toString() ?? '');
                 final broker = row['brokerCode'] ?? row['brokerName'] ?? (row['broker'] is Map ? row['broker']['code'] : null);
-                final orderId = row['brokerOrderId'] ?? row['orderId'];
-                final response = row['message'] ?? row['statusMessage'] ?? row['error'] ?? row['brokerStatus'];
-                final time = row['placedAt'] ?? row['tradedAt'] ?? row['updatedAt'] ?? row['timestamp'];
+                final orderId = row['brokerOrderId'] ?? row['orderId'] ?? row['brokerTradeId'] ?? rawBroker['orderid'] ?? rawBroker['tradeid'];
+                final response = row['message'] ?? row['statusMessage'] ?? row['error'] ?? row['brokerStatus'] ?? rawBroker['text'] ?? rawBroker['rejectreason'];
+                final time = row['placedAt'] ?? row['tradedAt'] ?? row['updatedAt'] ?? row['timestamp'] ?? rawBroker['updatetime'] ?? rawBroker['filltime'];
                 final timeText = time == null ? '—' : time.toString().replaceFirst('T', ' ').split('.').first;
+                final symbol = row['symbol'] ?? row['tradingsymbol'] ?? row['tradingSymbol'] ?? rawBroker['tradingsymbol'];
+                final quantity = row['quantity'] ?? row['netqty'] ?? rawBroker['quantity'] ?? rawBroker['netqty'];
+                final product = row['productType'] ?? row['producttype'] ?? rawBroker['producttype'];
+                final orderType = row['orderType'] ?? row['ordertype'] ?? rawBroker['ordertype'];
+                final price = row['price'] ?? row['averagePrice'] ?? row['averageprice'] ?? row['netPrice'] ?? rawBroker['price'] ?? rawBroker['averageprice'];
+                final filled = row['filledQuantity'] ?? row['filledQty'] ?? row['filledshares'] ?? rawBroker['filledshares'];
+                final averagePrice = row['averagePrice'] ?? row['averageprice'] ?? row['netPrice'] ?? rawBroker['averageprice'] ?? rawBroker['netprice'];
                 return DataRow(cells: [
                   DataCell(_rowActions(row, isOrder: isOrder, isPosition: isPosition)),
                 DataCell(_tableCell(row['accountName'] ?? row['clientId'], bold: true)),
                   DataCell(_tableCell(broker)),
                   DataCell(_tableCell(orderId)),
-                  DataCell(_tableCell(row['symbol'] ?? row['tradingsymbol'] ?? row['tradingSymbol'], bold: true)),
+                  DataCell(_tableCell(symbol, bold: true)),
                   DataCell(_tableCell(side, color: sideColor, bold: true)),
-                  DataCell(_tableCell(row['productType'] ?? row['producttype'])),
-                  DataCell(_tableCell(row['orderType'] ?? row['ordertype'])),
-                  DataCell(_tableCell(row['quantity'])),
-                  DataCell(_tableCell(row['price'])),
-                  DataCell(_tableCell(row['filledQuantity'] ?? row['filledQty'])),
-                  DataCell(_tableCell(row['averagePrice'])),
+                  DataCell(_tableCell(product)),
+                  DataCell(_tableCell(orderType)),
+                  DataCell(_tableCell(quantity)),
+                  DataCell(_tableCell(price)),
+                  DataCell(_tableCell(filled)),
+                  DataCell(_tableCell(averagePrice)),
                   DataCell(_tableCell(row['ltp'])),
                   DataCell(_tableCell(pnl?.toStringAsFixed(2), color: pnl == null ? null : pnl >= 0 ? Colors.green : Colors.redAccent)),
                   DataCell(_statusBadge(status)),
