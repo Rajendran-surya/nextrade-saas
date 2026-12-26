@@ -150,7 +150,9 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   }
   List<dynamic> _forSelectedAccount(List<dynamic> rows) {
     if (_selectedAccountId == null) return rows;
-    return rows.where((row) => row is Map && row['accountId']?.toString() == _selectedAccountId).toList();
+    return rows.where((row) => row is Map &&
+        (row['accountId']?.toString() == _selectedAccountId ||
+         row['brokerAccountId']?.toString() == _selectedAccountId)).toList();
   }
 
   List<dynamic> _signalsForSelectedAccount() {
@@ -297,13 +299,13 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     ));
   }
 
-  Future<void> _modifyOrder(Map<String, dynamic> liveRow, Map<String, dynamic> stored) async {
+  Future<void> _modifyOrder(Map<String, dynamic> liveRow, Map<String, dynamic>? stored) async {
     final quantity = TextEditingController(text: (liveRow['quantity'] ?? stored['quantity'] ?? '').toString());
     final price = TextEditingController(text: (liveRow['price'] ?? stored['price'] ?? '').toString());
     final changes = await showDialog<Map<String, dynamic>>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('Modify broker order'),
       content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('Order ${stored['brokerOrderId'] ?? ''}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
+        Text('Order ${liveRow['brokerOrderId'] ?? liveRow['orderId'] ?? stored?['brokerOrderId'] ?? ''} · ${liveRow['accountName'] ?? ''}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
         const SizedBox(height: 12),
         TextField(controller: quantity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity')),
         const SizedBox(height: 10),
@@ -322,7 +324,12 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     quantity.dispose(); price.dispose();
     if (changes == null) return;
     try {
-      final response = await ApiClient.instance.patch('/api/v1/executions/orders/${stored['id']}', data: changes);
+      final brokerOrderId = (liveRow['brokerOrderId'] ?? liveRow['orderId'] ?? stored?['brokerOrderId'] ?? '').toString();
+      final accountId = (liveRow['accountId'] ?? liveRow['brokerAccountId'] ?? stored?['brokerAccountId'] ?? '').toString();
+      final path = stored != null
+          ? '/api/v1/executions/orders/${stored['id']}'
+          : '/api/v1/executions/orders/broker/$accountId/$brokerOrderId';
+      final response = await ApiClient.instance.patch(path, data: changes);
       final body = _unwrap(response.data);
       await _showBrokerResponse(body, action: 'Modify');
       await _load(silent: true);
@@ -330,7 +337,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     catch (e) { _showActionMessage(e.toString(), error: true); }
   }
 
-  Future<void> _cancelOrder(Map<String, dynamic> liveRow, Map<String, dynamic> stored) async {
+  Future<void> _cancelOrder(Map<String, dynamic> liveRow, Map<String, dynamic>? stored) async {
     final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('Cancel broker order?'),
       content: Text('Cancel ${liveRow['symbol'] ?? 'this order'} for ${liveRow['quantity'] ?? stored['quantity']} units? The broker may reject cancellation if it has already filled.'),
@@ -339,7 +346,12 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     ));
     if (confirmed != true) return;
     try {
-      final response = await ApiClient.instance.post('/api/v1/executions/orders/${stored['id']}/cancel');
+      final brokerOrderId = (liveRow['brokerOrderId'] ?? liveRow['orderId'] ?? stored?['brokerOrderId'] ?? '').toString();
+      final accountId = (liveRow['accountId'] ?? liveRow['brokerAccountId'] ?? stored?['brokerAccountId'] ?? '').toString();
+      final path = stored != null
+          ? '/api/v1/executions/orders/${stored['id']}/cancel'
+          : '/api/v1/executions/orders/broker/$accountId/$brokerOrderId/cancel';
+      final response = await ApiClient.instance.post(path);
       final body = _unwrap(response.data);
       await _showBrokerResponse(body, action: 'Cancel');
       await _load(silent: true);
@@ -376,11 +388,16 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     if (isOrder) {
       final stored = _storedOrderFor(row);
       final status = (row['status'] ?? row['orderStatus'] ?? '').toString().toUpperCase();
-      final eligible = const {'OPEN','PENDING','PARTIAL'}.contains(status);
-      if (stored == null || !eligible) return Tooltip(message: stored == null ? 'Only NexTrade-submitted broker orders can be modified or cancelled' : 'Order is not open at the broker', child: Icon(Icons.lock_outline_rounded, size: 15, color: Theme.of(context).hintColor));
+      final brokerOrderId = (row['brokerOrderId'] ?? row['orderId'] ?? '').toString();
+      final accountId = (row['accountId'] ?? row['brokerAccountId'] ?? '').toString();
+      final eligible = const {'OPEN','PENDING','PARTIAL','TRIGGER PENDING'}.contains(status);
+      if (brokerOrderId.isEmpty || accountId.isEmpty || !eligible) {
+        return Tooltip(message: brokerOrderId.isEmpty || accountId.isEmpty ? 'Broker order/account reference is unavailable' : 'Only open or partially filled orders can be modified or cancelled',
+          child: Icon(Icons.lock_outline_rounded, size: 15, color: Theme.of(context).hintColor));
+      }
       return Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton(visualDensity: VisualDensity.compact, tooltip: 'Modify order', onPressed: () => _modifyOrder(row, stored), icon: Icon(Icons.edit_outlined, size: 16, color: cs.primary)),
-        IconButton(visualDensity: VisualDensity.compact, tooltip: 'Cancel order', onPressed: () => _cancelOrder(row, stored), icon: const Icon(Icons.cancel_outlined, size: 16, color: Colors.redAccent)),
+        IconButton(visualDensity: VisualDensity.compact, tooltip: 'Modify live broker order', onPressed: () => _modifyOrder(row, stored), icon: Icon(Icons.edit_outlined, size: 16, color: cs.primary)),
+        IconButton(visualDensity: VisualDensity.compact, tooltip: 'Cancel live broker order', onPressed: () => _cancelOrder(row, stored), icon: const Icon(Icons.cancel_outlined, size: 16, color: Colors.redAccent)),
       ]);
     }
     if (isPosition) return IconButton(visualDensity: VisualDensity.compact, tooltip: 'Exit position', onPressed: () => _exitPosition(row), icon: const Icon(Icons.logout_rounded, size: 16, color: Colors.redAccent));
