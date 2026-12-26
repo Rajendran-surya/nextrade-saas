@@ -150,12 +150,12 @@ export class BrokerAccountsService {
     if(account.staticIpServer) {
       const route=account.staticIpServer;
       if(!route.ipVerifiedAt||route.gatewayStatus!=='READY'||route.routeStatus!=='READY') throw new ConflictException('Assigned static IP route is not verified and READY.');
-      const publicIp=route.ipFamily==='IPV6'?route.publicIpv6:route.publicIpv4;
+      const publicIp = route.ipFamily === 'IPV4' ? route.publicIpv4 : route.publicIpv6;
       (session.raw as any).staticIpRoute={
         ipFamily:route.ipFamily??'IPV4',publicIp,
         proxyUrl:route.proxyHostEncrypted?`${route.proxyProtocol??'http'}://${encodeURIComponent(decryptProxyValue(route.proxyUsernameEncrypted))}:${encodeURIComponent(decryptProxyValue(route.proxyPasswordEncrypted))}@${decryptProxyValue(route.proxyHostEncrypted)}:${route.proxyPort}`:undefined,
       };
-      if(route.ipFamily==='IPV6'&&!publicIp) throw new ConflictException('Assigned IPv6 address is missing.');
+      if((route.ipFamily === 'IPV6' || route.ipFamily === 'BOTH')&&!publicIp) throw new ConflictException('Assigned IPv6 address is missing.');
     }
     const profile=await adapter.getProfile(session);
     await this.prisma.brokerAccounts.update({ where: { id }, data: {
@@ -222,7 +222,7 @@ export class BrokerAccountsService {
         feedToken:account.encryptedFeedToken?decrypt(account.encryptedFeedToken):undefined,
         staticIpRoute:account.staticIpServer?{
           ipFamily:account.staticIpServer.ipFamily??'IPV4',
-          publicIp:account.staticIpServer.ipFamily==='IPV6'?account.staticIpServer.publicIpv6:account.staticIpServer.publicIpv4,
+          publicIp:account.staticIpServer.ipFamily === 'IPV4' ? account.staticIpServer.publicIpv4 : account.staticIpServer.publicIpv6,
           proxyUrl:account.staticIpServer.proxyHostEncrypted?`${account.staticIpServer.proxyProtocol??'http'}://${encodeURIComponent(decryptProxyValue(account.staticIpServer.proxyUsernameEncrypted))}:${encodeURIComponent(decryptProxyValue(account.staticIpServer.proxyPasswordEncrypted))}@${decryptProxyValue(account.staticIpServer.proxyHostEncrypted)}:${account.staticIpServer.proxyPort}`:undefined,
         }:undefined,
       },
