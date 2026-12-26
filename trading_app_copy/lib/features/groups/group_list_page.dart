@@ -29,7 +29,7 @@ class _GroupListPageState extends ConsumerState<GroupListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Trading Groups')),
+      appBar: AppBar(title: const Text('Trade Communities')),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView.builder(
