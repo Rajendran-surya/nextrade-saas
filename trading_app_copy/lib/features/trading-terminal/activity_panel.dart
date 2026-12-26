@@ -40,7 +40,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   final ScrollController _activityHorizontalScrollController = ScrollController();
 
   @override
-  void initState() { super.initState(); _tabController = TabController(length: 8, vsync: this); widget.refreshSignal?.addListener(_onRefreshSignal); _load(); }
+  void initState() { super.initState(); _selectedAccountId = widget.selectedAccountId; _tabController = TabController(length: 8, vsync: this); widget.refreshSignal?.addListener(_onRefreshSignal); _load(); }
   void _onRefreshSignal() {
     if (!mounted) return;
     _load(silent: true);
@@ -149,10 +149,17 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     return error.message ?? 'Unable to load live broker activity';
   }
   List<dynamic> _forSelectedAccount(List<dynamic> rows) {
+    // The community view is deliberately the default: it contains only rows
+    // returned by the selected community's live-activity endpoint. A child
+    // selection must match every supported broker-account identifier shape.
     if (_selectedAccountId == null) return rows;
-    return rows.where((row) => row is Map &&
-        (row['accountId']?.toString() == _selectedAccountId ||
-         row['brokerAccountId']?.toString() == _selectedAccountId)).toList();
+    return rows.where((row) {
+      if (row is! Map) return false;
+      final account = row['brokerAccount'] is Map ? row['brokerAccount'] as Map : const <String, dynamic>{};
+      final nested = row['account'] is Map ? row['account'] as Map : const <String, dynamic>{};
+      return [row['accountId'], row['brokerAccountId'], account['id'], nested['id']]
+          .any((id) => id?.toString() == _selectedAccountId);
+    }).toList();
   }
 
   List<dynamic> _signalsForSelectedAccount() {
@@ -355,7 +362,12 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       final brokerOrderId = (liveRow['brokerOrderId'] ?? liveRow['orderId'] ?? stored?['brokerOrderId'] ?? '').toString();
       final accountId = (liveRow['accountId'] ?? liveRow['brokerAccountId'] ?? stored?['brokerAccountId'] ?? '').toString();
       if (brokerOrderId.isEmpty || accountId.isEmpty) throw StateError('The live order is missing its broker order ID or account ID.');
-      final path = '/api/v1/executions/orders/broker/$accountId/$brokerOrderId';
+      final path = _selectedAccountId == null
+          ? '/api/v1/executions/orders/group/${widget.groupId}/$accountId/$brokerOrderId'
+          : '/api/v1/executions/orders/broker/$accountId/$brokerOrderId';
+      if (_selectedAccountId == null && (stored == null || stored['jobId'] == null)) {
+        throw StateError('This order is not linked to a community execution batch. Select the child account to modify it individually.');
+      }
       final response = await ApiClient.instance.patch(path, data: changes);
       final body = _unwrap(response.data);
       await _showBrokerResponse(body, action: 'Modify');
@@ -375,7 +387,12 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     try {
       final brokerOrderId = (liveRow['brokerOrderId'] ?? liveRow['orderId'] ?? stored?['brokerOrderId'] ?? '').toString();
       final accountId = (liveRow['accountId'] ?? liveRow['brokerAccountId'] ?? stored?['brokerAccountId'] ?? '').toString();
-      final path = '/api/v1/executions/orders/broker/$accountId/$brokerOrderId/cancel';
+      if (_selectedAccountId == null && (stored == null || stored['jobId'] == null)) {
+        throw StateError('This order is not linked to a community execution batch. Select the child account to cancel it individually.');
+      }
+      final path = _selectedAccountId == null
+          ? '/api/v1/executions/orders/group/${widget.groupId}/$accountId/$brokerOrderId/cancel'
+          : '/api/v1/executions/orders/broker/$accountId/$brokerOrderId/cancel';
       final response = await ApiClient.instance.post(path);
       final body = _unwrap(response.data);
       await _showBrokerResponse(body, action: 'Cancel');
@@ -416,8 +433,9 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       final brokerOrderId = (row['brokerOrderId'] ?? row['orderId'] ?? '').toString();
       final accountId = (row['accountId'] ?? row['brokerAccountId'] ?? '').toString();
       final eligible = const {'OPEN','PENDING','PARTIAL','TRIGGER PENDING'}.contains(status);
-      if (brokerOrderId.isEmpty || accountId.isEmpty || !eligible) {
-        return Tooltip(message: brokerOrderId.isEmpty || accountId.isEmpty ? 'Broker order/account reference is unavailable' : 'Only open or partially filled orders can be modified or cancelled',
+      final groupBatchUnavailable = _selectedAccountId == null && (stored == null || stored['jobId'] == null);
+      if (brokerOrderId.isEmpty || accountId.isEmpty || !eligible || groupBatchUnavailable) {
+        return Tooltip(message: brokerOrderId.isEmpty || accountId.isEmpty ? 'Broker order/account reference is unavailable' : groupBatchUnavailable ? 'Community-wide action requires an order linked to a NexTrade execution batch; select a child account for an individual action' : 'Only open or partially filled orders can be modified or cancelled',
           child: Icon(Icons.lock_outline_rounded, size: 15, color: Theme.of(context).hintColor));
       }
       return Row(mainAxisSize: MainAxisSize.min, children: [
