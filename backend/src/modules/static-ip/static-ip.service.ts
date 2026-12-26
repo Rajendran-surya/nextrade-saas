@@ -604,6 +604,13 @@ export class StaticIpService {
     });
   }
 
+  async deleteExternalIp(id: string, tenantId: string) {
+    const server = await this.findServer(id, tenantId);
+    if (server.provider === 'E2E_NETWORKS') throw new ConflictException('Provider-managed E2E resources cannot be deleted here. Use the provider release and payment refund workflow.');
+    if (server.assignedBrokerAccountId) throw new ConflictException('This external IP is assigned to a broker account. Unassign the account before deleting the IP.');
+    return this.prisma.staticIpServers.delete({ where: { id } }).then(omitProxyCredentials);
+  }
+
   async cancelRequest(id: string, tenantId: string) {
     const server = await this.findServer(id, tenantId);
     if (server.paymentStatus === 'PAID' || server.providerResourceId || server.publicIpv4 || server.publicIpv6) {
