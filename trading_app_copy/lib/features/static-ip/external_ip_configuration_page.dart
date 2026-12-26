@@ -316,6 +316,38 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
     finally{if(mounted)setState(()=>_verifyingId=null);}
   }
 
+  Future<void> _deleteExternalIp(Map<String, dynamic> server) async {
+    final assignedAccount = server['assignedBrokerAccount'] is Map
+        ? Map<String, dynamic>.from(server['assignedBrokerAccount'] as Map)
+        : null;
+    final ip = (server['publicIpv6'] ?? server['publicIpv4'] ?? 'this external IP').toString();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete external IP?'),
+        content: Text(assignedAccount != null
+            ? 'This IP (' + ip + ') is assigned to ' + (assignedAccount['accountName'] ?? assignedAccount['clientId'] ?? 'a broker account').toString() + '. Unassign that account first. The IP cannot be deleted while assigned.'
+            : 'Permanently delete ' + ip + ' and its saved proxy configuration from NexTrade? This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep IP')),
+          FilledButton(
+            onPressed: assignedAccount != null ? null : () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Delete IP'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ApiClient.instance.delete('/api/v1/static-ip/external/' + server['id'].toString());
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('External IP deleted successfully.')));
+      await _load();
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete external IP: ' + _message(e))));
+    }
+  }
+
   Future<void> _unassign(Map<String, dynamic> server) async {
     final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Unassign this IP?'),
@@ -420,6 +452,12 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
             FilledButton.icon(onPressed: _saving ? null : () => _assign(server), icon: const Icon(Icons.link, size: 16), label: const Text('Assign to broker account'))
           else
             OutlinedButton.icon(onPressed: _saving ? null : () => _unassign(server), icon: const Icon(Icons.link_off, size: 16), label: const Text('Unassign account')),
+          OutlinedButton.icon(
+            onPressed: assigned || _saving ? null : () => _deleteExternalIp(server),
+            icon: const Icon(Icons.delete_outline, size: 16),
+            label: const Text('Delete IP'),
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+          ),
         ]),
       ])),
     );
