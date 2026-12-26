@@ -92,6 +92,8 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
     final client = TextEditingController();
     final apiKey = TextEditingController();
     final pin = TextEditingController();
+    final totpSecret = TextEditingController();
+    bool autoLogin = false;
     String? brokerId = brokers.first['id']?.toString();
     bool saving = false;
     await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
@@ -114,7 +116,25 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
             TextFormField(controller: apiKey, decoration: const InputDecoration(labelText: 'SmartAPI key', prefixIcon: Icon(Icons.key_outlined)), validator: (v) => (v == null || v.trim().isEmpty) ? 'API key is required' : null),
             const SizedBox(height: 10),
             TextFormField(controller: pin, obscureText: true, decoration: const InputDecoration(labelText: 'Trading PIN', prefixIcon: Icon(Icons.lock_outline)), validator: (v) => (v == null || v.trim().isEmpty) ? 'Trading PIN is required' : null),
-            const SizedBox(height:  12),
+            const SizedBox(height: 12),
+            StatefulBuilder(builder: (context, setAutoState) => SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Automatic daily login'),
+              subtitle: const Text('Generate a fresh TOTP and log in automatically each trading day.'),
+              value: autoLogin,
+              onChanged: (value) => setAutoState(() => autoLogin = value),
+            )),
+            if (autoLogin) ...[
+              TextFormField(
+                controller: totpSecret,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(labelText: 'Authenticator TOTP secret key', prefixIcon: Icon(Icons.password_outlined), helperText: 'Base32 setup key from your authenticator; not the six-digit code.'),
+                validator: (v) => autoLogin && (v == null || v.trim().isEmpty) ? 'Enter the authenticator secret key' : null,
+              ),
+              const SizedBox(height: 8),
+            ],
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
@@ -161,12 +181,14 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
         ],
       ),
     ));
-    name.dispose(); client.dispose(); apiKey.dispose(); pin.dispose();
+    name.dispose(); client.dispose(); apiKey.dispose(); pin.dispose(); totpSecret.dispose();
   }
 
   Future<void> _editAccount(Map<String, dynamic> account) async {
     final name = TextEditingController(text: account['accountName']?.toString() ?? '');
     final client = TextEditingController(text: account['clientId']?.toString() ?? '');
+    final totpSecret = TextEditingController();
+    bool autoLogin = account['autoLogin'] == true;
     final key = GlobalKey<FormState>();
     bool saving = false;
     await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
@@ -177,6 +199,22 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
           const SizedBox(height: 10),
           TextFormField(controller: client, decoration: const InputDecoration(labelText: 'Client ID'), validator: (v) => v == null || v.trim().isEmpty ? 'Client ID is required' : null),
           const SizedBox(height: 10),
+          StatefulBuilder(builder: (context, setAutoState) => SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Automatic daily login'),
+            subtitle: const Text('Use this account’s saved authenticator key each trading day.'),
+            value: autoLogin,
+            onChanged: (value) => setAutoState(() => autoLogin = value),
+          )),
+          if (autoLogin) TextFormField(
+            controller: totpSecret,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(labelText: 'Authenticator TOTP secret key', helperText: 'Enter a new key to replace the saved key; leave blank to keep it.'),
+            validator: (v) => autoLogin && account['hasTotpSecret'] != true && (v == null || v.trim().isEmpty) ? 'Enter the authenticator secret key' : null,
+          ),
+          const SizedBox(height: 10),
         ]))),
         actions: [
           TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('Cancel')),
@@ -184,7 +222,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
             if (!key.currentState!.validate()) return;
             setDialogState(() => saving = true);
             try {
-              await _service.updateBrokerAccount(account['id'].toString(), {'accountName': name.text.trim(), 'clientId': client.text.trim()});
+              await _service.updateBrokerAccount(account['id'].toString(), {'accountName': name.text.trim(), 'clientId': client.text.trim(), 'autoLogin': autoLogin, if (totpSecret.text.trim().isNotEmpty) 'totpSecret': totpSecret.text.trim()});
               if (dialogContext.mounted) Navigator.pop(dialogContext);
               await _load();
             } catch (e) {
@@ -195,7 +233,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
         ],
       ),
     ));
-    name.dispose(); client.dispose();
+    name.dispose(); client.dispose(); totpSecret.dispose();
   }
 
   Future<void> _deleteAccount(Map<String, dynamic> account) async {
