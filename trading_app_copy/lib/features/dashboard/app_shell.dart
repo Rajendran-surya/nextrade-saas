@@ -645,7 +645,7 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
           : q.contains('overview') || _lastTopic == null ? 'overview' : _lastTopic!;
       if (area == 'terminal') {
         _lastTopic = 'terminal';
-        return {'text':'Let’s isolate the terminal issue. First check whether the community selector loads. If it says no groups, open Trade Communities and create or select one. If the page opens but a panel is blank, tell me which one: Watchlist, Chart or Group Activity. Please include the exact error text, but never share broker secrets.','action':'TradeStation'};
+        return {'text':'Let’s isolate the terminal issue. First check whether the community selector loads. If it says no groups, open Trade Communities and create or select one. If the page opens but a panel is blank, tell me which one: Watchlist, Chart or Community Activity. Please include the exact error text, but never share broker secrets.','action':'TradeStation'};
       }
       return {'text':'I can help diagnose that layout or screen error. Tell me the page name and the exact text shown (for example, “right overflowed by 12 pixels”). Also tell me whether it happens only after changing font size or layout density.','action':area == 'overview' ? 'Overview' : null};
     }
@@ -659,11 +659,11 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
     }
     if (q.contains('signal')) {
       _lastTopic = 'signals';
-      return {'text':'Open Signals to review the signal status and its linked instrument. Before a signal can result in a live broker order, confirm the selected group, connected accounts, risk settings and trading permission. A signal by itself is not proof that an order was sent.','action':'Signals'};
+      return {'text':'Open Signals to review the signal status and its linked instrument. Before a signal can result in a live broker order, confirm the selected community, connected accounts, risk settings and trading permission. A signal by itself is not proof that an order was sent.','action':'Signals'};
     }
     if (q.contains('terminal') || q.contains('chart') || q.contains('watchlist panel')) {
       _lastTopic = 'terminal';
-      return {'text':'The TradeStation has three work areas: Watchlist on the left, the selected instrument chart in the centre, and Group Activity on the right. First choose a trade community, then select a symbol. If the workspace looks blank, refresh the community list and confirm that your broker account is connected for today.','action':'TradeStation'};
+      return {'text':'The TradeStation has three work areas: Watchlist on the left, the selected instrument chart in the centre, and Community Activity on the right. First choose a trade community, then select a symbol. If the workspace looks blank, refresh the community list and confirm that your broker account is connected for today.','action':'TradeStation'};
     }
     if (q.contains('group')) {
       _lastTopic = 'groups';
@@ -675,11 +675,11 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
     }
     if (q.contains('modify') || q.contains('cancel') || q.contains('exit') || q.contains('order') || q.contains('trade')) {
       _lastTopic = 'orders';
-      return {'text':'Open TradeStation → Group Activity. Use Modify or Cancel only on eligible open orders that NexTrade can match to the broker order ID. Exit sends an opposite-side market order for the live net position, so confirm the symbol and quantity carefully before proceeding. A broker acknowledgement means accepted by the broker, not necessarily filled.','action':'TradeStation'};
+      return {'text':'Open TradeStation → Community Activity. Use Modify or Cancel only on eligible open orders that NexTrade can match to the broker order ID. Exit sends an opposite-side market order for the live net position, so confirm the symbol and quantity carefully before proceeding. A broker acknowledgement means accepted by the broker, not necessarily filled.','action':'TradeStation'};
     }
     if (q.contains('position') || q.contains('holding') || q.contains('p&l') || q.contains('profit') || q.contains('loss')) {
       _lastTopic = 'positions';
-      return {'text':'Open Positions or the Group Activity panel to review live broker positions and P&L. Values depend on the broker session and the latest quote. If no positions appear, confirm the correct group and that the broker login is valid for today.','action':'Positions'};
+      return {'text':'Open Positions or the Community Activity panel to review live broker positions and P&L. Values depend on the broker session and the latest quote. If no positions appear, confirm the correct community and that the broker login is valid for today.','action':'Positions'};
     }
     if (q.contains('static ip') || q.contains('server') || q.contains('ip address')) {
       _lastTopic = 'ip';
@@ -695,9 +695,9 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
     }
     if (q.contains('how') || q.contains('it') || q.contains('this') || q.contains('that') || q.contains('still') || q.contains('same issue')) {
       if (_lastTopic == 'broker') return {'text':'For broker login, open Broker connections, select the account, and follow the displayed login steps. What exact message or error do you see after submitting the login?','action':'Broker connections'};
-      if (_lastTopic == 'orders') return {'text':'For an order issue, open Group Activity and check the broker response and order ID. Are you trying to place, modify, cancel or exit a position?','action':'TradeStation'};
+      if (_lastTopic == 'orders') return {'text':'For an order issue, open Community Activity and check the broker response and order ID. Are you trying to place, modify, cancel or exit a position?','action':'TradeStation'};
       if (_lastTopic == 'groups') return {'text':'For community setup, open Trade Communities and check the master account and child account assignments. Which step is failing: create, add child, or select community?','action':'Trade Communities'};
-      if (_lastTopic == 'terminal') return {'text':'For a terminal issue, check that a group is selected and that at least one broker account is logged in today. Which panel is not loading: Watchlist, Chart or Group Activity?','action':'TradeStation'};
+      if (_lastTopic == 'terminal') return {'text':'For a terminal issue, check that a community is selected and that at least one broker account is logged in today. Which panel is not loading: Watchlist, Chart or Community Activity?','action':'TradeStation'};
       if (_lastTopic == 'market') return {'text':'Is the market-data connection showing CONNECTING, RECONNECTING or UNAVAILABLE? Share that status and the non-sensitive error text so I can narrow it down.','action':'TradeStation'};
       if (_lastTopic == 'ip') return {'text':'Which stage is stuck: payment verification, server creation, static-IP reservation, or routing verification?','action':'Server & Static IP'};
       if (_lastTopic == 'settings') return {'text':'Which setting is not applying: app name/logo, WhatsApp number, font family, font size or layout density?','action':'Settings'};
