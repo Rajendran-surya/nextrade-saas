@@ -287,7 +287,7 @@ class _OrderPopupState extends State<OrderPopup> {
                         Text('${widget.exchange}  ·  ${_instrumentName ?? 'Market instrument'}',
                           style: TextStyle(color: muted, fontSize: 12)),
                         const SizedBox(height: 7),
-                        Text('GROUP  ·  ${widget.groupId}',
+                        Text('COMMUNITY  ·  ${widget.groupId}',
                           style: TextStyle(color: muted, fontSize: 10, letterSpacing: .5)),
                       ])),
                       Container(
