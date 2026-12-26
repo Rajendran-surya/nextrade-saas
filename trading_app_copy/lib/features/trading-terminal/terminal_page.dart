@@ -129,7 +129,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
       _groupBrokerAccounts.where((account) => account['groupRole'] != 'MASTER' && account['groupEnabled'] == true).toList();
 
   int get _connectedCount => _groupBrokerAccounts.where(_isConnected).length;
-  String get _selectedGroupName => (_selectedGroup?['name'] ?? 'Select trading group').toString();
+  String get _selectedGroupName => (_selectedGroup?['name'] ?? 'Select trade community').toString();
 
   Future<void> _openBrokerLogin() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrokerAccountListPage()));
@@ -226,14 +226,14 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
           return name.contains(query.toLowerCase()) || code.contains(query.toLowerCase());
         }).toList();
         return AlertDialog(
-          title: const Text('Choose trading group'),
+          title: const Text('Choose trade community'),
           content: SizedBox(width: 420, height: 420, child: Column(children: [
             TextField(
               controller: search,
               autofocus: true,
               onChanged: (value) => refresh(() => query = value),
               decoration: InputDecoration(
-                hintText: 'Search group name or code',
+                hintText: 'Search community name or code',
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: query.isEmpty ? null : IconButton(
                   tooltip: 'Clear search',
@@ -244,7 +244,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
             ),
             const SizedBox(height: 10),
             Expanded(child: filtered.isEmpty
-              ? const Center(child: Text('No matching groups'))
+              ? const Center(child: Text('No matching trade communities'))
               : ListView.separated(
                   itemCount: filtered.length,
                   separatorBuilder: (_, __) => const Divider(height: 1),
@@ -256,7 +256,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
                       dense: true,
                       selected: active,
                       leading: Icon(Icons.hub_rounded, color: active ? Theme.of(context).colorScheme.primary : Theme.of(context).hintColor),
-                      title: Text((group['name'] ?? 'Trading group').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      title: Text((group['name'] ?? 'Trade community').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text((group['groupCode'] ?? '').toString()),
                       trailing: active ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary) : null,
                       onTap: () => Navigator.of(dialogContext).pop(id),
@@ -299,24 +299,24 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
           Expanded(child: InkWell(
             onTap: loadingGroups ? null : groups.isEmpty ? _openGroups : _openGroupPicker,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(selected == null ? (groupError ?? (groups.isEmpty ? 'Create your first trading group' : 'Select trading group')) : (selected['name'] ?? 'Trading group').toString(),
+              Text(selected == null ? (groupError ?? (groups.isEmpty ? 'Create your first trade community' : 'Select trade community')) : (selected['name'] ?? 'Trade community').toString(),
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: cs.onSurface)),
-              Text(selected == null ? (groups.isEmpty ? 'Tap to create a trading group' : 'Tap to choose workspace') : '${children.length} child accounts · $connected online',
+              Text(selected == null ? (groups.isEmpty ? 'Tap to create a trade community' : 'Tap to choose workspace') : '${children.length} child accounts · $connected online',
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 9, color: cs.onSurfaceVariant)),
             ]),
           )),
           if (selectedGroupId != null) IconButton(
             visualDensity: VisualDensity.compact,
-            tooltip: 'Clear selected group',
+            tooltip: 'Clear selected community',
             onPressed: () => setState(() { selectedGroupId = null; _selectedActivityAccountId = null; }),
             icon: Icon(Icons.close_rounded, size: 16, color: cs.onSurfaceVariant),
           ),
           IconButton(visualDensity: VisualDensity.compact, tooltip: 'Search child/master accounts',
             onPressed: accounts.isEmpty ? null : _openTerminalAccountPicker,
             icon: const Icon(Icons.manage_search_rounded, size: 17)),
-          IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh groups', onPressed: _loadGroups,
+          IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh communities', onPressed: _loadGroups,
             icon: const Icon(Icons.refresh_rounded, size: 17)),
           IconButton(visualDensity: VisualDensity.compact, tooltip: 'Broker connections', onPressed: _openBrokerLogin,
             icon: Icon(Icons.link_rounded, size: 17, color: cs.primary)),
@@ -342,10 +342,10 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
             padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 5),
             child: Row(children: [
               Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(selected == null ? (groupError ?? 'Select trading group') : (selected['name'] ?? 'Trading group').toString(),
+                Text(selected == null ? (groupError ?? 'Select trade community') : (selected['name'] ?? 'Trade community').toString(),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurface)),
-                Text(selected == null ? (groups.isEmpty ? 'Open group setup to enable trading' : 'Search and choose a workspace') : (selected['groupCode'] ?? 'ACTIVE WORKSPACE').toString(),
+                Text(selected == null ? (groups.isEmpty ? 'Open Trade Communities to enable trading' : 'Search and choose a workspace') : (selected['groupCode'] ?? 'ACTIVE WORKSPACE').toString(),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 9, color: cs.onSurfaceVariant)),
               ])),
@@ -354,7 +354,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
           ),
         )),
         if (selectedGroupId != null) IconButton(
-          visualDensity: VisualDensity.compact, tooltip: 'Clear selected group',
+          visualDensity: VisualDensity.compact, tooltip: 'Clear selected community',
           onPressed: () => setState(() { selectedGroupId = null; _selectedActivityAccountId = null; }),
           icon: Icon(Icons.close_rounded, size: 16, color: cs.onSurfaceVariant),
         ),
@@ -413,7 +413,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
           ),
         ],
         const SizedBox(width: 6),
-        IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh groups',
+        IconButton(visualDensity: VisualDensity.compact, tooltip: 'Refresh communities',
           onPressed: _loadGroups, icon: const Icon(Icons.refresh_rounded, size: 17)),
         IconButton(visualDensity: VisualDensity.compact, tooltip: 'Broker connections',
           onPressed: _openBrokerLogin, icon: Icon(Icons.link_rounded, size: 17, color: cs.primary)),
@@ -457,7 +457,7 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
             (key) => (account[key] ?? '').toString().toLowerCase().contains(q));
         }).toList();
         return AlertDialog(
-          title: const Text('Choose group account'),
+          title: const Text('Choose community account'),
           content: SizedBox(width: 420, height: 420, child: Column(children: [
             TextField(controller: search, autofocus: true,
               onChanged: (value) => refresh(() => query = value),
