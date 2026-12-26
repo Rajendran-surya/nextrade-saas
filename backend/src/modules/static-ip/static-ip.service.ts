@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -87,6 +88,8 @@ function normalizeProxyHost(value: string) {
 
 @Injectable()
 export class StaticIpService {
+  private readonly logger = new Logger(StaticIpService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly e2e: E2ENetworksClient,
@@ -234,6 +237,7 @@ export class StaticIpService {
     if (!server.publicIpv6) {
       throw new ConflictException('Registered public IPv6 address is missing.');
     }
+
     const proxyUrl = createProxyUrl(
       server.proxyProtocol ?? 'http',
       decryptProxyValue(server.proxyHostEncrypted!),
@@ -243,46 +247,136 @@ export class StaticIpService {
     );
     const endpoint = 'https://apiconnect-v2.angelone.in';
     const started = Date.now();
-    const probe = async (url: string): Promise<{ status: number; body: string }> =>
+    const probeTimeoutMs = 12_000;
+    const verificationDeadlineMs = 30_000;
+    const deadline = started + verificationDeadlineMs;
+    type VerificationStage = 'exit_ip' | 'angel_one_transport';
+    const verificationError = (stage: VerificationStage, code: string, message: string) =>
+      Object.assign(new Error(message), { verificationStage: stage, verificationCode: code });
+
+    const timeoutForProbe = (stage: VerificationStage) => {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        throw verificationError(stage, 'VERIFICATION_DEADLINE_EXCEEDED', 'The verification deadline was exceeded.');
+      }
+      return Math.min(probeTimeoutMs, remainingMs);
+    };
+
+    const probe = async (
+      url: string,
+      stage: VerificationStage,
+      timeoutMs: number,
+    ): Promise<{ status: number; body: string }> =>
       new Promise((resolve, reject) => {
         const https = require('node:https');
         const { HttpsProxyAgent } = require('https-proxy-agent');
-        const agent = new HttpsProxyAgent(proxyUrl, { timeout: 12000 });
-        const req = https.get(url, { agent, timeout: 12000, headers: { Accept: 'application/json' } }, (res: any) => {
-          let body = '';
-          res.setEncoding('utf8');
-          res.on('data', (chunk: string) => body += chunk);
-          res.on('end', () => {
-            agent.destroy();
-            resolve({ status: res.statusCode ?? 0, body });
-          });
-        });
-        req.on('timeout', () => req.destroy(new Error('TrueIP proxy verification timed out.')));
-        req.on('error', (error: Error) => {
+        const agent = new HttpsProxyAgent(proxyUrl, { timeout: timeoutMs });
+        let request: any;
+        let settled = false;
+        let timer: NodeJS.Timeout;
+
+        const cleanup = () => {
+          clearTimeout(timer);
           agent.destroy();
-          reject(error);
+        };
+        const fail = (code: string, message: string) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          request?.destroy();
+          reject(verificationError(stage, code, message));
+        };
+
+        // Start before the proxy CONNECT handshake so a stalled connection is bounded.
+        timer = setTimeout(() => {
+          fail('PROBE_TIMEOUT', 'The TrueIP proxy probe exceeded its time limit.');
+        }, timeoutMs);
+        timer.unref?.();
+
+        request = https.get(
+          url,
+          { agent, timeout: timeoutMs, headers: { Accept: 'application/json' } },
+          (response: any) => {
+            let body = '';
+            let bodyBytes = 0;
+            response.setEncoding('utf8');
+            response.on('data', (chunk: string) => {
+              if (settled) return;
+              bodyBytes += Buffer.byteLength(chunk);
+              if (bodyBytes > 64 * 1024) {
+                fail('RESPONSE_TOO_LARGE', 'The verification endpoint returned an unexpectedly large response.');
+                return;
+              }
+              body += chunk;
+            });
+            response.once('aborted', () => {
+              fail('RESPONSE_ABORTED', 'The verification endpoint closed the response unexpectedly.');
+            });
+            response.once('error', () => {
+              fail('RESPONSE_ERROR', 'The verification response could not be read.');
+            });
+            response.once('end', () => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              resolve({ status: response.statusCode ?? 0, body });
+            });
+          },
+        );
+
+        // https-proxy-agent emits this event for the CONNECT handshake itself.
+        // Reject proxy-side 407/4xx responses instead of treating them as target responses.
+        request.once('proxyConnect', (connect: any) => {
+          if (connect?.statusCode !== 200) {
+            fail(
+              connect?.statusCode === 407 ? 'PROXY_AUTH_FAILED' : 'PROXY_CONNECT_REJECTED',
+              'TrueIP proxy rejected the HTTPS tunnel connection.',
+            );
+          }
+        });
+        request.once('timeout', () => {
+          fail('PROBE_TIMEOUT', 'The TrueIP proxy probe exceeded its time limit.');
+        });
+        request.once('error', () => {
+          fail('PROXY_OR_TRANSPORT_ERROR', 'The TrueIP proxy connection or HTTPS request failed.');
         });
       });
+
+    let stage: VerificationStage = 'exit_ip';
     try {
-      // This request originates from the NexTrade backend, through the saved TrueIP proxy.
-      const echo = await probe('https://ifconfig.co/json');
+      const echo = await probe('https://ifconfig.co/json', stage, timeoutForProbe(stage));
       if (echo.status < 200 || echo.status >= 300) {
-        throw new Error(`Exit-IP service returned HTTP ${echo.status}.`);
+        throw verificationError(stage, 'EXIT_IP_HTTP_ERROR', 'The exit-IP service returned an unsuccessful HTTP response.');
       }
-      const observedIp = String(JSON.parse(echo.body)?.ip ?? '').trim();
-      if (isIP(observedIp) !== 6) throw new Error('TrueIP proxy did not return a valid IPv6 exit address.');
+
+      let observedIp = '';
+      try {
+        observedIp = String(JSON.parse(echo.body)?.ip ?? '').trim();
+      } catch {
+        throw verificationError(stage, 'INVALID_EXIT_IP_RESPONSE', 'The exit-IP service returned an invalid response.');
+      }
+      if (isIP(observedIp) !== 6) {
+        throw verificationError(stage, 'INVALID_EXIT_IPV6', 'The TrueIP proxy did not return a valid IPv6 exit address.');
+      }
       if (normalizeIpv6Address(observedIp) !== normalizeIpv6Address(server.publicIpv6)) {
-        throw new Error(`Proxy exit IPv6 ${observedIp} does not match registered IPv6 ${server.publicIpv6}.`);
+        throw verificationError(stage, 'IPV6_MISMATCH', 'The observed proxy exit IPv6 does not match the registered IPv6 address.');
       }
-      // An HTTP response (including an auth/route response such as 401/403/404)
-      // proves transport reachability only; it does not prove broker authentication.
-      const api = await probe(`${endpoint}/`);
+
+      stage = 'angel_one_transport';
+      const api = await probe(endpoint + '/', stage, timeoutForProbe(stage));
+      // A genuine destination HTTP response (including 401/403/404) proves transport only.
+      // Proxy CONNECT failures have already been rejected by the proxyConnect event.
       if (!api.status || api.status >= 500) {
-        throw new Error(`Angel One v2 endpoint returned HTTP ${api.status}.`);
+        throw verificationError(stage, 'ANGEL_ONE_TRANSPORT_FAILED', 'The Angel One v2 endpoint did not return a usable HTTP response.');
       }
+
+      if (Date.now() > deadline) {
+        throw verificationError(stage, 'VERIFICATION_DEADLINE_EXCEEDED', 'The verification deadline was exceeded.');
+      }
+
       const verifiedAt = new Date();
       await this.prisma.staticIpServers.update({
-        where: { id },
+        where: { id, tenantId },
         data: { ipVerifiedAt: verifiedAt, status: 'IP_VERIFIED', gatewayStatus: 'READY', routeStatus: 'READY' },
       });
       return {
@@ -299,21 +393,52 @@ export class StaticIpService {
         message: 'The NexTrade backend reached the internet through the configured TrueIP proxy, and its observed IPv6 matched the registered address. Angel One v2 transport is reachable; broker authentication is not tested.',
       };
     } catch (error: any) {
-      await this.prisma.staticIpServers.update({
-        where: { id },
-        data: { ipVerifiedAt: null, gatewayStatus: 'NOT_CONFIGURED', routeStatus: 'NOT_CONFIGURED', status: 'PROVISIONED' },
-      });
-      const reason = String(error?.message ?? 'Unknown proxy verification failure').slice(0, 300);
+      const failureStage: VerificationStage =
+        error?.verificationStage === 'angel_one_transport' ? 'angel_one_transport' : stage;
+      const allowedCodes = new Set([
+        'VERIFICATION_DEADLINE_EXCEEDED',
+        'PROBE_TIMEOUT',
+        'PROXY_AUTH_FAILED',
+        'PROXY_CONNECT_REJECTED',
+        'PROXY_OR_TRANSPORT_ERROR',
+        'RESPONSE_TOO_LARGE',
+        'RESPONSE_ABORTED',
+        'RESPONSE_ERROR',
+        'EXIT_IP_HTTP_ERROR',
+        'INVALID_EXIT_IP_RESPONSE',
+        'INVALID_EXIT_IPV6',
+        'IPV6_MISMATCH',
+        'ANGEL_ONE_TRANSPORT_FAILED',
+      ]);
+      const failureCode = allowedCodes.has(error?.verificationCode)
+        ? error.verificationCode
+        : 'VERIFICATION_FAILED';
+
+      // A cleanup failure must not replace the original verification failure.
+      try {
+        await this.prisma.staticIpServers.update({
+          where: { id, tenantId },
+          data: {
+            ipVerifiedAt: null,
+            gatewayStatus: 'NOT_CONFIGURED',
+            routeStatus: 'NOT_CONFIGURED',
+            status: 'PROVISIONED',
+          },
+        });
+      } catch {
+        this.logger.error('Could not reset the TrueIP verification state after a failed verification.');
+      }
+
       throw new ServiceUnavailableException({
         verified: false,
         status: 'FAILED',
         message: 'TrueIP verification failed from the NexTrade backend.',
-        reason,
+        stage: failureStage,
+        errorCode: failureCode,
         endpoint,
       });
     }
   }
-
   async createPurchaseRequest(
     tenantId: string,
     userId: string,

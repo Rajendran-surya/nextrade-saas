@@ -58,7 +58,22 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
     final body = e.response?.data;
     if (body is Map) {
       final nested = body['error'];
-      if (nested is Map && nested['message'] != null) return nested['message'].toString();
+      if (nested is Map) {
+        final message = nested['message']?.toString();
+        final details = nested['details'];
+        if (details is Map) {
+          final stage = details['stage']?.toString();
+          final code = details['errorCode']?.toString();
+          final diagnostics = [
+            if (stage != null && stage.isNotEmpty) 'Stage: $stage',
+            if (code != null && code.isNotEmpty) 'Code: $code',
+          ].join(' · ');
+          if (message != null && message.isNotEmpty) {
+            return diagnostics.isEmpty ? message : '$message ($diagnostics)';
+          }
+        }
+        if (message != null && message.isNotEmpty) return message;
+      }
       if (body['message'] != null) return body['message'].toString();
     }
     return e.message ?? 'Request failed.';
