@@ -97,44 +97,59 @@ export class StaticIpService {
     proxyPort?: number; proxyUsername?: string; proxyPassword?: string;
   }) {
     const provider = String(input?.provider ?? '').trim().slice(0, 80);
-    const publicIp = String(input?.publicIp ?? input?.publicIpv6 ?? input?.publicIpv4 ?? '').trim();
-    const detectedFamily = isIP(publicIp) === 6 ? 'IPV6' : isIP(publicIp) === 4 ? 'IPV4' : '';
-    const ipFamily = String(input?.ipFamily ?? detectedFamily).toUpperCase();
+    const publicIpv4 = String(input?.publicIpv4 ?? (input?.ipFamily === 'IPV4' ? input?.publicIp : '') ?? '').trim();
+    const publicIpv6 = String(input?.publicIpv6 ?? (input?.ipFamily === 'IPV6' ? input?.publicIp : '') ?? '').trim();
+    const ipFamily = String(input?.ipFamily ?? (publicIpv4 && publicIpv6 ? 'BOTH' : publicIpv6 ? 'IPV6' : 'IPV4')).toUpperCase();
     if (!provider) throw new BadRequestException('Enter the static IP provider name.');
-    if (!detectedFamily || ipFamily !== detectedFamily) throw new BadRequestException('Enter a valid public IPv4 or IPv6 address matching the selected IP family.');
-    if (ipFamily === 'IPV4') {
-      const octets = publicIp.split('.').map(Number);
+    if (!['IPV4', 'IPV6', 'BOTH'].includes(ipFamily)) throw new BadRequestException('Select IPv4, IPv6 or Both.');
+    if ((ipFamily === 'IPV4' || ipFamily === 'BOTH') && isIP(publicIpv4) !== 4) {
+      throw new BadRequestException('Enter a valid public IPv4 address.');
+    }
+    if ((ipFamily === 'IPV6' || ipFamily === 'BOTH') && isIP(publicIpv6) !== 6) {
+      throw new BadRequestException('Enter a valid public IPv6 address.');
+    }
+    if (ipFamily === 'IPV4' && publicIpv6 || ipFamily === 'IPV6' && publicIpv4) {
+      throw new BadRequestException('The entered IP addresses do not match the selected IP version.');
+    }
+    if (publicIpv4) {
+      const octets = publicIpv4.split('.').map(Number);
       if (octets[0] === 10 || octets[0] === 127 || octets[0] === 0 || (octets[0] === 169 && octets[1] === 254) ||
           (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) || (octets[0] === 192 && octets[1] === 168) || octets[0] >= 224) {
         throw new BadRequestException('Enter a public IPv4 address, not a private or reserved address.');
       }
-    } else if (['::', '::1'].includes(publicIp.toLowerCase()) || /^(fc|fd|fe80:|ff)/i.test(publicIp)) {
+    }
+    if (publicIpv6 && (['::', '::1'].includes(publicIpv6.toLowerCase()) || /^(fc|fd|fe80:|ff)/i.test(publicIpv6))) {
       throw new BadRequestException('Enter a globally routable public IPv6 address.');
     }
-    const proxyProtocol=String(input?.proxyProtocol ?? 'http').toLowerCase();
-    const proxyHost=String(input?.proxyHost ?? '').trim();
-    const proxyPort=Number(input?.proxyPort ?? 0);
-    const proxyUsername=String(input?.proxyUsername ?? '').trim();
-    const proxyPassword=String(input?.proxyPassword ?? '');
-    if (!['http','https'].includes(proxyProtocol) || !proxyHost || !Number.isInteger(proxyPort) || proxyPort<1 || proxyPort>65535 || !proxyUsername || !proxyPassword) {
-      throw new BadRequestException('Enter the TrueIP proxy host, port, username and password. These are required to verify the real egress IP.');
+    const proxyProtocol = String(input?.proxyProtocol ?? 'http').toLowerCase();
+    const proxyHost = String(input?.proxyHost ?? '').trim();
+    const proxyPort = Number(input?.proxyPort ?? 0);
+    const proxyUsername = String(input?.proxyUsername ?? '').trim();
+    const proxyPassword = String(input?.proxyPassword ?? '');
+    if (ipFamily !== 'IPV4' && (!['http', 'https'].includes(proxyProtocol) || !proxyHost || !Number.isInteger(proxyPort) || proxyPort < 1 || proxyPort > 65535 || !proxyUsername || !proxyPassword)) {
+      throw new BadRequestException('Enter the TrueIP proxy host, port, username and password for IPv6 routing.');
     }
     try {
       return await this.prisma.staticIpServers.create({
         data: {
-          tenantId, provider, planCode:'EXTERNAL', planName:`Externally purchased static ${ipFamily}`,
-          monthlyPrice:'0.00', currency:'INR', status:'PROVISIONED',
-          publicIpv4:ipFamily==='IPV4'?publicIp:null, publicIpv6:ipFamily==='IPV6'?publicIp:null,
-          ipFamily, proxyProtocol, proxyPort,
-          proxyHostEncrypted:encryptProxyValue(proxyHost), proxyUsernameEncrypted:encryptProxyValue(proxyUsername),
-          proxyPasswordEncrypted:encryptProxyValue(proxyPassword),
-          externalOrderRef:String(input.serviceReference??'').trim().slice(0,120)||null,
-          paymentStatus:'NOT_APPLICABLE', gatewayStatus:'NOT_CONFIGURED', routeStatus:'NOT_CONFIGURED',
-          notes:String(input.notes??'').trim().slice(0,1000)||'External static IP registered. Verify TrueIP proxy egress and Angel One API endpoint before broker use.',
+          tenantId, provider, planCode: 'EXTERNAL', planName: `Externally purchased static ${ipFamily}`,
+          monthlyPrice: '0.00', currency: 'INR', status: 'PROVISIONED',
+          publicIpv4: publicIpv4 || null, publicIpv6: publicIpv6 || null,
+          ipFamily, proxyProtocol: ipFamily === 'IPV4' ? null : proxyProtocol,
+          proxyPort: ipFamily === 'IPV4' ? null : proxyPort,
+          proxyHostEncrypted: ipFamily === 'IPV4' ? null : encryptProxyValue(proxyHost),
+          proxyUsernameEncrypted: ipFamily === 'IPV4' ? null : encryptProxyValue(proxyUsername),
+          proxyPasswordEncrypted: ipFamily === 'IPV4' ? null : encryptProxyValue(proxyPassword),
+          externalOrderRef: String(input.serviceReference ?? '').trim().slice(0, 120) || null,
+          paymentStatus: 'NOT_APPLICABLE', gatewayStatus: 'NOT_CONFIGURED', routeStatus: 'NOT_CONFIGURED',
+          notes: String(input.notes ?? '').trim().slice(0, 1000) || 'External static IP registered. Verify the actual egress route before broker use.',
         },
-        select:{id:true,provider:true,planName:true,status:true,publicIpv4:true,publicIpv6:true,ipFamily:true,proxyPort:true,proxyProtocol:true,externalOrderRef:true,gatewayStatus:true,routeStatus:true,createdAt:true},
+        select: { id: true, provider: true, planName: true, status: true, publicIpv4: true, publicIpv6: true, ipFamily: true, proxyPort: true, proxyProtocol: true, externalOrderRef: true, gatewayStatus: true, routeStatus: true, createdAt: true },
       });
-    } catch(error:any) { if(error?.code==='P2002') throw new ConflictException('This public IP address is already registered.'); throw error; }
+    } catch (error: any) {
+      if (error?.code === 'P2002') throw new ConflictException('This public IP address is already registered.');
+      throw error;
+    }
   }
 
   async verifyExternalIp(id:string,tenantId:string) {
@@ -145,7 +160,8 @@ export class StaticIpService {
     if(!account) throw new NotFoundException('Assigned broker account not found.');
     if(account.broker.code!=='ANGELONE') throw new ConflictException('TrueIP IPv6 verification is currently enabled only for Angel One.');
     if(!server.proxyHostEncrypted||!server.proxyUsernameEncrypted||!server.proxyPasswordEncrypted||!server.proxyPort) throw new ConflictException('TrueIP proxy details are missing.');
-    const expectedIp=server.ipFamily==='IPV6'?server.publicIpv6:server.publicIpv4;
+    const expectedIp = server.ipFamily === 'IPV4' ? server.publicIpv4 : server.publicIpv6;
+    if (server.ipFamily === 'BOTH' && !server.publicIpv4) throw new ConflictException('The IPv4 address is missing from this dual-stack registration.');
     if(!expectedIp) throw new ConflictException('Registered public IP is missing.');
     const host=decryptProxyValue(server.proxyHostEncrypted), user=decryptProxyValue(server.proxyUsernameEncrypted), pass=decryptProxyValue(server.proxyPasswordEncrypted);
     const proxyUrl=`${server.proxyProtocol??'http'}://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@${host}:${server.proxyPort}`;
@@ -163,7 +179,7 @@ export class StaticIpService {
       const echo=await probe('https://ifconfig.co/json');
       if(echo.status<200||echo.status>=300) throw new Error(`Exit-IP service returned HTTP ${echo.status}.`);
       const observedIp=String(JSON.parse(echo.body)?.ip??'').trim();
-      if(isIP(observedIp)!==(server.ipFamily==='IPV6'?6:4)) throw new Error('TrueIP proxy returned the wrong IP address family.');
+      if(isIP(observedIp)!==((server.ipFamily === 'IPV6' || server.ipFamily === 'BOTH') ? 6 : 4)) throw new Error('TrueIP proxy returned the wrong IP address family.');
       if(observedIp.toLowerCase()!==expectedIp.toLowerCase()) throw new Error(`Proxy exit IP ${observedIp} does not match registered IP ${expectedIp}.`);
       const api=await probe('https://apiconnect-v2.angelone.in/');
       if(!api.status||api.status>=500) throw new Error(`Angel One v2 endpoint returned HTTP ${api.status}.`);
@@ -419,12 +435,12 @@ export class StaticIpService {
     const server = await this.findServer(id, tenantId);
     const isExternalProvider = server.provider !== 'E2E_NETWORKS';
     if (isExternalProvider) {
-      const publicIp=server.ipFamily==='IPV6'?server.publicIpv6:server.publicIpv4;
+      const publicIp = server.ipFamily === 'IPV4' ? server.publicIpv4 : server.publicIpv6;
       if(!publicIp||!['PROVISIONED','IP_VERIFIED','ASSIGNED'].includes(server.status)) throw new ConflictException('Register a valid external public IP before assigning it.');
       const target=await this.prisma.brokerAccounts.findFirst({where:{id:brokerAccountId,tenantId,deletedAt:null},include:{broker:true}});
       if(!target) throw new NotFoundException('Broker account not found in this tenant.');
-      if(server.ipFamily==='IPV6'&&target.broker.code!=='ANGELONE') throw new ConflictException('IPv6 assignment is currently supported only for Angel One.');
-      if(server.ipFamily==='IPV6'&&(!server.ipVerifiedAt||server.gatewayStatus!=='READY'||server.routeStatus!=='READY')) throw new ConflictException('Verify the TrueIP proxy exit and Angel One v2 endpoint before assigning this IPv6.');
+      if((server.ipFamily === 'IPV6' || server.ipFamily === 'BOTH')&&target.broker.code!=='ANGELONE') throw new ConflictException('IPv6 assignment is currently supported only for Angel One.');
+      if((server.ipFamily === 'IPV6' || server.ipFamily === 'BOTH')&&(!server.ipVerifiedAt||server.gatewayStatus!=='READY'||server.routeStatus!=='READY')) throw new ConflictException('Verify the TrueIP proxy exit and Angel One v2 endpoint before assigning this IPv6.');
     } else {
       if (!server.publicIpv4 || !server.ipVerifiedAt || server.status !== 'IP_VERIFIED') {
         throw new ConflictException('Verify the server public IPv4 before assigning it.');
