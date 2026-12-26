@@ -436,6 +436,63 @@ export class ExecutionsService {
       brokerResponse: ack.raw ?? null, brokerConfirmed: false, orderBookVerified: false };
   }
 
+  private async getCommunityOrderBatch(groupId: string, brokerAccountId: string, brokerOrderId: string, tenantId: string) {
+    const group: any = await this.prisma.tradingGroups.findFirst({
+      where: { id: groupId, tenantId, deletedAt: null },
+      include: { groupAccounts: { where: { isEnabled: true, isMaster: false } } },
+    });
+    if (!group) throw new NotFoundException('Trade community not found');
+    const anchor: any = await this.prisma.orders.findFirst({
+      where: { tenantId, brokerAccountId, brokerOrderId },
+      include: { job: { include: { signal: true } }, brokerAccount: { include: { broker: true } } },
+    });
+    if (!anchor?.job?.signal || anchor.job.groupId !== groupId || anchor.job.isMaster) {
+      throw new BadRequestException('This order is not part of a child-account community execution batch');
+    }
+    const childIds = group.groupAccounts.map((link: any) => link.brokerAccountId);
+    const jobs = await this.prisma.signalExecutionJobs.findMany({
+      where: { tenantId, groupId, signalId: anchor.job.signalId, isMaster: false, brokerAccountId: { in: childIds } },
+      select: { id: true },
+    });
+    const jobIds = jobs.map((job: any) => job.id);
+    if (!jobIds.length) throw new BadRequestException('No child-account executions were found for this community order');
+    const orders: any[] = await this.prisma.orders.findMany({
+      where: { tenantId, jobId: { in: jobIds }, brokerAccountId: { in: childIds }, brokerOrderId: { not: null } },
+      include: { brokerAccount: { include: { broker: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!orders.some((order) => order.brokerAccountId === brokerAccountId && order.brokerOrderId === brokerOrderId)) {
+      throw new BadRequestException('Selected order is not included in the verified community execution batch');
+    }
+    return orders;
+  }
+
+  async modifyCommunityBrokerOrders(groupId: string, brokerAccountId: string, brokerOrderId: string, changes: any, tenantId: string) {
+    const targets = await this.getCommunityOrderBatch(groupId, brokerAccountId, brokerOrderId, tenantId);
+    const results = await Promise.all(targets.map(async (order) => {
+      try {
+        const result = await this.modifyLiveBrokerOrder(order.brokerAccountId, order.brokerOrderId, changes, tenantId);
+        return { accountId: order.brokerAccountId, accountName: order.brokerAccount?.accountName, brokerOrderId: order.brokerOrderId, success: true, ...result };
+      } catch (error: any) {
+        return { accountId: order.brokerAccountId, accountName: order.brokerAccount?.accountName, brokerOrderId: order.brokerOrderId, success: false, message: error?.message ?? 'Broker modify failed' };
+      }
+    }));
+    return { groupId, action: 'MODIFY', total: results.length, succeeded: results.filter((r) => r.success).length, failed: results.filter((r) => !r.success).length, results };
+  }
+
+  async cancelCommunityBrokerOrders(groupId: string, brokerAccountId: string, brokerOrderId: string, tenantId: string) {
+    const targets = await this.getCommunityOrderBatch(groupId, brokerAccountId, brokerOrderId, tenantId);
+    const results = await Promise.all(targets.map(async (order) => {
+      try {
+        const result = await this.cancelLiveBrokerOrder(order.brokerAccountId, order.brokerOrderId, tenantId);
+        return { accountId: order.brokerAccountId, accountName: order.brokerAccount?.accountName, brokerOrderId: order.brokerOrderId, success: true, ...result };
+      } catch (error: any) {
+        return { accountId: order.brokerAccountId, accountName: order.brokerAccount?.accountName, brokerOrderId: order.brokerOrderId, success: false, message: error?.message ?? 'Broker cancel failed' };
+      }
+    }));
+    return { groupId, action: 'CANCEL', total: results.length, succeeded: results.filter((r) => r.success).length, failed: results.filter((r) => !r.success).length, results };
+  }
+
   async exitBrokerPosition(input: any, tenantId: string, userId: string) {
     const brokerAccountId = String(input.brokerAccountId ?? '');
     const symbol = String(input.symbol ?? '').trim().toUpperCase();
