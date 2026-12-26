@@ -444,14 +444,21 @@ export class ExecutionsService {
     if (!group) throw new NotFoundException('Trade community not found');
     const anchor: any = await this.prisma.orders.findFirst({
       where: { tenantId, brokerAccountId, brokerOrderId },
-      include: { job: { include: { signal: true } }, brokerAccount: { include: { broker: true } } },
+      include: { job: true, brokerAccount: { include: { broker: true } } },
     });
-    if (!anchor?.job?.signal || anchor.job.groupId !== groupId || anchor.job.isMaster) {
+    const childIds = group.groupAccounts.map((link: any) => link.brokerAccountId);
+    const anchorKey = String(anchor?.job?.idempotencyKey ?? '');
+    const accountSuffix = `:${brokerAccountId}`;
+    if (!anchor?.job || anchor.job.groupId !== groupId || anchor.job.brokerAccountId !== brokerAccountId ||
+        !childIds.includes(brokerAccountId) || !anchorKey.endsWith(accountSuffix)) {
       throw new BadRequestException('This order is not part of a child-account community execution batch');
     }
-    const childIds = group.groupAccounts.map((link: any) => link.brokerAccountId);
+    // placeLiveGroupOrder creates one execution job per child using the same
+    // request key plus the account ID. This exact key links sibling orders
+    // without guessing by symbol, price, quantity or timestamp.
+    const batchPrefix = anchorKey.slice(0, -accountSuffix.length);
     const jobs = await this.prisma.signalExecutionJobs.findMany({
-      where: { tenantId, groupId, signalId: anchor.job.signalId, isMaster: false, brokerAccountId: { in: childIds } },
+      where: { tenantId, groupId, idempotencyKey: { startsWith: `${batchPrefix}:` }, isMaster: false, brokerAccountId: { in: childIds } },
       select: { id: true },
     });
     const jobIds = jobs.map((job: any) => job.id);
