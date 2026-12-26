@@ -39,6 +39,30 @@ function omitProxyCredentials<T extends {
   return safeServer;
 }
 
+function normalizeIpv6Address(value: string): string {
+  const input = value.trim().toLowerCase();
+  if (isIP(input) !== 6) throw new BadRequestException('Invalid IPv6 address.');
+  const halves = input.split('::');
+  if (halves.length > 2) throw new BadRequestException('Invalid IPv6 address.');
+  const parseSide = (side: string) => side ? side.split(':').flatMap((part) => {
+    if (part.includes('.')) {
+      const octets = part.split('.').map(Number);
+      if (octets.length !== 4 || octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) {
+        throw new BadRequestException('Invalid IPv6 address.');
+      }
+      return [((octets[0] << 8) | octets[1]).toString(16), ((octets[2] << 8) | octets[3]).toString(16)];
+    }
+    return [part];
+  }) : [];
+  const left = parseSide(halves[0]);
+  const right = halves.length === 2 ? parseSide(halves[1]) : [];
+  const missing = 8 - left.length - right.length;
+  if ((halves.length === 1 && missing !== 0) || (halves.length === 2 && missing < 1)) {
+    throw new BadRequestException('Invalid IPv6 address.');
+  }
+  return [...left, ...Array(missing).fill('0'), ...right].map((part) => part.padStart(4, '0')).join(':');
+}
+
 function createProxyUrl(protocol: string, host: string, port: number, username: string, password: string) {
   const proxyHost = isIP(host) === 6 ? `[${host}]` : host;
   return `${protocol}://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${proxyHost}:${port}`;
@@ -247,7 +271,7 @@ export class StaticIpService {
       }
       const observedIp = String(JSON.parse(echo.body)?.ip ?? '').trim();
       if (isIP(observedIp) !== 6) throw new Error('TrueIP proxy did not return a valid IPv6 exit address.');
-      if (observedIp.toLowerCase() !== server.publicIpv6.toLowerCase()) {
+      if (normalizeIpv6Address(observedIp) !== normalizeIpv6Address(server.publicIpv6)) {
         throw new Error(`Proxy exit IPv6 ${observedIp} does not match registered IPv6 ${server.publicIpv6}.`);
       }
       // An HTTP response (including an auth/route response such as 401/403/404)
