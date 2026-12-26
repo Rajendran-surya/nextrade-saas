@@ -76,10 +76,11 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
     final ipv4 = TextEditingController();
     final ipv6 = TextEditingController();
     final proxyHost = TextEditingController();
-    final proxyPort = TextEditingController(text: '8080');
+    final proxyPort = TextEditingController(text: '11603');
     final proxyUsername = TextEditingController();
     final proxyPassword = TextEditingController();
     String ipFamily = 'IPV4';
+    String proxyProtocol = 'http';
     final reference = TextEditingController();
     final notes = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -122,18 +123,30 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
                       ? 'Enter a valid public IPv6 address' : null,
                 ),
               ],
+              if (ipFamily != 'IPV4') ...[
+                const SizedBox(height: 16),
+                const Align(alignment: Alignment.centerLeft, child: Text('Proxy connection details', style: TextStyle(fontWeight: FontWeight.w700))),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: proxyProtocol,
+                  decoration: const InputDecoration(labelText: 'Proxy protocol'),
+                  items: const [
+                    DropdownMenuItem(value: 'http', child: Text('HTTP')),
+                    DropdownMenuItem(value: 'https', child: Text('HTTPS')),
+                  ],
+                  onChanged: (value) => setFormState(() => proxyProtocol = value ?? 'http'),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(controller: proxyHost, decoration: const InputDecoration(labelText: 'Proxy host', hintText: 'e.g. ipv6-mumbai.trueip.in'), validator: (v) => ipFamily != 'IPV4' && (v == null || v.trim().isEmpty) ? 'Proxy host is required' : null),
+                const SizedBox(height: 10),
+                TextFormField(controller: proxyPort, decoration: const InputDecoration(labelText: 'Proxy port'), keyboardType: TextInputType.number, validator: (v) => ipFamily != 'IPV4' && (v == null || int.tryParse(v) == null || int.parse(v!) < 1 || int.parse(v) > 65535) ? 'Enter a valid proxy port' : null),
+                const SizedBox(height: 10),
+                TextFormField(controller: proxyUsername, decoration: const InputDecoration(labelText: 'Proxy username'), validator: (v) => ipFamily != 'IPV4' && (v == null || v.trim().isEmpty) ? 'Proxy username is required' : null),
+                const SizedBox(height: 10),
+                TextFormField(controller: proxyPassword, decoration: const InputDecoration(labelText: 'Proxy password'), obscureText: true, validator: (v) => ipFamily != 'IPV4' && (v == null || v.isEmpty) ? 'Proxy password is required' : null),
+              ],
             ])),
             const SizedBox(height: 10),
-            if (ipFamily != 'IPV4') ...[
-              TextFormField(controller:proxyHost,decoration:const InputDecoration(labelText:'TrueIP proxy host'),validator:(v)=>v==null||v.trim().isEmpty?'Proxy host is required':null),
-              const SizedBox(height: 10),
-              TextFormField(controller:proxyPort,decoration:const InputDecoration(labelText:'Proxy port'),keyboardType:TextInputType.number,validator:(v)=>v==null||int.tryParse(v)==null||int.parse(v!)<1||int.parse(v)>65535?'Enter a valid proxy port':null),
-              const SizedBox(height: 10),
-              TextFormField(controller:proxyUsername,decoration:const InputDecoration(labelText:'Proxy username'),validator:(v)=>v==null||v.trim().isEmpty?'Proxy username is required':null),
-              const SizedBox(height: 10),
-              TextFormField(controller:proxyPassword,decoration:const InputDecoration(labelText:'Proxy password'),obscureText:true,validator:(v)=>v==null||v.isEmpty?'Proxy password is required':null),
-              const SizedBox(height: 10),
-            ],
             TextFormField(controller: reference, decoration: const InputDecoration(labelText: 'Provider service / order reference')),
             const SizedBox(height: 10),
             TextFormField(controller: notes, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Notes', hintText: 'Optional provider details')),
@@ -154,7 +167,12 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
           'provider': provider.text.trim(),
           'publicIpv4': ipv4.text.trim().isEmpty ? null : ipv4.text.trim(),
           'publicIpv6': ipv6.text.trim().isEmpty ? null : ipv6.text.trim(),
-          'ipFamily': ipFamily,'proxyProtocol':'http','proxyHost':proxyHost.text.trim(),'proxyPort':int.parse(proxyPort.text.trim()),'proxyUsername':proxyUsername.text.trim(),'proxyPassword':proxyPassword.text,
+          'ipFamily': ipFamily,
+          'proxyProtocol': proxyProtocol,
+          'proxyHost': ipFamily == 'IPV4' ? null : proxyHost.text.trim(),
+          'proxyPort': ipFamily == 'IPV4' ? null : int.parse(proxyPort.text.trim()),
+          'proxyUsername': ipFamily == 'IPV4' ? null : proxyUsername.text.trim(),
+          'proxyPassword': ipFamily == 'IPV4' ? null : proxyPassword.text,
           'serviceReference': reference.text.trim(),
           'notes': notes.text.trim(),
         });
