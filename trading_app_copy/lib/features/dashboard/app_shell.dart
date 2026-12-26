@@ -645,7 +645,7 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
           : q.contains('overview') || _lastTopic == null ? 'overview' : _lastTopic!;
       if (area == 'terminal') {
         _lastTopic = 'terminal';
-        return {'text':'Let’s isolate the terminal issue. First check whether the group selector loads. If it says no groups, open Trade Communities and create or select one. If the page opens but a panel is blank, tell me which one: Watchlist, Chart or Group Activity. Please include the exact error text, but never share broker secrets.','action':'TradeStation'};
+        return {'text':'Let’s isolate the terminal issue. First check whether the community selector loads. If it says no groups, open Trade Communities and create or select one. If the page opens but a panel is blank, tell me which one: Watchlist, Chart or Group Activity. Please include the exact error text, but never share broker secrets.','action':'TradeStation'};
       }
       return {'text':'I can help diagnose that layout or screen error. Tell me the page name and the exact text shown (for example, “right overflowed by 12 pixels”). Also tell me whether it happens only after changing font size or layout density.','action':area == 'overview' ? 'Overview' : null};
     }
@@ -663,11 +663,11 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
     }
     if (q.contains('terminal') || q.contains('chart') || q.contains('watchlist panel')) {
       _lastTopic = 'terminal';
-      return {'text':'The TradeStation has three work areas: Watchlist on the left, the selected instrument chart in the centre, and Group Activity on the right. First choose a trading group, then select a symbol. If the workspace looks blank, refresh the group list and confirm that your broker account is connected for today.','action':'TradeStation'};
+      return {'text':'The TradeStation has three work areas: Watchlist on the left, the selected instrument chart in the centre, and Group Activity on the right. First choose a trade community, then select a symbol. If the workspace looks blank, refresh the community list and confirm that your broker account is connected for today.','action':'TradeStation'};
     }
     if (q.contains('group')) {
       _lastTopic = 'groups';
-      return {'text':'To set up a group: 1) Open Trade Communities. 2) Create a group with a clear name. 3) Choose the master broker account. 4) Add child broker accounts and save. Then open the TradeStation and use the group selector to switch between workspaces. A group does not log in to brokers automatically; each account must complete its broker login.','action':'Trade Communities'};
+      return {'text':'To set up a group: 1) Open Trade Communities. 2) Create a trade community with a clear name. 3) Choose the master broker account. 4) Add child broker accounts and save. Then open the TradeStation and use the community selector to switch between workspaces. A group does not log in to brokers automatically; each account must complete its broker login.','action':'Trade Communities'};
     }
     if (q.contains('broker') || q.contains('login') || q.contains('totp') || q.contains('angel')) {
       _lastTopic = 'broker';
@@ -696,14 +696,14 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
     if (q.contains('how') || q.contains('it') || q.contains('this') || q.contains('that') || q.contains('still') || q.contains('same issue')) {
       if (_lastTopic == 'broker') return {'text':'For broker login, open Broker connections, select the account, and follow the displayed login steps. What exact message or error do you see after submitting the login?','action':'Broker connections'};
       if (_lastTopic == 'orders') return {'text':'For an order issue, open Group Activity and check the broker response and order ID. Are you trying to place, modify, cancel or exit a position?','action':'TradeStation'};
-      if (_lastTopic == 'groups') return {'text':'For group setup, open Trade Communities and check the master account and child account assignments. Which step is failing: create, add child, or select group?','action':'Trade Communities'};
+      if (_lastTopic == 'groups') return {'text':'For community setup, open Trade Communities and check the master account and child account assignments. Which step is failing: create, add child, or select community?','action':'Trade Communities'};
       if (_lastTopic == 'terminal') return {'text':'For a terminal issue, check that a group is selected and that at least one broker account is logged in today. Which panel is not loading: Watchlist, Chart or Group Activity?','action':'TradeStation'};
       if (_lastTopic == 'market') return {'text':'Is the market-data connection showing CONNECTING, RECONNECTING or UNAVAILABLE? Share that status and the non-sensitive error text so I can narrow it down.','action':'TradeStation'};
       if (_lastTopic == 'ip') return {'text':'Which stage is stuck: payment verification, server creation, static-IP reservation, or routing verification?','action':'Server & Static IP'};
       if (_lastTopic == 'settings') return {'text':'Which setting is not applying: app name/logo, WhatsApp number, font family, font size or layout density?','action':'Settings'};
     }
     if (q.contains('help') || q.contains('what can')) {
-      return {'text':'I can guide you through trading groups, broker login, terminal/watchlists, orders, positions, static IP, and application settings. Describe the task or paste the non-sensitive error message and I’ll suggest the next step.','action':null};
+      return {'text':'I can guide you through Trade Communities, broker login, terminal/watchlists, orders, positions, static IP, and application settings. Describe the task or paste the non-sensitive error message and I’ll suggest the next step.','action':null};
     }
     return {'text':'I want to make sure I understand. Are you asking about a screen that will not open, a task you want to complete, or an error message? Include the screen name and the exact non-sensitive message, and I’ll guide you one step at a time.','action':null};
   }
