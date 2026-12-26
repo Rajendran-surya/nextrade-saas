@@ -219,7 +219,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   Future<void> _openSymbolOrder(Map<String, dynamic> item, String side) async {
     if (!widget.canTrade) return;
     if (widget.groupId == null || widget.groupId!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select a trading group before placing a live order')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select a trade community before placing a live order')));
       return;
     }
     final submitted = await showDialog<bool>(
