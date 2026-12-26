@@ -69,7 +69,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   final Map<String, String> _routes = {
     'Overview': '/api/v1/health',
-    'Trading groups': '/api/v1/groups',
+    'Trade Communities': '/api/v1/groups',
     'Broker connections': '/api/v1/broker-accounts',
     'Server & Static IP': '/api/v1/static-ip/servers',
     'External IP Configuration': '/api/v1/static-ip/servers',
@@ -103,7 +103,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           Expanded(child: Column(children: [
             _topbar(wide, auth.name ?? 'Trader', auth.user is Map ? auth.user['profileImageUrl']?.toString() : null),
             if (MediaQuery.sizeOf(context).width < 1180) const SizedBox(height: 42, child: IndexTicker()),
-            Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'Trading terminal' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : _active == 'Trading groups' ? const TradingGroupsPage() : (_active == 'Broker connections') ? const BrokerAccountListPage() : _active == 'Server & Static IP' ? const StaticIpPage() : _active == 'External IP Configuration' ? const ExternalIpConfigurationPage() : _active == 'Settings' ? const PlatformSettingsPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
+            Expanded(child: _active == 'Overview' ? OverviewPage(onNavigate: (item) => setState(() => _active = item)) : _active == 'TradeStation' ? TerminalPage(canTrade: auth.role != UserRole.viewer) : _active == 'Orders' ? const OrdersPage() : _active == 'Trade Communities' ? const TradingGroupsPage() : (_active == 'Broker connections') ? const BrokerAccountListPage() : _active == 'Server & Static IP' ? const StaticIpPage() : _active == 'External IP Configuration' ? const ExternalIpConfigurationPage() : _active == 'Settings' ? const PlatformSettingsPage() : CrudResourcePage(title: _active, endpoint: _routes[_active]!, isSuperAdmin: auth.role == UserRole.superAdmin, isTenantAdmin: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin, canTrade: auth.role == UserRole.superAdmin || auth.role == UserRole.saasAdmin || auth.role == UserRole.trader, canManageWatchlists: auth.role != UserRole.viewer)),
           ])),
         ]),
         Positioned(right: 20, bottom: 20, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -223,7 +223,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final groups = <String, List<String>>{
-      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'Trading terminal', 'Watchlists', 'Notifications'] : ['Overview', 'Trading terminal', 'Trading groups', 'Broker connections', if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'Server & Static IP', if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'External IP Configuration', 'Watchlists', 'Notifications'],
+      'WORKSPACE': role == UserRole.viewer ? ['Overview', 'TradeStation', 'Watchlists', 'Notifications'] : ['Overview', 'TradeStation', 'Trade Communities', 'Broker connections', if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'Server & Static IP', if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'External IP Configuration', 'Watchlists', 'Notifications'],
       'EXECUTION': role == UserRole.viewer ? ['Executions', 'Orders', 'Positions', 'P&L'] : ['Signals', 'Executions', 'Orders', 'Positions', 'P&L'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'SAAS MANAGEMENT': ['Users', 'Roles & access', 'Tenants', 'Subscriptions'],
       if (role == UserRole.superAdmin || role == UserRole.saasAdmin) 'PLATFORM': ['Settings', 'Menus & modules', 'Modules', 'Audit trail'],
@@ -276,7 +276,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final selected = _active == label;
     final colorScheme = Theme.of(context).colorScheme;
     final icon = switch (label) {
-      'Overview' => Icons.grid_view_rounded, 'Trading terminal' => Icons.candlestick_chart_rounded, 'Trading groups' => Icons.hub_rounded, 'Broker connections' => Icons.account_balance_rounded, 'Server & Static IP' => Icons.dns_rounded, 'External IP Configuration' => Icons.router_rounded,
+      'Overview' => Icons.grid_view_rounded, 'TradeStation' => Icons.candlestick_chart_rounded, 'Trade Communities' => Icons.hub_rounded, 'Broker connections' => Icons.account_balance_rounded, 'Server & Static IP' => Icons.dns_rounded, 'External IP Configuration' => Icons.router_rounded,
       'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, 'Executions' => Icons.receipt_long_rounded,
       'Orders' => Icons.shopping_bag_outlined, 'Positions' => Icons.account_balance_wallet_outlined, 'P&L' => Icons.query_stats_rounded,
       'Users' => Icons.people_alt_rounded, 'Roles & access' => Icons.admin_panel_settings_rounded, 'Tenants' => Icons.domain_rounded,
@@ -358,7 +358,7 @@ class _OverviewPageState extends State<OverviewPage> {
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
-      final paths = {'Broker connections':'/api/v1/broker-accounts','Trading groups':'/api/v1/groups','Watchlists':'/api/v1/watchlists','Signals':'/api/v1/signals','Executions':'/api/v1/executions'};
+      final paths = {'Broker connections':'/api/v1/broker-accounts','Trade Communities':'/api/v1/groups','Watchlists':'/api/v1/watchlists','Signals':'/api/v1/signals','Executions':'/api/v1/executions'};
       final errors = <String, String>{};
       final entries = await Future.wait(paths.entries.map((e) async { try { final r = await ApiClient.instance.get(e.value); return MapEntry(e.key, _listFrom(r.data).length); } on DioException catch (error) { errors[e.key] = _errorMessage(error); return MapEntry(e.key, -1); } catch (error) { errors[e.key] = error.toString(); return MapEntry(e.key, -1); } }));
       if (mounted) setState(() { _counts = Map.fromEntries(entries); _errors = errors; _loading = false; });
@@ -540,7 +540,7 @@ class _QuickAccess extends StatelessWidget {
   @override Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Wrap(spacing: 10, runSpacing: 10, children: [
-      for (final item in ['Trading terminal', 'Trading groups', 'Broker connections', 'Watchlists', 'Signals', 'Executions'])
+      for (final item in ['TradeStation', 'Trade Communities', 'Broker connections', 'Watchlists', 'Signals', 'Executions'])
         ActionChip(
           avatar: Icon(Icons.arrow_outward, size: 14, color: cs.primary),
           label: Text(item, style: TextStyle(color: cs.onSurface, fontSize: 11)),
@@ -573,7 +573,7 @@ Widget _errorCard(String message) => Builder(builder: (context) { final cs = The
 Widget _emptyCard(String title) => Builder(builder: (context) { final cs = Theme.of(context).colorScheme; return Container(padding: const EdgeInsets.all(32), decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: Theme.of(context).dividerColor)), child: Column(children: [Icon(Icons.inbox_outlined, color: Theme.of(context).hintColor, size: 30), const SizedBox(height: 10), Text('No $title found', style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w700)), const SizedBox(height: 5), Text('This view is connected to the backend. Create records through the configured API to see them here.', textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 10))])); });
 List<dynamic> _listFrom(dynamic response) { dynamic value = response; if (value is Map && value.containsKey('data')) value = value['data']; if (value is Map && value['items'] is List) value = value['items']; if (value is List) return value; if (value is Map) return [value]; return []; }
 String _errorMessage(DioException error) { final body = error.response?.data; if (body is Map) { final nested = body['error']; if (nested is Map && nested['message'] != null) return nested['message'].toString(); if (body['message'] != null) return body['message'].toString(); } return error.message ?? 'Request failed'; }
-IconData _metricIcon(String title) => switch (title) { 'Broker connections' => Icons.account_balance_rounded, 'Trading groups' => Icons.hub_rounded, 'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, _ => Icons.receipt_long_rounded };
+IconData _metricIcon(String title) => switch (title) { 'Broker connections' => Icons.account_balance_rounded, 'Trade Communities' => Icons.hub_rounded, 'Watchlists' => Icons.visibility_rounded, 'Signals' => Icons.bolt_rounded, _ => Icons.receipt_long_rounded };
 
 
 class _WhatsAppShortcut extends StatelessWidget {
@@ -645,13 +645,13 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
           : q.contains('overview') || _lastTopic == null ? 'overview' : _lastTopic!;
       if (area == 'terminal') {
         _lastTopic = 'terminal';
-        return {'text':'Let’s isolate the terminal issue. First check whether the group selector loads. If it says no groups, open Trading groups and create or select one. If the page opens but a panel is blank, tell me which one: Watchlist, Chart or Group Activity. Please include the exact error text, but never share broker secrets.','action':'Trading terminal'};
+        return {'text':'Let’s isolate the terminal issue. First check whether the group selector loads. If it says no groups, open Trade Communities and create or select one. If the page opens but a panel is blank, tell me which one: Watchlist, Chart or Group Activity. Please include the exact error text, but never share broker secrets.','action':'TradeStation'};
       }
       return {'text':'I can help diagnose that layout or screen error. Tell me the page name and the exact text shown (for example, “right overflowed by 12 pixels”). Also tell me whether it happens only after changing font size or layout density.','action':area == 'overview' ? 'Overview' : null};
     }
     if (q.contains('websocket') || q.contains('live price') || q.contains('market data') || q.contains('api connection')) {
       _lastTopic = 'market';
-      return {'text':'Live prices use the market-data connection and your broker session. Check that the backend is running, the browser is using the correct API_BASE_URL, and the broker account is authenticated for today. If only NIFTY or BANKNIFTY is missing, share the displayed connection status and the non-sensitive backend error.','action':'Trading terminal'};
+      return {'text':'Live prices use the market-data connection and your broker session. Check that the backend is running, the browser is using the correct API_BASE_URL, and the broker account is authenticated for today. If only NIFTY or BANKNIFTY is missing, share the displayed connection status and the non-sensitive backend error.','action':'TradeStation'};
     }
     if (q.contains('payment') || q.contains('purchase') || q.contains('provision')) {
       _lastTopic = 'ip';
@@ -663,11 +663,11 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
     }
     if (q.contains('terminal') || q.contains('chart') || q.contains('watchlist panel')) {
       _lastTopic = 'terminal';
-      return {'text':'The Trading terminal has three work areas: Watchlist on the left, the selected instrument chart in the centre, and Group Activity on the right. First choose a trading group, then select a symbol. If the workspace looks blank, refresh the group list and confirm that your broker account is connected for today.','action':'Trading terminal'};
+      return {'text':'The TradeStation has three work areas: Watchlist on the left, the selected instrument chart in the centre, and Group Activity on the right. First choose a trading group, then select a symbol. If the workspace looks blank, refresh the group list and confirm that your broker account is connected for today.','action':'TradeStation'};
     }
     if (q.contains('group')) {
       _lastTopic = 'groups';
-      return {'text':'To set up a group: 1) Open Trading groups. 2) Create a group with a clear name. 3) Choose the master broker account. 4) Add child broker accounts and save. Then open the Trading terminal and use the group selector to switch between workspaces. A group does not log in to brokers automatically; each account must complete its broker login.','action':'Trading groups'};
+      return {'text':'To set up a group: 1) Open Trade Communities. 2) Create a group with a clear name. 3) Choose the master broker account. 4) Add child broker accounts and save. Then open the TradeStation and use the group selector to switch between workspaces. A group does not log in to brokers automatically; each account must complete its broker login.','action':'Trade Communities'};
     }
     if (q.contains('broker') || q.contains('login') || q.contains('totp') || q.contains('angel')) {
       _lastTopic = 'broker';
@@ -675,7 +675,7 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
     }
     if (q.contains('modify') || q.contains('cancel') || q.contains('exit') || q.contains('order') || q.contains('trade')) {
       _lastTopic = 'orders';
-      return {'text':'Open Trading terminal → Group Activity. Use Modify or Cancel only on eligible open orders that NexTrade can match to the broker order ID. Exit sends an opposite-side market order for the live net position, so confirm the symbol and quantity carefully before proceeding. A broker acknowledgement means accepted by the broker, not necessarily filled.','action':'Trading terminal'};
+      return {'text':'Open TradeStation → Group Activity. Use Modify or Cancel only on eligible open orders that NexTrade can match to the broker order ID. Exit sends an opposite-side market order for the live net position, so confirm the symbol and quantity carefully before proceeding. A broker acknowledgement means accepted by the broker, not necessarily filled.','action':'TradeStation'};
     }
     if (q.contains('position') || q.contains('holding') || q.contains('p&l') || q.contains('profit') || q.contains('loss')) {
       _lastTopic = 'positions';
@@ -691,14 +691,14 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
     }
     if (q.contains('watchlist') || q.contains('symbol') || q.contains('instrument') || q.contains('nifty') || q.contains('bank nifty')) {
       _lastTopic = 'watchlist';
-      return {'text':'In the terminal Watchlist panel, search by symbol, company name or contract details. Use the plus action to add an instrument to the selected watchlist. Selecting the row loads its chart. For F&O contracts, verify the expiry, strike and lot size before placing an order.','action':'Trading terminal'};
+      return {'text':'In the terminal Watchlist panel, search by symbol, company name or contract details. Use the plus action to add an instrument to the selected watchlist. Selecting the row loads its chart. For F&O contracts, verify the expiry, strike and lot size before placing an order.','action':'TradeStation'};
     }
     if (q.contains('how') || q.contains('it') || q.contains('this') || q.contains('that') || q.contains('still') || q.contains('same issue')) {
       if (_lastTopic == 'broker') return {'text':'For broker login, open Broker connections, select the account, and follow the displayed login steps. What exact message or error do you see after submitting the login?','action':'Broker connections'};
-      if (_lastTopic == 'orders') return {'text':'For an order issue, open Group Activity and check the broker response and order ID. Are you trying to place, modify, cancel or exit a position?','action':'Trading terminal'};
-      if (_lastTopic == 'groups') return {'text':'For group setup, open Trading groups and check the master account and child account assignments. Which step is failing: create, add child, or select group?','action':'Trading groups'};
-      if (_lastTopic == 'terminal') return {'text':'For a terminal issue, check that a group is selected and that at least one broker account is logged in today. Which panel is not loading: Watchlist, Chart or Group Activity?','action':'Trading terminal'};
-      if (_lastTopic == 'market') return {'text':'Is the market-data connection showing CONNECTING, RECONNECTING or UNAVAILABLE? Share that status and the non-sensitive error text so I can narrow it down.','action':'Trading terminal'};
+      if (_lastTopic == 'orders') return {'text':'For an order issue, open Group Activity and check the broker response and order ID. Are you trying to place, modify, cancel or exit a position?','action':'TradeStation'};
+      if (_lastTopic == 'groups') return {'text':'For group setup, open Trade Communities and check the master account and child account assignments. Which step is failing: create, add child, or select group?','action':'Trade Communities'};
+      if (_lastTopic == 'terminal') return {'text':'For a terminal issue, check that a group is selected and that at least one broker account is logged in today. Which panel is not loading: Watchlist, Chart or Group Activity?','action':'TradeStation'};
+      if (_lastTopic == 'market') return {'text':'Is the market-data connection showing CONNECTING, RECONNECTING or UNAVAILABLE? Share that status and the non-sensitive error text so I can narrow it down.','action':'TradeStation'};
       if (_lastTopic == 'ip') return {'text':'Which stage is stuck: payment verification, server creation, static-IP reservation, or routing verification?','action':'Server & Static IP'};
       if (_lastTopic == 'settings') return {'text':'Which setting is not applying: app name/logo, WhatsApp number, font family, font size or layout density?','action':'Settings'};
     }
