@@ -73,12 +73,13 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
 
   Future<void> _addExternalIp() async {
     final provider = TextEditingController();
-    final ip = TextEditingController();
+    final ipv4 = TextEditingController();
+    final ipv6 = TextEditingController();
     final proxyHost = TextEditingController();
     final proxyPort = TextEditingController(text: '8080');
     final proxyUsername = TextEditingController();
     final proxyPassword = TextEditingController();
-    String ipFamily = 'IPV6';
+    String ipFamily = 'IPV4';
     final reference = TextEditingController();
     final notes = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -91,13 +92,37 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextFormField(controller: provider, decoration: const InputDecoration(labelText: 'IP provider', hintText: 'TrueIP'), validator: (v) => v == null || v.trim().isEmpty ? 'Provider is required' : null),
             const SizedBox(height: 10),
-            StatefulBuilder(builder: (context,setFormState)=>DropdownButtonFormField<String>(
-              value:ipFamily,decoration:const InputDecoration(labelText:'IP version'),
-              items:const [DropdownMenuItem(value:'IPV6',child:Text('IPv6 · Angel One v2')),DropdownMenuItem(value:'IPV4',child:Text('IPv4 · Standard API'))],
-              onChanged:(v)=>setFormState(()=>ipFamily=v??'IPV6'),
-            )),
-            const SizedBox(height: 10),
-            TextFormField(controller:ip,decoration:InputDecoration(labelText:ipFamily=='IPV6'?'Purchased public IPv6':'Purchased public IPv4'),validator:(v)=>v==null||!_validIp(v)?'Enter a valid IP address':null),
+            StatefulBuilder(builder: (context, setFormState) => Column(children: [
+              DropdownButtonFormField<String>(
+                value: ipFamily,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'IP version'),
+                items: const [
+                  DropdownMenuItem(value: 'IPV4', child: Text('IPv4 only')),
+                  DropdownMenuItem(value: 'IPV6', child: Text('IPv6 only · Angel One v2')),
+                  DropdownMenuItem(value: 'BOTH', child: Text('Both IPv4 + IPv6')),
+                ],
+                onChanged: (v) => setFormState(() => ipFamily = v ?? 'IPV4'),
+              ),
+              if (ipFamily == 'IPV4' || ipFamily == 'BOTH') ...[
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: ipv4,
+                  decoration: const InputDecoration(labelText: 'Purchased public IPv4'),
+                  validator: (v) => (ipFamily == 'IPV4' || ipFamily == 'BOTH') && (v == null || !_validIpv4(v))
+                      ? 'Enter a valid public IPv4 address' : null,
+                ),
+              ],
+              if (ipFamily == 'IPV6' || ipFamily == 'BOTH') ...[
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: ipv6,
+                  decoration: const InputDecoration(labelText: 'Purchased public IPv6'),
+                  validator: (v) => (ipFamily == 'IPV6' || ipFamily == 'BOTH') && (v == null || InternetAddress.tryParse(v.trim())?.type != InternetAddressType.IPv6)
+                      ? 'Enter a valid public IPv6 address' : null,
+                ),
+              ],
+            ])),
             const SizedBox(height: 10),
             TextFormField(controller:proxyHost,decoration:const InputDecoration(labelText:'TrueIP proxy host'),validator:(v)=>v==null||v.trim().isEmpty?'Proxy host is required':null),
             const SizedBox(height: 10),
@@ -125,7 +150,9 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
       try {
         await ApiClient.instance.post('/api/v1/static-ip/external', data: {
           'provider': provider.text.trim(),
-          'publicIp':ip.text.trim(),'ipFamily':ipFamily,'proxyProtocol':'http','proxyHost':proxyHost.text.trim(),'proxyPort':int.parse(proxyPort.text.trim()),'proxyUsername':proxyUsername.text.trim(),'proxyPassword':proxyPassword.text,
+          'publicIpv4': ipv4.text.trim().isEmpty ? null : ipv4.text.trim(),
+          'publicIpv6': ipv6.text.trim().isEmpty ? null : ipv6.text.trim(),
+          'ipFamily': ipFamily,'proxyProtocol':'http','proxyHost':proxyHost.text.trim(),'proxyPort':int.parse(proxyPort.text.trim()),'proxyUsername':proxyUsername.text.trim(),'proxyPassword':proxyPassword.text,
           'serviceReference': reference.text.trim(),
           'notes': notes.text.trim(),
         });
@@ -137,7 +164,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
         if (mounted) setState(() => _saving = false);
       }
     }
-    provider.dispose();ip.dispose();reference.dispose();notes.dispose();proxyHost.dispose();proxyPort.dispose();proxyUsername.dispose();proxyPassword.dispose();
+    provider.dispose(); ipv4.dispose(); ipv6.dispose(); reference.dispose(); notes.dispose(); proxyHost.dispose(); proxyPort.dispose(); proxyUsername.dispose(); proxyPassword.dispose();
   }
 
   Future<void> _assign(Map<String, dynamic> server) async {
@@ -283,7 +310,9 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
           _statusChip(assigned ? 'ASSIGNED' : (server['status']?.toString() ?? 'PROVISIONED')),
         ]),
         const SizedBox(height: 12),
-        SelectableText((server['ipFamily']?.toString()=='IPV6'?server['publicIpv6']:server['publicIpv4'])?.toString()??'Public IP not registered', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 17)),
+        if ((server['publicIpv4'] ?? '').toString().isNotEmpty) SelectableText('IPv4: ${server['publicIpv4']}', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 15)),
+        if ((server['publicIpv6'] ?? '').toString().isNotEmpty) SelectableText('IPv6: ${server['publicIpv6']}', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 15)),
+        if ((server['publicIpv4'] ?? '').toString().isEmpty && (server['publicIpv6'] ?? '').toString().isEmpty) const Text('Public IP not registered'),
         if ((server['externalOrderRef'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Service reference: ${server['externalOrderRef']}', style: theme.textTheme.bodySmall)),
         if (account != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Assigned account: ${account['accountName'] ?? account['clientId'] ?? account['id']} · ${(account['broker'] is Map ? account['broker']['name'] : '')}', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700))),
         const Divider(height: 24),
