@@ -262,8 +262,11 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   }
 
   Future<void> _manageWatchlists() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WatchlistListPage()));
-    if (mounted) _load(preferredWatchlistId: _watchlistId);
+    final selectedId = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const WatchlistListPage()),
+    );
+    if (!mounted) return;
+    await _load(preferredWatchlistId: selectedId ?? _watchlistId);
   }
 
   Future<void> _selectWatchlist(String? id) async {
@@ -271,7 +274,8 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     _searchController.clear();
     setState(() {
       _watchlistId = id;
-      _watchlistName = _watchlists.firstWhere((w) => w['id']?.toString() == id)['name']?.toString();
+      final match = _watchlists.where((w) => w['id']?.toString() == id);
+      _watchlistName = match.isEmpty ? null : match.first['name']?.toString();
       _symbols = [];
       _loading = true;
       _searchQuery = '';
@@ -290,7 +294,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('MARKET WATCH · BUY / SELL', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: .35)),
             const SizedBox(height: 3),
-            if (_watchlists.length > 1)
+            if (_watchlists.isNotEmpty)
               SizedBox(
                 height: 34,
                 child: DropdownButtonHideUnderline(
@@ -303,12 +307,12 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                       value: w['id'].toString(),
                       child: Text(w['name']?.toString() ?? 'Watchlist', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                     )).toList(),
-                    onChanged: _loading ? null : _selectWatchlist,
+                    onChanged: _loading || _watchlists.length < 2 ? null : _selectWatchlist,
                   ),
                 ),
               )
             else
-              Text(_watchlistName ?? 'Select a symbol to load its chart · Trade directly from each row', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              Text(_watchlistName ?? 'No watchlists available · Create one with Manage', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ])),
           IconButton(onPressed: _loading ? null : () => _load(preferredWatchlistId: _watchlistId), tooltip: 'Refresh', icon: const Icon(Icons.refresh, size: 18)),
           IconButton(onPressed: _manageWatchlists, tooltip: 'Manage watchlists', icon: const Icon(Icons.playlist_add_rounded, size: 19)),
