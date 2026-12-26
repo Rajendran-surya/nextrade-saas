@@ -267,7 +267,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('External IP Configuration', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 5),
-              Text('Register a TrueIP IPv4 or IPv6 proxy, assign it to a broker account, then verify the real exit IP.', style: theme.textTheme.bodySmall),
+              Text('Register IPv4, IPv6 or both addresses, assign them to a broker account, then verify the supported network route.', style: theme.textTheme.bodySmall),
             ])),
             IconButton(onPressed: _load, tooltip: 'Refresh', icon: const Icon(Icons.refresh)),
             const SizedBox(width: 6),
@@ -328,7 +328,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
             : 'Assign this IP to the broker account that must use it. Assignment alone does not change server egress.', style: theme.textTheme.bodySmall),
         const SizedBox(height: 12),
         Wrap(spacing:8,runSpacing:8,children:[
-          if(assigned&&server['provider']?.toString().toUpperCase()!='E2E_NETWORKS'&&server['ipVerifiedAt']==null)
+          if(assigned && server['provider']?.toString().toUpperCase() != 'E2E_NETWORKS' && server['ipFamily']?.toString() != 'IPV4' && server['ipVerifiedAt'] == null)
             OutlinedButton.icon(onPressed:_verifyingId==server['id']?null:()=>_verifyExternal(server),icon:_verifyingId==server['id']?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.verified_user,size:16),label:const Text('Verify TrueIP + Angel One v2')),
           if (!assigned)
             FilledButton.icon(onPressed: _saving ? null : () => _assign(server), icon: const Icon(Icons.link, size: 16), label: const Text('Assign to broker account'))
