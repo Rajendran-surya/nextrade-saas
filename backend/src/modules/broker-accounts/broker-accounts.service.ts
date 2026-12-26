@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException, NotImplementedException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, NotImplementedException, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import * as crypto from 'crypto';
 import { isIP } from 'node:net';
@@ -22,6 +22,42 @@ function encrypt(text: string): string {
   let encrypted = cipher.update(text, 'utf8', 'hex');
   encrypted += cipher.final('hex');
   return iv.toString('hex') + ':' + encrypted;
+}
+
+
+function generateTotp(secret: string, timestamp = Date.now()): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const normalized = String(secret ?? '').replace(/[\\s=]/g, '').toUpperCase();
+  if (!normalized || !/^[A-Z2-7]+$/.test(normalized)) {
+    throw new Error('The saved TOTP secret is not a valid Base32 authenticator key.');
+  }
+  let bits = '';
+  for (const char of normalized) bits += alphabet.indexOf(char).toString(2).padStart(5, '0');
+  const bytes: number[] = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  const counter = BigInt(Math.floor(timestamp / 30000));
+  const counterBuffer = Buffer.alloc(8);
+  counterBuffer.writeBigUInt64BE(counter);
+  const digest = crypto.createHmac('sha1', Buffer.from(bytes)).update(counterBuffer).digest();
+  const offset = digest[digest.length - 1] & 0x0f;
+  const binary = ((digest[offset] & 0x7f) << 24) | ((digest[offset + 1] & 0xff) << 16) |
+    ((digest[offset + 2] & 0xff) << 8) | (digest[offset + 3] & 0xff);
+  return String(binary % 1_000_000).padStart(6, '0');
+}
+
+function istDateParts(date: Date) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'long',
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return { year: Number(get('year')), month: Number(get('month')), day: Number(get('day')),
+    hour: Number(get('hour')), minute: Number(get('minute')), weekday: get('weekday') };
+}
+
+function istStartOfDay(date: Date): Date {
+  const p = istDateParts(date);
+  return new Date(Date.UTC(p.year, p.month - 1, p.day) - 5.5 * 60 * 60 * 1000);
 }
 
 function decryptProxyValue(value: string): string {
@@ -120,14 +156,14 @@ export class BrokerAccountsService {
     });
     if (existing) throw new ConflictException('Client ID already registered for this broker');
 
-    const account = await this.prisma.brokerAccounts.create({
+    if (data.autoLogin && !data.totpSecret?.trim()) throw new ConflictException('Enter the authenticator TOTP secret key to enable automatic login');\n    if (data.totpSecret?.trim() && !/^[A-Z2-7=\\s]+$/i.test(data.totpSecret.trim())) throw new ConflictException('TOTP secret must be a valid Base32 authenticator key');\n\n    const account = await this.prisma.brokerAccounts.create({
       data: {
         tenantId,
         brokerId: data.brokerId,
         accountName: data.accountName,
         clientId: data.clientId,
         encryptedApiKey: data.apiKey ? encrypt(data.apiKey) : null,
-        encryptedApiSecret: (data.pin || data.apiSecret) ? encrypt(data.pin || data.apiSecret) : null,
+        encryptedApiSecret: (data.pin || data.apiSecret) ? encrypt(data.pin || data.apiSecret) : null,\n        autoLogin: Boolean(data.autoLogin),\n        encryptedTotpSecret: data.totpSecret?.trim() ? encrypt(data.totpSecret.trim()) : null,
         encryptedAccessToken: data.accessToken ? encrypt(data.accessToken) : null,
         encryptedRefreshToken: data.refreshToken ? encrypt(data.refreshToken) : null,
       },
@@ -142,7 +178,7 @@ export class BrokerAccountsService {
     for (const key of ['accountName', 'clientId', 'staticIp', 'accountStatus']) {
       if (data[key] !== undefined) updateData[key] = data[key];
     }
-    if (data.apiKey) updateData.encryptedApiKey = encrypt(data.apiKey);
+    if (data.autoLogin !== undefined) updateData.autoLogin = Boolean(data.autoLogin);\n    if (data.totpSecret !== undefined && String(data.totpSecret).trim()) {\n      if (!/^[A-Z2-7=\\s]+$/i.test(String(data.totpSecret).trim())) throw new ConflictException('TOTP secret must be a valid Base32 authenticator key');\n      updateData.encryptedTotpSecret = encrypt(String(data.totpSecret).trim());\n    }\n    if (data.autoLogin === true && !data.totpSecret?.trim()) {\n      const existing = await this.prisma.brokerAccounts.findFirst({ where: { id, tenantId }, select: { encryptedTotpSecret: true } });\n      if (!existing?.encryptedTotpSecret) throw new ConflictException('Enter the authenticator TOTP secret key before enabling automatic login');\n    }\n    if (data.apiKey) updateData.encryptedApiKey = encrypt(data.apiKey);
     if (data.apiSecret) updateData.encryptedApiSecret = encrypt(data.apiSecret);
     if (data.accessToken) updateData.encryptedAccessToken = encrypt(data.accessToken);
     if (data.refreshToken) updateData.encryptedRefreshToken = encrypt(data.refreshToken);
@@ -167,7 +203,7 @@ export class BrokerAccountsService {
       hasApiKey: Boolean(account.encryptedApiKey),
       hasApiSecret: Boolean(account.encryptedApiSecret),
       hasAccessToken: Boolean(account.encryptedAccessToken),
-      hasRefreshToken: Boolean(account.encryptedRefreshToken),
+      hasRefreshToken: Boolean(account.encryptedRefreshToken),\n      autoLogin: Boolean(account.autoLogin),\n      hasTotpSecret: Boolean(account.encryptedTotpSecret),
       authStatus: account.authStatus,
       connectionStatus: account.connectionStatus,
     };
@@ -224,6 +260,73 @@ export class BrokerAccountsService {
       return typeof decoded.exp === 'number' ? new Date(decoded.exp * 1000) : null;
     } catch {
       return null;
+    }
+  }
+
+
+  onModuleInit() {
+    this.autoLoginTimer = setInterval(() => { void this.runDailyAutoLogin(); }, 60_000);
+    void this.runDailyAutoLogin();
+  }
+
+  onModuleDestroy() {
+    if (this.autoLoginTimer) clearInterval(this.autoLoginTimer);
+  }
+
+  private async runDailyAutoLogin() {
+    if (this.autoLoginRunning) return;
+    const now = new Date();
+    const local = istDateParts(now);
+    const afterLoginWindowStart = local.hour > 8 || (local.hour === 8 && local.minute >= 45);
+    if (!afterLoginWindowStart || local.hour >= 15 || ['Saturday', 'Sunday'].includes(local.weekday)) return;
+    this.autoLoginRunning = true;
+    try {
+      const dayStart = istStartOfDay(now);
+      const accounts: any[] = await this.prisma.brokerAccounts.findMany({
+        where: { autoLogin: true, encryptedTotpSecret: { not: null }, deletedAt: null, accountStatus: 'ACTIVE' },
+        include: { broker: true, staticIpServer: true },
+      });
+      for (const account of accounts) {
+        if (account.broker?.code !== 'ANGELONE' || !account.encryptedApiKey || !account.encryptedApiSecret) continue;
+        if (account.lastLoginAt && new Date(account.lastLoginAt).getTime() >= dayStart.getTime()) continue;
+        const claim = await this.prisma.brokerAccounts.updateMany({
+          where: { id: account.id, autoLogin: true, OR: [{ autoLoginAttemptAt: null }, { autoLoginAttemptAt: { lt: dayStart } }] },
+          data: { autoLoginAttemptAt: now },
+        });
+        if (!claim.count) continue;
+        try {
+          const route = account.staticIpServer;
+          if (!route || route.routeStatus !== 'READY' || route.gatewayStatus !== 'READY' || !route.ipVerifiedAt) {
+            throw new Error('Automatic login skipped: assign and verify this account’s TrueIP route first.');
+          }
+          const adapter = this.adapters.getAdapter(account.broker.code);
+          const session = await adapter.authenticate({
+            clientId: account.clientId,
+            apiKey: decrypt(account.encryptedApiKey),
+            password: decrypt(account.encryptedApiSecret),
+            totp: generateTotp(decrypt(account.encryptedTotpSecret), Date.now()),
+            staticIpRoute: createStaticIpRoute(route),
+          });
+          await adapter.getProfile(session);
+          await this.prisma.brokerAccounts.update({
+            where: { id: account.id },
+            data: {
+              encryptedAccessToken: encrypt(session.accessToken),
+              encryptedRefreshToken: session.refreshToken ? encrypt(session.refreshToken) : null,
+              encryptedFeedToken: (session.raw as any)?.feedToken ? encrypt((session.raw as any).feedToken) : null,
+              authStatus: 'AUTHENTICATED', connectionStatus: 'CONNECTED',
+              lastLoginAt: new Date(), accountStatus: 'ACTIVE',
+            },
+          });
+          this.logger.log(`Daily automatic broker login succeeded for account ${account.id}`);
+        } catch (error: any) {
+          this.logger.warn(`Daily automatic broker login failed for account ${account.id}: ${error?.message ?? 'Broker authentication failed'}`);
+        }
+      }
+    } catch (error: any) {
+      this.logger.error(`Daily automatic broker login scheduler failed: ${error?.message ?? 'Unknown error'}`);
+    } finally {
+      this.autoLoginRunning = false;
     }
   }
 
