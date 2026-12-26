@@ -91,7 +91,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
       final storedOrders = results[2].$1;
       final signals = results[3].$1;
       final requestErrors = <Map<String, dynamic>>[];
-      const requestNames = ['Live broker activity', 'Executions', 'NexTrade order records', 'Group signals'];
+      const requestNames = ['Live broker activity', 'Executions', 'NexTrade order records', 'Community signals'];
       for (var i = 0; i < results.length; i++) {
         final message = results[i].$2;
         if (message != null) requestErrors.add({'api': requestNames[i], 'message': message});
@@ -176,7 +176,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
         ...signal,
         'executionJobs': visibleJobs,
         'accountName': _selectedAccountId == null
-            ? (accountNames.isEmpty ? 'Group signal' : 'Group · ${accountNames.length} accounts')
+            ? (accountNames.isEmpty ? 'Community signal' : 'Community · ${accountNames.length} accounts')
             : accountNames.join(', '),
       };
     }).whereType<Map<String, dynamic>>().toList();
@@ -433,7 +433,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!, textAlign: TextAlign.center,
       style: const TextStyle(color: Colors.redAccent, fontSize: 11)));
-    if (widget.groupId == null) return const Center(child: Text('Select a trading group'));
+    if (widget.groupId == null) return const Center(child: Text('Select a trade community'));
     if (rows.isEmpty) return Center(child: Text(emptyText,
       style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)));
     return RefreshIndicator(
@@ -543,7 +543,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     final net = total + realized;
     return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(12), children: [
       Card(child: ListTile(
-        title: Text(_selectedAccountId == null ? 'Group net P&L' : 'Selected account net P&L'),
+        title: Text(_selectedAccountId == null ? 'Community net P&L' : 'Selected account net P&L'),
         subtitle: const Text('Realized broker trades + current unrealized positions and holdings'),
         trailing: Text(net.toStringAsFixed(2), style: TextStyle(fontWeight: FontWeight.w900, color: net >= 0 ? Colors.green : Colors.red)),
       )),
@@ -627,7 +627,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                       selected: active,
                       leading: const Icon(Icons.groups_2_outlined),
                       title: const Text('All accounts'),
-                      subtitle: const Text('Show group-wide activity'),
+                      subtitle: const Text('Show community-wide activity'),
                       trailing: active ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary) : null,
                       onTap: () => Navigator.of(dialogContext).pop('__ALL__'),
                     );
@@ -688,7 +688,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
           Row(children: [
             Icon(Icons.account_tree_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
-            const Expanded(child: Text('GROUP ACTIVITY', style: TextStyle(fontSize: 13, letterSpacing: .55, fontWeight: FontWeight.w900))),
+            const Expanded(child: Text('COMMUNITY ACTIVITY', style: TextStyle(fontSize: 13, letterSpacing: .55, fontWeight: FontWeight.w900))),
             if (_loading) const Padding(padding: EdgeInsets.only(right: 8), child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5))),
             IconButton(onPressed: _loading ? null : () => _load(), tooltip: 'Refresh live activity', icon: const Icon(Icons.refresh, size: 18)),
           ]),
@@ -696,13 +696,13 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text('GROUP', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             PopupMenuButton<String>(
-              tooltip: 'Select trading group',
+              tooltip: 'Select trade community',
               onSelected: (value) => widget.onGroupSelected?.call(value == '__ALL__' ? null : value),
               itemBuilder: (context) => [
-                const PopupMenuItem<String>(value: '__ALL__', child: Text('No group selected')),
+                const PopupMenuItem<String>(value: '__ALL__', child: Text('No community selected')),
                 ...widget.groups.map((group) => PopupMenuItem<String>(
                   value: group['id']?.toString() ?? '',
-                  child: Text((group['name'] ?? 'Trading group').toString()),
+                  child: Text((group['name'] ?? 'Trade community').toString()),
                 )),
               ],
               child: Container(
@@ -717,7 +717,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                   const Icon(Icons.hub_outlined, size: 14),
                   const SizedBox(width: 6),
                   Flexible(child: Text(
-                    (() { for (final g in widget.groups) { if (g['id']?.toString() == widget.selectedGroupId) return (g['name'] ?? 'Trading group').toString(); } return 'Select group'; })(),
+                    (() { for (final g in widget.groups) { if (g['id']?.toString() == widget.selectedGroupId) return (g['name'] ?? 'Trade community').toString(); } return 'Select trade community'; })(),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                   )),
                   const Icon(Icons.arrow_drop_down, size: 17),
