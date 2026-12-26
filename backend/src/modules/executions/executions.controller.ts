@@ -52,6 +52,27 @@ export class ExecutionsController {
     return this.service.cancelBrokerOrder(id, user.tenantId);
   }
 
+  @Patch('orders/broker/:brokerAccountId/:brokerOrderId')
+  @Permissions('trades:execute')
+  modifyLiveBrokerOrder(
+    @Param('brokerAccountId') brokerAccountId: string,
+    @Param('brokerOrderId') brokerOrderId: string,
+    @Body() body: any,
+    @CurrentUser() user: any,
+  ) {
+    return this.service.modifyLiveBrokerOrder(brokerAccountId, brokerOrderId, body, user.tenantId);
+  }
+
+  @Post('orders/broker/:brokerAccountId/:brokerOrderId/cancel')
+  @Permissions('trades:execute')
+  cancelLiveBrokerOrder(
+    @Param('brokerAccountId') brokerAccountId: string,
+    @Param('brokerOrderId') brokerOrderId: string,
+    @CurrentUser() user: any,
+  ) {
+    return this.service.cancelLiveBrokerOrder(brokerAccountId, brokerOrderId, user.tenantId);
+  }
+
   @Get('positions')
   @Permissions('positions:read')
   positions(@CurrentUser() user: any) {
