@@ -348,22 +348,21 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
         const Divider(height: 24),
         _stateRow('Gateway', gateway, theme),
         _stateRow('Broker egress route', route, theme),
-        _stateRow('IP verification', server['ipVerifiedAt'] == null ? 'NOT VERIFIED' : 'PROVIDER IP VERIFIED', theme),
+        _stateRow('IP verification', server['ipVerifiedAt'] == null ? 'NOT VERIFIED' : 'TRUEIP ROUTE VERIFIED', theme),
         const SizedBox(height: 8),
         Text(assigned
-            ? 'This IP is linked to the account. Broker API requests remain blocked until the proxy exit IP and Angel One v2 endpoint are verified.'
-            : 'Assign this IP to the broker account that must use it. Assignment alone does not change server egress.', style: theme.textTheme.bodySmall),
+            ? 'This IP is linked to the account. Use Verify IP / Test connection to re-check the TrueIP proxy exit address and Angel One v2 network reachability. This does not place a live order or verify broker login.'
+            : 'Assign this IP to the broker account that must use it. Then run Verify IP / Test connection to check the saved TrueIP proxy route from the NexTrade backend.', style: theme.textTheme.bodySmall),
         const SizedBox(height: 12),
         Wrap(spacing:8,runSpacing:8,children:[
           if (server['provider']?.toString().toUpperCase() != 'E2E_NETWORKS' &&
-              server['ipFamily']?.toString() != 'IPV4' &&
-              server['ipVerifiedAt'] == null)
+              server['ipFamily']?.toString() != 'IPV4')
             OutlinedButton.icon(
               onPressed: _verifyingId == server['id'] ? null : () => _verifyExternal(server),
               icon: _verifyingId == server['id']
                   ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.verified_user, size: 16),
-              label: const Text('Verify IP from NexTrade'),
+                  : const Icon(Icons.network_check, size: 16),
+              label: Text(_verifyingId == server['id'] ? 'Testing connection…' : 'Verify IP / Test connection'),
             ),
           if (!assigned)
             FilledButton.icon(onPressed: _saving ? null : () => _assign(server), icon: const Icon(Icons.link, size: 16), label: const Text('Assign to broker account'))
