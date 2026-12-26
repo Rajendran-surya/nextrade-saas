@@ -476,7 +476,7 @@ export class AngelOneAdapter implements BrokerAdapter {
     // Preserve the exact variety and instrument identity from this account's
     // broker Order Book; do not send a guessed or incomplete modify request.
     const missing = ['variety', 'ordertype', 'producttype', 'duration', 'tradingsymbol', 'symboltoken', 'exchange']
-      .filter((key) => raw[key] === undefined || raw[key] === null || String(raw[key]).length === 0);
+      .filter((key) => body[key] === undefined || body[key] === null || String(body[key]).length === 0);
     if (missing.length) throw new BadRequestException(`The live broker order is missing required modify fields: ${missing.join(', ')}`);
     if (!body.symboltoken) throw new BadRequestException('The broker order does not contain an instrument token and cannot be modified safely');
     const response: any = await this.request('/rest/secure/angelbroking/order/v1/modifyOrder', session, (session.raw as any).apiKey, 'POST', body, true);
