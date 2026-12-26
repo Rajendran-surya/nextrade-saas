@@ -6,7 +6,8 @@ import {
   BrokerOrderAck, BrokerOrderStatus, BrokerCandle, NormalizedOrderRequest, OrderStatus,
 } from '../broker-adapter.interface';
 
-const BASE = 'https://apiconnect.angelone.in';
+const IPV4_BASE='https://apiconnect.angelone.in';
+const IPV6_BASE='https://apiconnect-v2.angelone.in';
 
 @Injectable()
 export class AngelOneAdapter implements BrokerAdapter {
@@ -68,8 +69,10 @@ export class AngelOneAdapter implements BrokerAdapter {
   }
 
   private async request(path: string, session: BrokerSession | null, apiKey: string, method = 'GET', body?: unknown, includeEnvelope = false) {
+    const route=(session?.raw as any)?.staticIpRoute??null;
+    const ipFamily=route?.ipFamily??'IPV4';
     const localIp = process.env.ANGELONE_CLIENT_LOCAL_IP ?? '';
-    const publicIp = process.env.ANGELONE_CLIENT_PUBLIC_IP ?? '';
+    const publicIp=route?.publicIp??process.env.ANGELONE_CLIENT_PUBLIC_IP??'';
     const macAddress = (process.env.ANGELONE_MAC_ADDRESS ?? '').replace(/-/g, ':');
     if (isIP(localIp) === 0 || isIP(publicIp) === 0 || !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(macAddress)) {
       throw new BadRequestException('Configure valid ANGELONE_CLIENT_LOCAL_IP, ANGELONE_CLIENT_PUBLIC_IP (registered static IP), and ANGELONE_MAC_ADDRESS in backend/.env');
@@ -83,7 +86,7 @@ export class AngelOneAdapter implements BrokerAdapter {
       'X-PrivateKey': apiKey,
     };
     if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
-    const url = BASE + path;
+    const url=(ipFamily==='IPV6'?IPV6_BASE:IPV4_BASE)+path;
     const safeBody = body && typeof body === 'object'
       ? Object.fromEntries(Object.entries(body as Record<string, unknown>).map(([key, value]) =>
           /password|pin|totp|jwtToken|refreshToken|feedToken|accessToken|apiKey|secret|clientcode/i.test(key) ? [key, '[REDACTED]'] : [key, value]))
@@ -110,11 +113,26 @@ export class AngelOneAdapter implements BrokerAdapter {
     let response: Response;
     let rawText = '';
     try {
-      response = await fetch(url, {
-        method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(15000),
-      });
-      rawText = await response.text();
+      const proxyUrl=route?.proxyUrl as string|undefined;
+      if(ipFamily==='IPV6'&&!proxyUrl) throw new Error('Assigned Angel One IPv6 route has no configured TrueIP proxy.');
+      if(proxyUrl) {
+        const https=require('node:https'); const {HttpsProxyAgent}=require('https-proxy-agent');
+        const agent=new HttpsProxyAgent(proxyUrl,{timeout:15000});
+        try {
+          const result=await new Promise<{status:number;headers:any;body:string}>((resolve,reject)=>{
+            const request=https.request(url,{method,headers,agent,timeout:15000},(res:any)=>{
+              let bodyText='';res.setEncoding('utf8');res.on('data',(chunk:string)=>bodyText+=chunk);
+              res.on('end',()=>resolve({status:res.statusCode??502,headers:res.headers,body:bodyText}));
+            });
+            request.on('timeout',()=>request.destroy(new Error('Angel One request through TrueIP timed out.')));
+            request.on('error',reject);if(body!==undefined)request.write(JSON.stringify(body));request.end();
+          });
+          response=new Response(result.body,{status:result.status,headers:result.headers});rawText=result.body;
+        } finally {agent.destroy();}
+      } else {
+        response=await fetch(url,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(15000)});
+        rawText=await response.text();
+      }
     } catch (error: any) {
       this.logger.error(`Angel One transport failure ${JSON.stringify({
         method, url, durationMs: Date.now() - startedAt,

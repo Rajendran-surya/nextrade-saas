@@ -20,6 +20,12 @@ function encrypt(text: string): string {
   let encrypted = cipher.update(text, 'utf8', 'hex');
   encrypted += cipher.final('hex');
   return iv.toString('hex') + ':' + encrypted;
+function decryptProxyValue(value:string):string {
+  const [ivHex,encrypted]=value.split(':');
+  const decipher=crypto.createDecipheriv('aes-256-cbc',ENCRYPTION_KEY,Buffer.from(ivHex,'hex'));
+  return decipher.update(encrypted,'hex','utf8')+decipher.final('utf8');
+}
+
 }
 
 @Injectable()
@@ -141,7 +147,17 @@ export class BrokerAccountsService {
     if (!/^\d{6}$/.test(String(totp ?? ''))) throw new ConflictException('Enter the current 6-digit authenticator TOTP');
     const adapter = this.adapters.getAdapter(account.broker.code);
     const session = await adapter.authenticate({ clientId: account.clientId, apiKey: decrypt(account.encryptedApiKey), password: decrypt(account.encryptedApiSecret), totp } as any);
-    const profile = await adapter.getProfile(session);
+    if(account.staticIpServer) {
+      const route=account.staticIpServer;
+      if(!route.ipVerifiedAt||route.gatewayStatus!=='READY'||route.routeStatus!=='READY') throw new ConflictException('Assigned static IP route is not verified and READY.');
+      const publicIp=route.ipFamily==='IPV6'?route.publicIpv6:route.publicIpv4;
+      (session.raw as any).staticIpRoute={
+        ipFamily:route.ipFamily??'IPV4',publicIp,
+        proxyUrl:route.proxyHostEncrypted?`${route.proxyProtocol??'http'}://${encodeURIComponent(decryptProxyValue(route.proxyUsernameEncrypted))}:${encodeURIComponent(decryptProxyValue(route.proxyPasswordEncrypted))}@${decryptProxyValue(route.proxyHostEncrypted)}:${route.proxyPort}`:undefined,
+      };
+      if(route.ipFamily==='IPV6'&&!publicIp) throw new ConflictException('Assigned IPv6 address is missing.');
+    }
+    const profile=await adapter.getProfile(session);
     await this.prisma.brokerAccounts.update({ where: { id }, data: {
       encryptedAccessToken: encrypt(session.accessToken),
       encryptedRefreshToken: session.refreshToken ? encrypt(session.refreshToken) : null,
@@ -201,7 +217,15 @@ export class BrokerAccountsService {
       accessToken: decrypt(account.encryptedAccessToken),
       refreshToken: account.encryptedRefreshToken ? decrypt(account.encryptedRefreshToken) : undefined,
       clientId: account.clientId,
-      raw: { apiKey: decrypt(account.encryptedApiKey), feedToken: account.encryptedFeedToken ? decrypt(account.encryptedFeedToken) : undefined },
+      raw:{
+        apiKey:decrypt(account.encryptedApiKey),
+        feedToken:account.encryptedFeedToken?decrypt(account.encryptedFeedToken):undefined,
+        staticIpRoute:account.staticIpServer?{
+          ipFamily:account.staticIpServer.ipFamily??'IPV4',
+          publicIp:account.staticIpServer.ipFamily==='IPV6'?account.staticIpServer.publicIpv6:account.staticIpServer.publicIpv4,
+          proxyUrl:account.staticIpServer.proxyHostEncrypted?`${account.staticIpServer.proxyProtocol??'http'}://${encodeURIComponent(decryptProxyValue(account.staticIpServer.proxyUsernameEncrypted))}:${encodeURIComponent(decryptProxyValue(account.staticIpServer.proxyPasswordEncrypted))}@${decryptProxyValue(account.staticIpServer.proxyHostEncrypted)}:${account.staticIpServer.proxyPort}`:undefined,
+        }:undefined,
+      },
     };
 
     const jwtExpiry = this.jwtExpiry(session.accessToken);

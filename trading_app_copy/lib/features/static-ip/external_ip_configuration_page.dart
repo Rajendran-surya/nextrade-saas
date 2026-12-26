@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'dart:io';
 import '../../core/api/api_client.dart';
 
 class ExternalIpConfigurationPage extends StatefulWidget {
@@ -14,6 +15,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
   List<Map<String, dynamic>> _accounts = [];
   bool _loading = true;
   bool _saving = false;
+  String? _verifyingId;
   String? _error;
 
   @override
@@ -67,22 +69,43 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
     return octets.every((v) => v != null && v >= 0 && v <= 255);
   }
 
+  bool _validIp(String value) => InternetAddress.tryParse(value.trim()) != null;
+
   Future<void> _addExternalIp() async {
     final provider = TextEditingController();
     final ip = TextEditingController();
+    final proxyHost = TextEditingController();
+    final proxyPort = TextEditingController(text: '8080');
+    final proxyUsername = TextEditingController();
+    final proxyPassword = TextEditingController();
+    String ipFamily = 'IPV6';
     final reference = TextEditingController();
     final notes = TextEditingController();
     final formKey = GlobalKey<FormState>();
     final submitted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Register purchased static IPv4'),
+        title: const Text('Register TrueIP static IP'),
         content: SizedBox(width: 480, child: Form(
           key: formKey,
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextFormField(controller: provider, decoration: const InputDecoration(labelText: 'IP provider', hintText: 'Provider / vendor name'), validator: (v) => v == null || v.trim().isEmpty ? 'Provider is required' : null),
+            TextFormField(controller: provider, decoration: const InputDecoration(labelText: 'IP provider', hintText: 'TrueIP'), validator: (v) => v == null || v.trim().isEmpty ? 'Provider is required' : null),
             const SizedBox(height: 10),
-            TextFormField(controller: ip, decoration: const InputDecoration(labelText: 'Purchased public IPv4', hintText: '203.0.113.10'), keyboardType: TextInputType.number, validator: (v) => v == null || !_validIpv4(v) ? 'Enter a valid IPv4 address' : null),
+            StatefulBuilder(builder: (context,setFormState)=>DropdownButtonFormField<String>(
+              value:ipFamily,decoration:const InputDecoration(labelText:'IP version'),
+              items:const [DropdownMenuItem(value:'IPV6',child:Text('IPv6 · Angel One v2')),DropdownMenuItem(value:'IPV4',child:Text('IPv4 · Standard API'))],
+              onChanged:(v)=>setFormState(()=>ipFamily=v??'IPV6'),
+            )),
+            const SizedBox(height: 10),
+            TextFormField(controller:ip,decoration:InputDecoration(labelText:ipFamily=='IPV6'?'Purchased public IPv6':'Purchased public IPv4'),validator:(v)=>v==null||!_validIp(v)?'Enter a valid IP address':null),
+            const SizedBox(height: 10),
+            TextFormField(controller:proxyHost,decoration:const InputDecoration(labelText:'TrueIP proxy host'),validator:(v)=>v==null||v.trim().isEmpty?'Proxy host is required':null),
+            const SizedBox(height: 10),
+            TextFormField(controller:proxyPort,decoration:const InputDecoration(labelText:'Proxy port'),keyboardType:TextInputType.number,validator:(v)=>v==null||int.tryParse(v)==null||int.parse(v!)<1||int.parse(v)>65535?'Enter a valid proxy port':null),
+            const SizedBox(height: 10),
+            TextFormField(controller:proxyUsername,decoration:const InputDecoration(labelText:'Proxy username'),validator:(v)=>v==null||v.trim().isEmpty?'Proxy username is required':null),
+            const SizedBox(height: 10),
+            TextFormField(controller:proxyPassword,decoration:const InputDecoration(labelText:'Proxy password'),obscureText:true,validator:(v)=>v==null||v.isEmpty?'Proxy password is required':null),
             const SizedBox(height: 10),
             TextFormField(controller: reference, decoration: const InputDecoration(labelText: 'Provider service / order reference')),
             const SizedBox(height: 10),
@@ -102,7 +125,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
       try {
         await ApiClient.instance.post('/api/v1/static-ip/external', data: {
           'provider': provider.text.trim(),
-          'publicIpv4': ip.text.trim(),
+          'publicIp':ip.text.trim(),'ipFamily':ipFamily,'proxyProtocol':'http','proxyHost':proxyHost.text.trim(),'proxyPort':int.parse(proxyPort.text.trim()),'proxyUsername':proxyUsername.text.trim(),'proxyPassword':proxyPassword.text,
           'serviceReference': reference.text.trim(),
           'notes': notes.text.trim(),
         });
@@ -114,7 +137,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
         if (mounted) setState(() => _saving = false);
       }
     }
-    provider.dispose(); ip.dispose(); reference.dispose(); notes.dispose();
+    provider.dispose();ip.dispose();reference.dispose();notes.dispose();proxyHost.dispose();proxyPort.dispose();proxyUsername.dispose();proxyPassword.dispose();
   }
 
   Future<void> _assign(Map<String, dynamic> server) async {
@@ -170,6 +193,19 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
     }
   }
 
+  Future<void> _verifyExternal(Map<String,dynamic> server) async {
+    final id=server['id']?.toString()??'';
+    setState(()=>_verifyingId=id);
+    try{
+      final response=await ApiClient.instance.post('/api/v1/static-ip/servers/$id/verify-external');
+      final data=_unwrap(response.data);
+      final observed=data is Map?data['observedIp']?.toString()??'unknown':'unknown';
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Verified. TrueIP exit IP: $observed. Angel One v2 endpoint reachable.')));
+      await _load();
+    }on DioException catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(_message(e))));}
+    finally{if(mounted)setState(()=>_verifyingId=null);}
+  }
+
   Future<void> _unassign(Map<String, dynamic> server) async {
     final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Unassign this IP?'),
@@ -201,7 +237,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('External IP Configuration', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 5),
-              Text('Register purchased IPv4 addresses and assign each one to its broker account.', style: theme.textTheme.bodySmall),
+              Text('Register a TrueIP IPv4 or IPv6 proxy, assign it to a broker account, then verify the real exit IP.', style: theme.textTheme.bodySmall),
             ])),
             IconButton(onPressed: _load, tooltip: 'Refresh', icon: const Icon(Icons.refresh)),
             const SizedBox(width: 6),
@@ -226,7 +262,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
               const SizedBox(height: 10),
               const Text('No external IP addresses registered', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 5),
-              Text('Use Add external IP after purchasing a public IPv4 address from your provider.', style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+              Text('Use Add external IP after purchasing a dedicated address and proxy access from TrueIP.', style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
             ]))),
           for (final server in _servers) _serverCard(theme, server),
         ],
@@ -247,7 +283,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
           _statusChip(assigned ? 'ASSIGNED' : (server['status']?.toString() ?? 'PROVISIONED')),
         ]),
         const SizedBox(height: 12),
-        SelectableText(server['publicIpv4']?.toString() ?? 'IPv4 not registered', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 17)),
+        SelectableText((server['ipFamily']?.toString()=='IPV6'?server['publicIpv6']:server['publicIpv4'])?.toString()??'Public IP not registered', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 17)),
         if ((server['externalOrderRef'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Service reference: ${server['externalOrderRef']}', style: theme.textTheme.bodySmall)),
         if (account != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Assigned account: ${account['accountName'] ?? account['clientId'] ?? account['id']} · ${(account['broker'] is Map ? account['broker']['name'] : '')}', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700))),
         const Divider(height: 24),
@@ -256,10 +292,12 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
         _stateRow('IP verification', server['ipVerifiedAt'] == null ? 'NOT VERIFIED' : 'PROVIDER IP VERIFIED', theme),
         const SizedBox(height: 8),
         Text(assigned
-            ? 'This IP is linked to the account, but broker login and API requests remain blocked until gateway and route status are READY.'
+            ? 'This IP is linked to the account. Broker API requests remain blocked until the proxy exit IP and Angel One v2 endpoint are verified.'
             : 'Assign this IP to the broker account that must use it. Assignment alone does not change server egress.', style: theme.textTheme.bodySmall),
         const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: [
+        Wrap(spacing:8,runSpacing:8,children:[
+          if(assigned&&server['provider']?.toString().toUpperCase()!='E2E_NETWORKS'&&server['ipVerifiedAt']==null)
+            OutlinedButton.icon(onPressed:_verifyingId==server['id']?null:()=>_verifyExternal(server),icon:_verifyingId==server['id']?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.verified_user,size:16),label:const Text('Verify TrueIP + Angel One v2')),
           if (!assigned)
             FilledButton.icon(onPressed: _saving ? null : () => _assign(server), icon: const Icon(Icons.link, size: 16), label: const Text('Assign to broker account'))
           else

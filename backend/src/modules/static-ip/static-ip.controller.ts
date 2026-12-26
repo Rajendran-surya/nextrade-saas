@@ -33,7 +33,7 @@ export class StaticIpController {
   @Post('external')
   @Permissions('broker-accounts:create')
   registerExternalIp(
-    @Body() body: { provider: string; publicIpv4: string; serviceReference?: string; notes?: string },
+    @Body() body: { provider: string; publicIp?: string; publicIpv4?: string; publicIpv6?: string; ipFamily?: string; serviceReference?: string; notes?: string; proxyProtocol?: string; proxyHost?: string; proxyPort?: number; proxyUsername?: string; proxyPassword?: string },
     @CurrentUser() user: any,
   ) {
     return this.service.registerExternalIp(user.tenantId, body);
@@ -65,6 +65,12 @@ export class StaticIpController {
     @CurrentUser() user: any,
   ) {
     return this.service.verifyServerIp(id, user.tenantId);
+  }
+
+  @Post('servers/:id/verify-external')
+  @Permissions('broker-accounts:update')
+  verifyExternalIp(@Param('id') id:string,@CurrentUser() user:any) {
+    return this.service.verifyExternalIp(id,user.tenantId);
   }
 
   @Post('servers/:id/assign')

@@ -5,12 +5,26 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import { PrismaService } from '../../database/prisma.service';
 import { E2ENetworksClient } from './e2e-networks.client';
 import { RazorpayPaymentClient } from './razorpay-payment.client';
 
+const encryptionSecret = process.env.ENCRYPTION_KEY ?? 'nextrade-local-development-key-change-before-production';
+const proxyEncryptionKey = /^[0-9a-fA-F]{64}$/.test(encryptionSecret)
+  ? Buffer.from(encryptionSecret, 'hex')
+  : createHash('sha256').update(encryptionSecret).digest();
+function encryptProxyValue(value: string): string {
+  const iv = randomBytes(16);
+  const cipher = createCipheriv('aes-256-cbc', proxyEncryptionKey, iv);
+  return iv.toString('hex') + ':' + cipher.update(value, 'utf8', 'hex') + cipher.final('hex');
+}
+function decryptProxyValue(value: string): string {
+  const [iv, encrypted] = value.split(':');
+  const decipher = createDecipheriv('aes-256-cbc', proxyEncryptionKey, Buffer.from(iv, 'hex'));
+  return decipher.update(encrypted, 'hex', 'utf8') + decipher.final('utf8');
+}
 @Injectable()
 export class StaticIpService {
   constructor(
@@ -77,44 +91,88 @@ export class StaticIpService {
     });
   }
 
-  async registerExternalIp(
-    tenantId: string,
-    input: { provider: string; publicIpv4: string; serviceReference?: string; notes?: string },
-  ) {
+  async registerExternalIp(tenantId: string, input: {
+    provider: string; publicIp?: string; publicIpv4?: string; publicIpv6?: string; ipFamily?: string;
+    serviceReference?: string; notes?: string; proxyProtocol?: string; proxyHost?: string;
+    proxyPort?: number; proxyUsername?: string; proxyPassword?: string;
+  }) {
     const provider = String(input?.provider ?? '').trim().slice(0, 80);
-    const publicIpv4 = String(input?.publicIpv4 ?? '').trim();
-    const serviceReference = String(input?.serviceReference ?? '').trim().slice(0, 120);
-    const notes = String(input?.notes ?? '').trim().slice(0, 1000);
+    const publicIp = String(input?.publicIp ?? input?.publicIpv6 ?? input?.publicIpv4 ?? '').trim();
+    const detectedFamily = isIP(publicIp) === 6 ? 'IPV6' : isIP(publicIp) === 4 ? 'IPV4' : '';
+    const ipFamily = String(input?.ipFamily ?? detectedFamily).toUpperCase();
     if (!provider) throw new BadRequestException('Enter the static IP provider name.');
-    if (isIP(publicIpv4) !== 4) throw new BadRequestException('Enter a valid IPv4 address.');
-    const octets = publicIpv4.split('.').map(Number);
-    if (octets[0] === 10 || octets[0] === 127 || octets[0] === 0 ||
-        (octets[0] === 169 && octets[1] === 254) ||
-        (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
-        (octets[0] === 192 && octets[1] === 168) || octets[0] >= 224) {
-      throw new BadRequestException('Enter a public IPv4 address, not a private or reserved address.');
+    if (!detectedFamily || ipFamily !== detectedFamily) throw new BadRequestException('Enter a valid public IPv4 or IPv6 address matching the selected IP family.');
+    if (ipFamily === 'IPV4') {
+      const octets = publicIp.split('.').map(Number);
+      if (octets[0] === 10 || octets[0] === 127 || octets[0] === 0 || (octets[0] === 169 && octets[1] === 254) ||
+          (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) || (octets[0] === 192 && octets[1] === 168) || octets[0] >= 224) {
+        throw new BadRequestException('Enter a public IPv4 address, not a private or reserved address.');
+      }
+    } else if (['::', '::1'].includes(publicIp.toLowerCase()) || /^(fc|fd|fe80:|ff)/i.test(publicIp)) {
+      throw new BadRequestException('Enter a globally routable public IPv6 address.');
+    }
+    const proxyProtocol=String(input?.proxyProtocol ?? 'http').toLowerCase();
+    const proxyHost=String(input?.proxyHost ?? '').trim();
+    const proxyPort=Number(input?.proxyPort ?? 0);
+    const proxyUsername=String(input?.proxyUsername ?? '').trim();
+    const proxyPassword=String(input?.proxyPassword ?? '');
+    if (!['http','https'].includes(proxyProtocol) || !proxyHost || !Number.isInteger(proxyPort) || proxyPort<1 || proxyPort>65535 || !proxyUsername || !proxyPassword) {
+      throw new BadRequestException('Enter the TrueIP proxy host, port, username and password. These are required to verify the real egress IP.');
     }
     try {
       return await this.prisma.staticIpServers.create({
         data: {
-          tenantId,
-          provider,
-          planCode: 'EXTERNAL',
-          planName: 'Externally purchased static IPv4',
-          monthlyPrice: '0.00',
-          currency: 'INR',
-          status: 'PROVISIONED',
-          publicIpv4,
-          externalOrderRef: serviceReference || null,
-          paymentStatus: 'NOT_APPLICABLE',
-          gatewayStatus: 'NOT_CONFIGURED',
-          routeStatus: 'NOT_CONFIGURED',
-          notes: notes || 'Registered manually. Configure and verify the actual egress gateway before broker use.',
+          tenantId, provider, planCode:'EXTERNAL', planName:`Externally purchased static ${ipFamily}`,
+          monthlyPrice:'0.00', currency:'INR', status:'PROVISIONED',
+          publicIpv4:ipFamily==='IPV4'?publicIp:null, publicIpv6:ipFamily==='IPV6'?publicIp:null,
+          ipFamily, proxyProtocol, proxyPort,
+          proxyHostEncrypted:encryptProxyValue(proxyHost), proxyUsernameEncrypted:encryptProxyValue(proxyUsername),
+          proxyPasswordEncrypted:encryptProxyValue(proxyPassword),
+          externalOrderRef:String(input.serviceReference??'').trim().slice(0,120)||null,
+          paymentStatus:'NOT_APPLICABLE', gatewayStatus:'NOT_CONFIGURED', routeStatus:'NOT_CONFIGURED',
+          notes:String(input.notes??'').trim().slice(0,1000)||'External static IP registered. Verify TrueIP proxy egress and Angel One API endpoint before broker use.',
         },
+        select:{id:true,provider:true,planName:true,status:true,publicIpv4:true,publicIpv6:true,ipFamily:true,proxyPort:true,proxyProtocol:true,externalOrderRef:true,gatewayStatus:true,routeStatus:true,createdAt:true},
       });
-    } catch (error: any) {
-      if (error?.code === 'P2002') throw new ConflictException('This public IPv4 address is already registered.');
-      throw error;
+    } catch(error:any) { if(error?.code==='P2002') throw new ConflictException('This public IP address is already registered.'); throw error; }
+  }
+
+  async verifyExternalIp(id:string,tenantId:string) {
+    const server=await this.findServer(id,tenantId);
+    if(server.provider==='E2E_NETWORKS') throw new ConflictException('Use E2E provider verification for E2E resources.');
+    if(!server.assignedBrokerAccountId) throw new ConflictException('Assign this IP to an Angel One broker account before verification.');
+    const account=await this.prisma.brokerAccounts.findFirst({where:{id:server.assignedBrokerAccountId,tenantId,deletedAt:null},include:{broker:true}});
+    if(!account) throw new NotFoundException('Assigned broker account not found.');
+    if(account.broker.code!=='ANGELONE') throw new ConflictException('TrueIP IPv6 verification is currently enabled only for Angel One.');
+    if(!server.proxyHostEncrypted||!server.proxyUsernameEncrypted||!server.proxyPasswordEncrypted||!server.proxyPort) throw new ConflictException('TrueIP proxy details are missing.');
+    const expectedIp=server.ipFamily==='IPV6'?server.publicIpv6:server.publicIpv4;
+    if(!expectedIp) throw new ConflictException('Registered public IP is missing.');
+    const host=decryptProxyValue(server.proxyHostEncrypted), user=decryptProxyValue(server.proxyUsernameEncrypted), pass=decryptProxyValue(server.proxyPasswordEncrypted);
+    const proxyUrl=`${server.proxyProtocol??'http'}://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@${host}:${server.proxyPort}`;
+    const started=Date.now();
+    const probe=(url:string)=>new Promise<{status:number;body:string}>((resolve,reject)=>{
+      const https=require('node:https'); const {HttpsProxyAgent}=require('https-proxy-agent'); const agent=new HttpsProxyAgent(proxyUrl,{timeout:12000});
+      const req=https.get(url,{agent,timeout:12000,headers:{Accept:'application/json'}},(res:any)=>{
+        let body=''; res.setEncoding('utf8'); res.on('data',(chunk:string)=>body+=chunk);
+        res.on('end',()=>{agent.destroy();resolve({status:res.statusCode??0,body});});
+      });
+      req.on('timeout',()=>req.destroy(new Error('TrueIP proxy verification timed out.')));
+      req.on('error',(e:any)=>{agent.destroy();reject(e);});
+    });
+    try {
+      const echo=await probe('https://ifconfig.co/json');
+      if(echo.status<200||echo.status>=300) throw new Error(`Exit-IP service returned HTTP ${echo.status}.`);
+      const observedIp=String(JSON.parse(echo.body)?.ip??'').trim();
+      if(isIP(observedIp)!==(server.ipFamily==='IPV6'?6:4)) throw new Error('TrueIP proxy returned the wrong IP address family.');
+      if(observedIp.toLowerCase()!==expectedIp.toLowerCase()) throw new Error(`Proxy exit IP ${observedIp} does not match registered IP ${expectedIp}.`);
+      const api=await probe('https://apiconnect-v2.angelone.in/');
+      if(!api.status||api.status>=500) throw new Error(`Angel One v2 endpoint returned HTTP ${api.status}.`);
+      const verifiedAt=new Date();
+      await this.prisma.staticIpServers.update({where:{id},data:{ipVerifiedAt:verifiedAt,status:'IP_VERIFIED',gatewayStatus:'READY',routeStatus:'READY'}});
+      return {verified:true,status:'READY',ipFamily:server.ipFamily,expectedIp,observedIp,endpoint:'https://apiconnect-v2.angelone.in',endpointHttpStatus:api.status,durationMs:Date.now()-started,verifiedAt,message:'TrueIP proxy exit IP matched and Angel One v2 endpoint was reachable through the proxy.'};
+    } catch(error:any) {
+      await this.prisma.staticIpServers.update({where:{id},data:{ipVerifiedAt:null,gatewayStatus:'NOT_CONFIGURED',routeStatus:'NOT_CONFIGURED',status:'PROVISIONED'}}).catch(()=>undefined);
+      throw new ServiceUnavailableException({verified:false,status:'FAILED',message:error?.message??'TrueIP proxy verification failed.',endpoint:'https://apiconnect-v2.angelone.in'});
     }
   }
 
@@ -361,12 +419,12 @@ export class StaticIpService {
     const server = await this.findServer(id, tenantId);
     const isExternalProvider = server.provider !== 'E2E_NETWORKS';
     if (isExternalProvider) {
-      // External IPs can be linked to an account before routing is configured.
-      // Broker login and live API access remain blocked by BrokerAccountsService until
-      // gatewayStatus and routeStatus are both READY.
-      if (!server.publicIpv4 || !['PROVISIONED', 'IP_VERIFIED'].includes(server.status)) {
-        throw new ConflictException('Register a valid external public IPv4 before assigning it.');
-      }
+      const publicIp=server.ipFamily==='IPV6'?server.publicIpv6:server.publicIpv4;
+      if(!publicIp||!['PROVISIONED','IP_VERIFIED','ASSIGNED'].includes(server.status)) throw new ConflictException('Register a valid external public IP before assigning it.');
+      const target=await this.prisma.brokerAccounts.findFirst({where:{id:brokerAccountId,tenantId,deletedAt:null},include:{broker:true}});
+      if(!target) throw new NotFoundException('Broker account not found in this tenant.');
+      if(server.ipFamily==='IPV6'&&target.broker.code!=='ANGELONE') throw new ConflictException('IPv6 assignment is currently supported only for Angel One.');
+      if(server.ipFamily==='IPV6'&&(!server.ipVerifiedAt||server.gatewayStatus!=='READY'||server.routeStatus!=='READY')) throw new ConflictException('Verify the TrueIP proxy exit and Angel One v2 endpoint before assigning this IPv6.');
     } else {
       if (!server.publicIpv4 || !server.ipVerifiedAt || server.status !== 'IP_VERIFIED') {
         throw new ConflictException('Verify the server public IPv4 before assigning it.');
@@ -390,7 +448,7 @@ export class StaticIpService {
         where: { id },
         data: { assignedBrokerAccountId: brokerAccountId, status: 'ASSIGNED' },
       });
-      await tx.brokerAccounts.update({ where: { id: brokerAccountId }, data: { staticIp: server.publicIpv4 } });
+      await tx.brokerAccounts.update({ where: { id: brokerAccountId }, data: { staticIp: server.ipFamily==='IPV6'?server.publicIpv6:server.publicIpv4 } });
       return assigned;
     });
   }
@@ -402,14 +460,14 @@ export class StaticIpService {
       await tx.brokerAccounts.updateMany({ where: { id: server.assignedBrokerAccountId!, tenantId }, data: { staticIp: null } });
       return tx.staticIpServers.update({
         where: { id },
-        data: { assignedBrokerAccountId: null, status: 'IP_VERIFIED' },
+        data: { assignedBrokerAccountId: null, status: server.ipVerifiedAt ? 'IP_VERIFIED' : 'PROVISIONED' },
       });
     });
   }
 
   async cancelRequest(id: string, tenantId: string) {
     const server = await this.findServer(id, tenantId);
-    if (server.paymentStatus === 'PAID' || server.providerResourceId || server.publicIpv4) {
+    if (server.paymentStatus === 'PAID' || server.providerResourceId || server.publicIpv4 || server.publicIpv6) {
       throw new ConflictException('Paid or provisioned resources cannot be cancelled here. Use the provider release and payment refund workflow.');
     }
     if (server.assignedBrokerAccountId) throw new ConflictException('Unassign the server before cancelling it.');
