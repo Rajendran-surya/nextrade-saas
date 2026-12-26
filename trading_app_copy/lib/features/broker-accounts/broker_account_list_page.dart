@@ -166,7 +166,8 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
                 await _service.createBrokerAccount({
                   'brokerId': brokerId, 'accountName': name.text.trim(),
                   'clientId': client.text.trim(), 'apiKey': apiKey.text.trim(),
-                  'pin': pin.text,
+                  'pin': pin.text, 'autoLogin': autoLogin,
+                  if (totpSecret.text.trim().isNotEmpty) 'totpSecret': totpSecret.text.trim(),
                 });
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
                 await _load();
