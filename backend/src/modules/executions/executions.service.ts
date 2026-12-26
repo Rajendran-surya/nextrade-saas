@@ -357,6 +357,72 @@ export class ExecutionsService {
   }
 
 
+  async modifyLiveBrokerOrder(brokerAccountId: string, brokerOrderId: string, changes: any, tenantId: string) {
+    const account: any = await this.prisma.brokerAccounts.findFirst({
+      where: { id: brokerAccountId, tenantId, deletedAt: null },
+      include: { broker: true },
+    });
+    if (!account) throw new NotFoundException('Broker account not found in this tenant');
+    if (account.broker.code !== 'ANGELONE') throw new BadRequestException('Live order modification is currently enabled for Angel One only');
+    const allowed: any = {};
+    if (changes.quantity !== undefined) {
+      const quantity = Number(changes.quantity);
+      if (!Number.isInteger(quantity) || quantity <= 0) throw new BadRequestException('Quantity must be a positive whole number');
+      allowed.quantity = quantity;
+    }
+    if (changes.price !== undefined) {
+      const price = Number(changes.price);
+      if (!Number.isFinite(price) || price < 0) throw new BadRequestException('Price must be zero or positive');
+      allowed.price = price;
+    }
+    if (changes.triggerPrice !== undefined) {
+      const triggerPrice = Number(changes.triggerPrice);
+      if (!Number.isFinite(triggerPrice) || triggerPrice < 0) throw new BadRequestException('Trigger price must be zero or positive');
+      allowed.triggerPrice = triggerPrice;
+    }
+    if (changes.orderType !== undefined) {
+      const orderType = String(changes.orderType).toUpperCase();
+      if (!['LIMIT', 'MARKET', 'STOPLOSS_LIMIT', 'STOPLOSS_MARKET'].includes(orderType)) throw new BadRequestException('Unsupported order type');
+      allowed.orderType = orderType;
+    }
+    if (!Object.keys(allowed).length) throw new BadRequestException('Provide at least one supported order change');
+    const live = await this.brokerAccounts.getLiveSession(brokerAccountId, tenantId);
+    const current = (await live.adapter.getOrders(live.session)).find((item) => item.brokerOrderId === brokerOrderId);
+    if (!current) throw new BadRequestException('Order is not present in the selected account broker Order Book');
+    if (!['OPEN', 'PENDING', 'PARTIAL'].includes(String(current.status).toUpperCase())) {
+      throw new BadRequestException(`Broker order status ${current.brokerStatus ?? current.status} is not modifiable`);
+    }
+    const ack = await live.adapter.modifyOrder(live.session, brokerOrderId, allowed);
+    const saved = await this.prisma.orders.findFirst({ where: { tenantId, brokerAccountId, brokerOrderId } });
+    if (saved) await this.prisma.orders.update({ where: { id: saved.id }, data: {
+      quantity: allowed.quantity ?? saved.quantity,
+      price: allowed.price ?? saved.price,
+      status: ack.status,
+    } });
+    return { brokerAccountId, brokerOrderId, status: ack.status, message: ack.message,
+      brokerResponse: ack.raw ?? null, brokerConfirmed: false, orderBookVerified: false };
+  }
+
+  async cancelLiveBrokerOrder(brokerAccountId: string, brokerOrderId: string, tenantId: string) {
+    const account: any = await this.prisma.brokerAccounts.findFirst({
+      where: { id: brokerAccountId, tenantId, deletedAt: null },
+      include: { broker: true },
+    });
+    if (!account) throw new NotFoundException('Broker account not found in this tenant');
+    if (account.broker.code !== 'ANGELONE') throw new BadRequestException('Live order cancellation is currently enabled for Angel One only');
+    const live = await this.brokerAccounts.getLiveSession(brokerAccountId, tenantId);
+    const current = (await live.adapter.getOrders(live.session)).find((item) => item.brokerOrderId === brokerOrderId);
+    if (!current) throw new BadRequestException('Order is not present in the selected account broker Order Book');
+    if (!['OPEN', 'PENDING', 'PARTIAL'].includes(String(current.status).toUpperCase())) {
+      throw new BadRequestException(`Broker order status ${current.brokerStatus ?? current.status} is not cancellable`);
+    }
+    const ack = await live.adapter.cancelOrder(live.session, brokerOrderId);
+    const saved = await this.prisma.orders.findFirst({ where: { tenantId, brokerAccountId, brokerOrderId } });
+    if (saved) await this.prisma.orders.update({ where: { id: saved.id }, data: { status: ack.status } });
+    return { brokerAccountId, brokerOrderId, status: ack.status, message: ack.message,
+      brokerResponse: ack.raw ?? null, brokerConfirmed: false, orderBookVerified: false };
+  }
+
   async exitBrokerPosition(input: any, tenantId: string, userId: string) {
     const brokerAccountId = String(input.brokerAccountId ?? '');
     const symbol = String(input.symbol ?? '').trim().toUpperCase();
