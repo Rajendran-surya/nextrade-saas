@@ -83,6 +83,12 @@ export class StaticIpController {
     return this.service.assignServer(id, user.tenantId, body?.brokerAccountId);
   }
 
+  @Delete('external/:id')
+  @Permissions('broker-accounts:delete')
+  deleteExternalIp(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.deleteExternalIp(id, user.tenantId);
+  }
+
   @Delete('servers/:id/assignment')
   @Permissions('broker-accounts:update')
   unassign(@Param('id') id: string, @CurrentUser() user: any) {
