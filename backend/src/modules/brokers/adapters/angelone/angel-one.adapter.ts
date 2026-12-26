@@ -117,7 +117,7 @@ export class AngelOneAdapter implements BrokerAdapter {
         'X-ClientLocalIP': localIp, 'X-ClientPublicIP': publicIp,
         'X-MACAddress': macAddress, 'X-PrivateKey': '[REDACTED]',
         Authorization: session?.accessToken ? 'Bearer [REDACTED]' : undefined,
-      }, body: safeBody,
+      }, route: { ipFamily, registeredPublicIp: route?.publicIp ?? null, trueIpProxyEnabled: Boolean(route?.proxyUrl) }, body: safeBody,
     })}`);
     let response: Response;
     let rawText = '';
@@ -455,21 +455,23 @@ export class AngelOneAdapter implements BrokerAdapter {
     };
   }
   async modifyOrder(session: BrokerSession, orderId: string, changes: any): Promise<BrokerOrderAck> {
-    const current = (await this.getOrders(session)).find((order) => order.brokerOrderId === orderId);
-    if (!current) throw new BadRequestException('Order was not found in the Angel One order book');
-    const raw = current.raw ?? {};
+    // The executions service has already fetched and validated this exact live order
+    // from the selected account's Angel One Order Book. Reuse its raw broker fields;
+    // do not make a second Order Book request immediately before modifyOrder.
+    const raw = changes.currentBrokerOrder ?? {};
+    const orderType = String(changes.orderType ?? raw.ordertype ?? '').toUpperCase();
     const body = {
       variety: raw.variety ?? 'NORMAL',
       orderid: orderId,
-      ordertype: changes.orderType ?? raw.ordertype ?? current.orderType,
-      producttype: changes.productType ?? raw.producttype ?? current.productType,
+      ordertype: orderType,
+      producttype: changes.productType ?? raw.producttype,
       duration: changes.validity ?? raw.duration ?? 'DAY',
-      price: String(changes.price ?? raw.price ?? current.price ?? 0),
-      triggerprice: String(changes.triggerPrice ?? raw.triggerprice ?? current.triggerPrice ?? 0),
-      quantity: String(changes.quantity ?? raw.quantity ?? current.quantity),
-      tradingsymbol: raw.tradingsymbol ?? current.symbol,
+      price: String(orderType === 'MARKET' ? 0 : changes.price ?? raw.price ?? 0),
+      triggerprice: String(changes.triggerPrice ?? raw.triggerprice ?? 0),
+      quantity: String(changes.quantity ?? raw.quantity ?? 0),
+      tradingsymbol: raw.tradingsymbol,
       symboltoken: raw.symboltoken,
-      exchange: raw.exchange ?? current.exchange,
+      exchange: raw.exchange,
     };
     if (!body.symboltoken) throw new BadRequestException('The broker order does not contain an instrument token and cannot be modified safely');
     const response: any = await this.request('/rest/secure/angelbroking/order/v1/modifyOrder', session, (session.raw as any).apiKey, 'POST', body, true);
