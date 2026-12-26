@@ -95,9 +95,17 @@ export class SignalsService {
     }
   }
 
-  findAll(tenantId: string) {
+  findAll(tenantId: string, groupId?: string) {
     return this.prisma.tradingSignals.findMany({
-      where: { tenantId },
+      where: { tenantId, ...(groupId ? { groupId } : {}) },
+      include: {
+        executionJobs: {
+          select: {
+            id: true, status: true, brokerAccountId: true,
+            brokerAccount: { select: { accountName: true, clientId: true } },
+          },
+        },
+      },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
