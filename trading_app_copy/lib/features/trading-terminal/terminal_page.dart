@@ -73,16 +73,16 @@ class _TerminalPageState extends State<TerminalPage> with SingleTickerProviderSt
     if (mounted) setState(() => loadingGroups = true);
     try {
       final raw = _unwrap(await TradingService().getGroups());
-      final list = raw is List ? raw : raw is Map && raw['items'] is List ? raw['items'] as List : <dynamic>[];
+      final list = raw is List ? raw : raw is Map && raw['items'] is List ? raw['items'] as List : raw is Map && raw['groups'] is List ? raw['groups'] as List : <dynamic>[];
       if (!mounted) return;
       setState(() {
         groups = list.whereType<Map>().map((e) => Map<String, dynamic>.from(e))
-            .where((g) => g['status'] == null || g['status'] == 'ACTIVE').toList();
+            .where((g) => g['status'] == null || g['status'].toString().toUpperCase() == 'ACTIVE').toList();
         if (selectedGroupId == null || !groups.any((g) => g['id']?.toString() == selectedGroupId)) {
           selectedGroupId = groups.isNotEmpty ? groups.first['id']?.toString() : null;
         }
         loadingGroups = false;
-        groupError = null;
+        groupError = groups.isEmpty ? 'No active trade communities found. Open Trade Communities to create or activate one.' : null;
       });
     } catch (e) {
       if (mounted) setState(() { loadingGroups = false; groupError = e.toString(); });
