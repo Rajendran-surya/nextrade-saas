@@ -97,13 +97,6 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: Color(0xFF50545C))),
         textStyle: const TextStyle(color: Color(0xFFF0F3F7), fontSize: 13, fontWeight: FontWeight.w600),
       ),
-      dropdownButtonTheme: DropdownButtonThemeData(
-        alignment: AlignmentDirectional.centerStart,
-        borderRadius: BorderRadius.circular(10),
-        dropdownColor: const Color(0xFF30343B),
-        menuMaxHeight: 440,
-        style: const TextStyle(color: Color(0xFFF0F3F7), fontSize: 13, fontWeight: FontWeight.w600),
-      ),
       dropdownMenuTheme: DropdownMenuThemeData(
         textStyle: const TextStyle(color: Color(0xFFF0F3F7), fontSize: 13, fontWeight: FontWeight.w600),
         menuStyle: MenuStyle(
@@ -266,11 +259,6 @@ class AppTheme {
         position: PopupMenuPosition.under,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: Color(0xFFD5DEEA))),
         textStyle: const TextStyle(color: Color(0xFF1D2B40), fontSize: 13, fontWeight: FontWeight.w600),
-      ),
-      dropdownButtonTheme: DropdownButtonThemeData(
-        alignment: AlignmentDirectional.centerStart, borderRadius: BorderRadius.circular(10),
-        dropdownColor: Colors.white, menuMaxHeight: 440,
-        style: const TextStyle(color: Color(0xFF1D2B40), fontSize: 13, fontWeight: FontWeight.w600),
       ),
       dropdownMenuTheme: DropdownMenuThemeData(
         textStyle: const TextStyle(color: Color(0xFF1D2B40), fontSize: 13, fontWeight: FontWeight.w600),
