@@ -55,12 +55,15 @@ export class ExecutionsService {
     });
     if (!group) throw new NotFoundException('Trading group not found');
 
-    // The master account is a separate relation, not a groupAccounts child.
-    // Include it once for portfolio visibility while preserving child execution semantics.
-    const byId = new Map<string, any>();
-    if (group.masterAccount) byId.set(group.masterAccount.id, group.masterAccount);
-    for (const link of group.groupAccounts) byId.set(link.brokerAccount.id, link.brokerAccount);
-    const accounts = Array.from(byId.values());
+    // TradeStation community activity is the aggregate of enabled CHILD accounts only.
+    // The master account is intentionally excluded: it is a separate control account,
+    // not a child execution destination and must never leak into community child totals.
+    const accounts = group.groupAccounts
+      .filter((link: any) => link.isEnabled && !link.isMaster && link.brokerAccount)
+      .map((link: any) => link.brokerAccount)
+      .filter((account: any, index: number, all: any[]) =>
+        all.findIndex((item: any) => item.id === account.id) === index,
+      );
     const active = accounts.filter((account: any) =>
       account.authStatus === 'AUTHENTICATED' &&
       account.connectionStatus === 'CONNECTED' &&
