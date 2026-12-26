@@ -23,6 +23,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
   String? _error;
   String? _watchlistName;
   String? _watchlistId;
+  List<Map<String, dynamic>> _watchlists = [];
   List<Map<String, dynamic>> _instrumentResults = [];
   bool _searchingInstruments = false;
   Map<String, dynamic>? _editingSymbol;
@@ -84,7 +85,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({String? preferredWatchlistId}) async {
     // Keep already-rendered symbols and their last prices visible during refresh.
     // Only use the full-screen loader on the very first empty load.
     setState(() { _loading = _symbols.isEmpty; _error = null; });
@@ -101,7 +102,15 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         lists = refreshedData is List ? refreshedData : refreshedData is Map && refreshedData['items'] is List ? refreshedData['items'] as List : <dynamic>[];
         validLists = lists.whereType<Map>().toList();
       }
-      final selected = validLists.isEmpty ? null : validLists.first;
+      _watchlists = validLists.map((item) => Map<String, dynamic>.from(item)).toList();
+      final wantedId = preferredWatchlistId ?? _watchlistId;
+      final selected = validLists.isEmpty ? null : validLists.firstWhere(
+        (item) => item['id']?.toString() == wantedId,
+        orElse: () => validLists.firstWhere(
+          (item) => item['isDefault'] == true,
+          orElse: () => validLists.first,
+        ),
+      );
       final symbols = <Map<String, dynamic>>[];
       if (selected != null) {
         _watchlistId = selected['id']?.toString();
@@ -254,7 +263,18 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
 
   Future<void> _manageWatchlists() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WatchlistListPage()));
-    if (mounted) _load();
+    if (mounted) _load(preferredWatchlistId: _watchlistId);
+  }
+
+  Future<void> _selectWatchlist(String? id) async {
+    if (id == null || id == _watchlistId) return;
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _instrumentResults = [];
+      _editingSymbol = null;
+    });
+    await _load(preferredWatchlistId: id);
   }
 
   @override
@@ -265,9 +285,28 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('MARKET WATCH · BUY / SELL', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: .35)),
-            Text(_watchlistName ?? 'Select a symbol to load its chart · Trade directly from each row', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 3),
+            if (_watchlists.length > 1)
+              SizedBox(
+                height: 34,
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _watchlists.any((w) => w['id']?.toString() == _watchlistId) ? _watchlistId : null,
+                    isExpanded: true,
+                    hint: const Text('Select watchlist', style: TextStyle(fontSize: 11)),
+                    icon: const Icon(Icons.expand_more_rounded, size: 18),
+                    items: _watchlists.map((w) => DropdownMenuItem<String>(
+                      value: w['id'].toString(),
+                      child: Text(w['name']?.toString() ?? 'Watchlist', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    )).toList(),
+                    onChanged: _loading ? null : _selectWatchlist,
+                  ),
+                ),
+              )
+            else
+              Text(_watchlistName ?? 'Select a symbol to load its chart · Trade directly from each row', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ])),
-          IconButton(onPressed: _loading ? null : _load, tooltip: 'Refresh', icon: const Icon(Icons.refresh, size: 18)),
+          IconButton(onPressed: _loading ? null : () => _load(preferredWatchlistId: _watchlistId), tooltip: 'Refresh', icon: const Icon(Icons.refresh, size: 18)),
           IconButton(onPressed: _manageWatchlists, tooltip: 'Manage watchlists', icon: const Icon(Icons.playlist_add_rounded, size: 19)),
         ]),
       ),
@@ -277,7 +316,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
           controller: _searchController,
           onChanged: _searchMarketSymbols,
           decoration: InputDecoration(
-            isDense: true, hintText: 'Search watchlist symbols…',
+            isDense: true, hintText: 'Search all instruments by symbol or company…',
             prefixIcon: const Icon(Icons.search, size: 18),
             suffixIcon: _searchQuery.isEmpty ? null : IconButton(
               tooltip: 'Clear search', icon: const Icon(Icons.close, size: 16),
@@ -287,6 +326,9 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
         ),
       ),
       if (_searchingInstruments) const LinearProgressIndicator(minHeight: 2),
+      if (_searchQuery.isNotEmpty && _searchQuery.length >= 2 && !_searchingInstruments && _instrumentResults.isEmpty)
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Text('No matching instruments found in the imported instrument master.', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant))),
       if (_instrumentResults.isNotEmpty) Container(
         constraints: const BoxConstraints(maxHeight: 190),
         decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
@@ -353,6 +395,7 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
                             onSelected: (action) {
                               if (action == 'delete') _deleteInstrument(item);
                               if (action == 'edit') {
+                                _editingSymbol = item;
                                 _searchController.text = item['symbol'].toString();
                                 _searchMarketSymbols(item['symbol'].toString());
                                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose a replacement instrument from the search results')));
