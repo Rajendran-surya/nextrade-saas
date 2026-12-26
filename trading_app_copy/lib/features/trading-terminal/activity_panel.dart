@@ -326,9 +326,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     try {
       final brokerOrderId = (liveRow['brokerOrderId'] ?? liveRow['orderId'] ?? stored?['brokerOrderId'] ?? '').toString();
       final accountId = (liveRow['accountId'] ?? liveRow['brokerAccountId'] ?? stored?['brokerAccountId'] ?? '').toString();
-      final path = stored != null
-          ? '/api/v1/executions/orders/${stored['id']}'
-          : '/api/v1/executions/orders/broker/$accountId/$brokerOrderId';
+      final path = '/api/v1/executions/orders/broker/$accountId/$brokerOrderId';
       final response = await ApiClient.instance.patch(path, data: changes);
       final body = _unwrap(response.data);
       await _showBrokerResponse(body, action: 'Modify');
@@ -348,9 +346,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     try {
       final brokerOrderId = (liveRow['brokerOrderId'] ?? liveRow['orderId'] ?? stored?['brokerOrderId'] ?? '').toString();
       final accountId = (liveRow['accountId'] ?? liveRow['brokerAccountId'] ?? stored?['brokerAccountId'] ?? '').toString();
-      final path = stored != null
-          ? '/api/v1/executions/orders/${stored['id']}/cancel'
-          : '/api/v1/executions/orders/broker/$accountId/$brokerOrderId/cancel';
+      final path = '/api/v1/executions/orders/broker/$accountId/$brokerOrderId/cancel';
       final response = await ApiClient.instance.post(path);
       final body = _unwrap(response.data);
       await _showBrokerResponse(body, action: 'Cancel');
