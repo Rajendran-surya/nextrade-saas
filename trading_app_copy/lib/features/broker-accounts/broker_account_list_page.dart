@@ -117,13 +117,13 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
             const SizedBox(height: 10),
             TextFormField(controller: pin, obscureText: true, decoration: const InputDecoration(labelText: 'Trading PIN', prefixIcon: Icon(Icons.lock_outline)), validator: (v) => (v == null || v.trim().isEmpty) ? 'Trading PIN is required' : null),
             const SizedBox(height: 12),
-            StatefulBuilder(builder: (context, setAutoState) => SwitchListTile(
+            SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Automatic daily login'),
               subtitle: const Text('Generate a fresh TOTP and log in automatically each trading day.'),
               value: autoLogin,
-              onChanged: (value) => setAutoState(() => autoLogin = value),
-            )),
+              onChanged: (value) => setDialogState(() => autoLogin = value),
+            ),
             if (autoLogin) ...[
               TextFormField(
                 controller: totpSecret,
@@ -200,13 +200,13 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
           const SizedBox(height: 10),
           TextFormField(controller: client, decoration: const InputDecoration(labelText: 'Client ID'), validator: (v) => v == null || v.trim().isEmpty ? 'Client ID is required' : null),
           const SizedBox(height: 10),
-          StatefulBuilder(builder: (context, setAutoState) => SwitchListTile(
+          SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Automatic daily login'),
             subtitle: const Text('Use this account’s saved authenticator key each trading day.'),
             value: autoLogin,
-            onChanged: (value) => setAutoState(() => autoLogin = value),
-          )),
+            onChanged: (value) => setDialogState(() => autoLogin = value),
+          ),
           if (autoLogin) TextFormField(
             controller: totpSecret,
             obscureText: true,
