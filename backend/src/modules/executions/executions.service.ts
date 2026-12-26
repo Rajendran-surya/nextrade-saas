@@ -385,6 +385,16 @@ export class ExecutionsService {
       if (!['LIMIT', 'MARKET', 'STOPLOSS_LIMIT', 'STOPLOSS_MARKET'].includes(orderType)) throw new BadRequestException('Unsupported order type');
       allowed.orderType = orderType;
     }
+    if (changes.productType !== undefined) {
+      const productType = String(changes.productType).toUpperCase();
+      if (!['INTRADAY', 'DELIVERY', 'CARRYFORWARD'].includes(productType)) throw new BadRequestException('Unsupported product type');
+      allowed.productType = productType;
+    }
+    if (changes.validity !== undefined) {
+      const validity = String(changes.validity).toUpperCase();
+      if (!['DAY', 'IOC'].includes(validity)) throw new BadRequestException('Unsupported order validity');
+      allowed.validity = validity;
+    }
     if (!Object.keys(allowed).length) throw new BadRequestException('Provide at least one supported order change');
     const live = await this.brokerAccounts.getLiveSession(brokerAccountId, tenantId);
     const current = (await live.adapter.getOrders(live.session)).find((item) => item.brokerOrderId === brokerOrderId);
