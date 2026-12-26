@@ -154,20 +154,25 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   }
 
   List<dynamic> _signalsForSelectedAccount() {
-    return _signals.where((raw) {
+    final filtered = _signals.where((raw) {
       if (raw is! Map) return false;
+      if (_selectedAccountId == null) return true;
       final jobs = raw['executionJobs'] is List ? raw['executionJobs'] as List : <dynamic>[];
-      if (_selectedAccountId != null &&
-          !jobs.any((job) => job is Map && job['brokerAccountId']?.toString() == _selectedAccountId)) {
-        return false;
-      }
+      return jobs.any((job) => job is Map &&
+          job['brokerAccountId']?.toString() == _selectedAccountId);
+    });
+    return filtered.map((raw) {
+      final signal = Map<String, dynamic>.from(raw as Map);
+      final jobs = signal['executionJobs'] is List
+          ? signal['executionJobs'] as List
+          : <dynamic>[];
       final accountNames = jobs.whereType<Map>()
           .map((job) => job['brokerAccount'] is Map
               ? (job['brokerAccount']['accountName'] ?? job['brokerAccount']['clientId'] ?? '').toString()
               : '')
           .where((name) => name.isNotEmpty).toSet().toList();
       return {
-        ...Map<String, dynamic>.from(raw),
+        ...signal,
         'accountName': _selectedAccountId == null
             ? (accountNames.isEmpty ? 'Group signal' : 'Group · ${accountNames.length} accounts')
             : accountNames.join(', '),
