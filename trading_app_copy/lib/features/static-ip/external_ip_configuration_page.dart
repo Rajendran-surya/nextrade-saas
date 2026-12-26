@@ -72,7 +72,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
   bool _validIp(String value) => InternetAddress.tryParse(value.trim()) != null;
 
   Future<void> _addExternalIp() async {
-    final provider = TextEditingController();
+    final provider = TextEditingController(text: 'TrueIP');
     final ipv4 = TextEditingController();
     final ipv6 = TextEditingController();
     final proxyHost = TextEditingController();
@@ -91,7 +91,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
         content: SizedBox(width: 480, child: Form(
           key: formKey,
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextFormField(controller: provider, decoration: const InputDecoration(labelText: 'IP provider', hintText: 'TrueIP'), validator: (v) => v == null || v.trim().isEmpty ? 'Provider is required' : null),
+            TextFormField(controller: provider, decoration: const InputDecoration(labelText: 'IP provider', helperText: 'Provider name only. Enter your proxy username in Proxy connection details below.'), validator: (v) => v == null || v.trim().isEmpty ? 'Provider is required' : null),
             const SizedBox(height: 10),
             StatefulBuilder(builder: (context, setFormState) => Column(children: [
               DropdownButtonFormField<String>(
