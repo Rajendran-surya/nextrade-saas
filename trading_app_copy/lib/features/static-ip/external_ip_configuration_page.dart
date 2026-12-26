@@ -49,6 +49,9 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
     } on DioException catch (e) {
       if (!mounted) return;
       setState(() { _error = _message(e); _loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = 'Unable to load external IP records: $e'; _loading = false; });
     }
   }
 
@@ -160,7 +163,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
         ],
       ),
     );
-    if (submitted == true) {
+    if (submitted == true && mounted) {
       setState(() => _saving = true);
       try {
         await ApiClient.instance.post('/api/v1/static-ip/external', data: {
@@ -176,10 +179,12 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
           'serviceReference': reference.text.trim(),
           'notes': notes.text.trim(),
         });
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('External IP registered. Assign it to a broker account below.')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('External IP registered successfully.')));
         await _load();
       } on DioException catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save IP: ${_message(e)}')));
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save IP: $e')));
       } finally {
         if (mounted) setState(() => _saving = false);
       }
@@ -355,8 +360,7 @@ class _ExternalIpConfigurationPageState extends State<ExternalIpConfigurationPag
             : 'Assign this IP to the broker account that must use it. Then run Verify IP / Test connection to check the saved TrueIP proxy route from the NexTrade backend.', style: theme.textTheme.bodySmall),
         const SizedBox(height: 12),
         Wrap(spacing:8,runSpacing:8,children:[
-          if (server['provider']?.toString().toUpperCase() != 'E2E_NETWORKS' &&
-              server['ipFamily']?.toString() != 'IPV4')
+          if (server['provider']?.toString().toUpperCase() != 'E2E_NETWORKS')
             OutlinedButton.icon(
               onPressed: _verifyingId == server['id'] ? null : () => _verifyExternal(server),
               icon: _verifyingId == server['id']
