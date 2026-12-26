@@ -175,7 +175,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                               field['type'] == 'brokerSelect'
                                 ? (item['displayName'] ?? item['name'] ?? item['code'] ?? 'Broker').toString()
                                 : field['type'] == 'groupSelect'
-                                  ? (item['name'] ?? item['groupCode'] ?? item['id'] ?? 'Trading group').toString()
+                                  ? (item['name'] ?? item['groupCode'] ?? item['id'] ?? 'Trade community').toString()
                                   : (item['accountName'] ?? item['clientId'] ?? item['id'] ?? 'Account').toString(),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -340,7 +340,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
             final available = accounts.where((item) => !linkedIds.contains(item['id']?.toString())).toList();
             return AlertDialog(
               backgroundColor: Theme.of(context).colorScheme.surface,
-              title: Text('Group child accounts', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+              title: Text('Trade community child accounts', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
               content: SizedBox(
                 width: 520,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -749,7 +749,7 @@ class _CrudResourcePageState extends State<CrudResourcePage> {
                         if (_subtitle(row).isNotEmpty) SelectableText(_subtitle(row), maxLines: 2, style: const TextStyle(color: _crudMuted, fontSize: 10)),
                       ])),
                       if (_kind == 'groups' && widget.isTenantAdmin && row['id'] != null)
-                        IconButton(tooltip: 'Manage child accounts', onPressed: () => _manageGroupChildren(row['id'].toString(), row), icon: const Icon(Icons.group_add_outlined, color: _crudBlue)),
+                        IconButton(tooltip: 'Manage community child accounts', onPressed: () => _manageGroupChildren(row['id'].toString(), row), icon: const Icon(Icons.group_add_outlined, color: _crudBlue)),
                       if (_kind == 'watchlists' && widget.canManageWatchlists && row['id'] != null) ...[
                         IconButton(tooltip: 'Manage symbols', onPressed: () => _manageWatchlistSymbols(row['id'].toString(), row), icon: const Icon(Icons.list_alt, color: _crudMuted)),
                         IconButton(tooltip: 'Add symbol', onPressed: () => _addWatchlistSymbol(row['id'].toString()), icon: const Icon(Icons.add_chart, color: _crudBlue)),
