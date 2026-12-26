@@ -263,7 +263,7 @@ class _ChartPanelState extends State<ChartPanel> {
 
   Future<void> _openOrderPopup(String side) async {
     if (widget.groupId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select a trading group before placing a live order')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select a trade community before placing a live order')));
       return;
     }
     var dragOffset = Offset.zero;
