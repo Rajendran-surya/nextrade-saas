@@ -175,7 +175,10 @@ export class AngelOneAdapter implements BrokerAdapter {
         message = `${message}. ${diagnostic}`;
       }
       if (response.status === 401 || response.status === 403) {
-        throw new UnauthorizedException({
+        // This is an upstream broker credential/IP/permission failure, not a
+        // NexTrade user-session failure. Never expose it as HTTP 401 to Flutter:
+        // the app's auth interceptor correctly refreshes/logs out on app 401s.
+        throw new BadGatewayException({
           message, broker: 'ANGELONE', endpoint: url, method,
           httpStatus: response.status, errorCode: brokerErrorCode, brokerResponse: redact(payload),
         });
