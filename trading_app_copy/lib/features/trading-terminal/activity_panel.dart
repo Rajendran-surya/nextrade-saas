@@ -156,30 +156,30 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   }
 
   List<dynamic> _signalsForSelectedAccount() {
-    final filtered = _signals.where((raw) {
-      if (raw is! Map) return false;
-      if (_selectedAccountId == null) return true;
-      final jobs = raw['executionJobs'] is List ? raw['executionJobs'] as List : <dynamic>[];
-      return jobs.any((job) => job is Map &&
-          job['brokerAccountId']?.toString() == _selectedAccountId);
-    });
-    return filtered.map((raw) {
-      final signal = Map<String, dynamic>.from(raw as Map);
-      final jobs = signal['executionJobs'] is List
+    return _signals.whereType<Map>().map((raw) {
+      final signal = Map<String, dynamic>.from(raw);
+      final allJobs = signal['executionJobs'] is List
           ? signal['executionJobs'] as List
           : <dynamic>[];
-      final accountNames = jobs.whereType<Map>()
+      // Child view must not expose execution jobs belonging to sibling accounts.
+      final visibleJobs = _selectedAccountId == null
+          ? allJobs
+          : allJobs.where((job) => job is Map &&
+              job['brokerAccountId']?.toString() == _selectedAccountId).toList();
+      if (_selectedAccountId != null && visibleJobs.isEmpty) return null;
+      final accountNames = visibleJobs.whereType<Map>()
           .map((job) => job['brokerAccount'] is Map
               ? (job['brokerAccount']['accountName'] ?? job['brokerAccount']['clientId'] ?? '').toString()
               : '')
           .where((name) => name.isNotEmpty).toSet().toList();
       return {
         ...signal,
+        'executionJobs': visibleJobs,
         'accountName': _selectedAccountId == null
             ? (accountNames.isEmpty ? 'Group signal' : 'Group · ${accountNames.length} accounts')
             : accountNames.join(', '),
       };
-    }).toList();
+    }).whereType<Map<String, dynamic>>().toList();
   }
 
   double get _selectedRealizedPnl {
@@ -301,31 +301,60 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
 
   Future<void> _modifyOrder(Map<String, dynamic> liveRow, Map<String, dynamic>? stored) async {
     final quantity = TextEditingController(text: (liveRow['quantity'] ?? stored?['quantity'] ?? '').toString());
-    final price = TextEditingController(text: (liveRow['price'] ?? stored?['price'] ?? '').toString());
-    final changes = await showDialog<Map<String, dynamic>>(context: context, builder: (dialogContext) => AlertDialog(
+    final price = TextEditingController(text: (liveRow['price'] ?? stored?['price'] ?? '0').toString());
+    final triggerPrice = TextEditingController(text: (liveRow['triggerPrice'] ?? liveRow['triggerprice'] ?? '0').toString());
+    final currentType = (liveRow['orderType'] ?? liveRow['ordertype'] ?? 'LIMIT').toString().toUpperCase();
+    final currentProduct = (liveRow['productType'] ?? liveRow['producttype'] ?? 'INTRADAY').toString().toUpperCase();
+    final currentValidity = (liveRow['validity'] ?? liveRow['duration'] ?? 'DAY').toString().toUpperCase();
+    String orderType = const {'MARKET','LIMIT','STOPLOSS_LIMIT','STOPLOSS_MARKET'}.contains(currentType) ? currentType : 'LIMIT';
+    String productType = const {'INTRADAY','DELIVERY','CARRYFORWARD'}.contains(currentProduct) ? currentProduct : 'INTRADAY';
+    String validity = const {'DAY','IOC'}.contains(currentValidity) ? currentValidity : 'DAY';
+    final changes = await showDialog<Map<String, dynamic>>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) => AlertDialog(
       title: const Text('Modify broker order'),
-      content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text('Order ${liveRow['brokerOrderId'] ?? liveRow['orderId'] ?? stored?['brokerOrderId'] ?? ''} · ${liveRow['accountName'] ?? ''}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11)),
         const SizedBox(height: 12),
+        DropdownButtonFormField<String>(value: orderType, decoration: const InputDecoration(labelText: 'Order type'), items: const [
+          DropdownMenuItem(value: 'LIMIT', child: Text('LIMIT')), DropdownMenuItem(value: 'MARKET', child: Text('MARKET')),
+          DropdownMenuItem(value: 'STOPLOSS_LIMIT', child: Text('STOPLOSS LIMIT')), DropdownMenuItem(value: 'STOPLOSS_MARKET', child: Text('STOPLOSS MARKET')),
+        ], onChanged: (value) { if (value != null) refresh(() => orderType = value); }),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(value: productType, decoration: const InputDecoration(labelText: 'Product'), items: const [
+          DropdownMenuItem(value: 'INTRADAY', child: Text('INTRADAY')), DropdownMenuItem(value: 'DELIVERY', child: Text('DELIVERY')),
+          DropdownMenuItem(value: 'CARRYFORWARD', child: Text('CARRYFORWARD')),
+        ], onChanged: (value) { if (value != null) refresh(() => productType = value); }),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(value: validity, decoration: const InputDecoration(labelText: 'Validity'), items: const [
+          DropdownMenuItem(value: 'DAY', child: Text('DAY')), DropdownMenuItem(value: 'IOC', child: Text('IOC')),
+        ], onChanged: (value) { if (value != null) refresh(() => validity = value); }),
+        const SizedBox(height: 8),
         TextField(controller: quantity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity')),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Price (0 for market orders)')),
-      ])),
+        const SizedBox(height: 8),
+        TextField(controller: triggerPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Trigger price (0 if not applicable)')),
+      ]))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
         FilledButton(onPressed: () {
           final q = int.tryParse(quantity.text.trim());
           final p = double.tryParse(price.text.trim());
-          if (q == null || q <= 0 || p == null || p < 0) return;
-          Navigator.pop(dialogContext, {'quantity': q, if (p > 0) 'price': p});
-        }, child: const Text('Update order')),
+          final trigger = double.tryParse(triggerPrice.text.trim());
+          if (q == null || q <= 0 || p == null || p < 0 || trigger == null || trigger < 0) return;
+          Navigator.pop(dialogContext, {
+            'quantity': q, 'price': orderType == 'MARKET' || orderType == 'STOPLOSS_MARKET' ? 0 : p,
+            'triggerPrice': trigger, 'orderType': orderType,
+            'productType': productType, 'validity': validity,
+          });
+        }, child: const Text('Send modify request')),
       ],
-    ));
-    quantity.dispose(); price.dispose();
+    )));
+    quantity.dispose(); price.dispose(); triggerPrice.dispose();
     if (changes == null) return;
     try {
       final brokerOrderId = (liveRow['brokerOrderId'] ?? liveRow['orderId'] ?? stored?['brokerOrderId'] ?? '').toString();
       final accountId = (liveRow['accountId'] ?? liveRow['brokerAccountId'] ?? stored?['brokerAccountId'] ?? '').toString();
+      if (brokerOrderId.isEmpty || accountId.isEmpty) throw StateError('The live order is missing its broker order ID or account ID.');
       final path = '/api/v1/executions/orders/broker/$accountId/$brokerOrderId';
       final response = await ApiClient.instance.patch(path, data: changes);
       final body = _unwrap(response.data);
