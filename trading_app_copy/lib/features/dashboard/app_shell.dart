@@ -645,7 +645,7 @@ class _NexTradeAssistantSheetState extends State<_NexTradeAssistantSheet> {
           : q.contains('overview') || _lastTopic == null ? 'overview' : _lastTopic!;
       if (area == 'terminal') {
         _lastTopic = 'terminal';
-        return {'text':'Let’s isolate the terminal issue. First check whether the community selector loads. If it says no groups, open Trade Communities and create or select one. If the page opens but a panel is blank, tell me which one: Watchlist, Chart or Community Activity. Please include the exact error text, but never share broker secrets.','action':'TradeStation'};
+        return {'text':'Let’s isolate the terminal issue. First check whether the community selector loads. If it says no trade communities, open Trade Communities and create or select one. If the page opens but a panel is blank, tell me which one: Watchlist, Chart or Community Activity. Please include the exact error text, but never share broker secrets.','action':'TradeStation'};
       }
       return {'text':'I can help diagnose that layout or screen error. Tell me the page name and the exact text shown (for example, “right overflowed by 12 pixels”). Also tell me whether it happens only after changing font size or layout density.','action':area == 'overview' ? 'Overview' : null};
     }
