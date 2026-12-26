@@ -313,7 +313,7 @@ export class ExecutionsService {
     const live = await this.brokerAccounts.getLiveSession(order.brokerAccountId, tenantId);
     const current = (await live.adapter.getOrders(live.session)).find((item) => item.brokerOrderId === order.brokerOrderId);
     if (!current) throw new BadRequestException('Order is not present in the current broker order book');
-    if (!['OPEN', 'PENDING', 'PARTIAL'].includes(String(current.status).toUpperCase())) {
+    if (!['OPEN', 'PENDING', 'PARTIAL', 'TRIGGER PENDING'].includes(String(current.status).toUpperCase())) {
       throw new BadRequestException(`Broker order status ${current.brokerStatus ?? current.status} is not modifiable`);
     }
     const ack = await live.adapter.modifyOrder(live.session, order.brokerOrderId, allowed);
@@ -342,7 +342,7 @@ export class ExecutionsService {
     const live = await this.brokerAccounts.getLiveSession(order.brokerAccountId, tenantId);
     const current = (await live.adapter.getOrders(live.session)).find((item) => item.brokerOrderId === order.brokerOrderId);
     if (!current) throw new BadRequestException('Order is not present in the current broker order book');
-    if (!['OPEN', 'PENDING', 'PARTIAL'].includes(String(current.status).toUpperCase())) {
+    if (!['OPEN', 'PENDING', 'PARTIAL', 'TRIGGER PENDING'].includes(String(current.status).toUpperCase())) {
       throw new BadRequestException(`Broker order status ${current.brokerStatus ?? current.status} is not cancellable`);
     }
     const ack = await live.adapter.cancelOrder(live.session, order.brokerOrderId);
@@ -389,7 +389,7 @@ export class ExecutionsService {
     const live = await this.brokerAccounts.getLiveSession(brokerAccountId, tenantId);
     const current = (await live.adapter.getOrders(live.session)).find((item) => item.brokerOrderId === brokerOrderId);
     if (!current) throw new BadRequestException('Order is not present in the selected account broker Order Book');
-    if (!['OPEN', 'PENDING', 'PARTIAL'].includes(String(current.status).toUpperCase())) {
+    if (!['OPEN', 'PENDING', 'PARTIAL', 'TRIGGER PENDING'].includes(String(current.status).toUpperCase())) {
       throw new BadRequestException(`Broker order status ${current.brokerStatus ?? current.status} is not modifiable`);
     }
     const ack = await live.adapter.modifyOrder(live.session, brokerOrderId, allowed);
@@ -413,7 +413,7 @@ export class ExecutionsService {
     const live = await this.brokerAccounts.getLiveSession(brokerAccountId, tenantId);
     const current = (await live.adapter.getOrders(live.session)).find((item) => item.brokerOrderId === brokerOrderId);
     if (!current) throw new BadRequestException('Order is not present in the selected account broker Order Book');
-    if (!['OPEN', 'PENDING', 'PARTIAL'].includes(String(current.status).toUpperCase())) {
+    if (!['OPEN', 'PENDING', 'PARTIAL', 'TRIGGER PENDING'].includes(String(current.status).toUpperCase())) {
       throw new BadRequestException(`Broker order status ${current.brokerStatus ?? current.status} is not cancellable`);
     }
     const ack = await live.adapter.cancelOrder(live.session, brokerOrderId);
