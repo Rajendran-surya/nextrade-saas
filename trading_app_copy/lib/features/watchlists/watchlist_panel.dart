@@ -270,6 +270,10 @@ class _WatchlistPanelState extends State<WatchlistPanel> {
     if (id == null || id == _watchlistId) return;
     _searchController.clear();
     setState(() {
+      _watchlistId = id;
+      _watchlistName = _watchlists.firstWhere((w) => w['id']?.toString() == id)['name']?.toString();
+      _symbols = [];
+      _loading = true;
       _searchQuery = '';
       _instrumentResults = [];
       _editingSymbol = null;
