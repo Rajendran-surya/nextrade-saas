@@ -300,8 +300,8 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   }
 
   Future<void> _modifyOrder(Map<String, dynamic> liveRow, Map<String, dynamic>? stored) async {
-    final quantity = TextEditingController(text: (liveRow['quantity'] ?? stored['quantity'] ?? '').toString());
-    final price = TextEditingController(text: (liveRow['price'] ?? stored['price'] ?? '').toString());
+    final quantity = TextEditingController(text: (liveRow['quantity'] ?? stored?['quantity'] ?? '').toString());
+    final price = TextEditingController(text: (liveRow['price'] ?? stored?['price'] ?? '').toString());
     final changes = await showDialog<Map<String, dynamic>>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('Modify broker order'),
       content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -338,7 +338,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
   Future<void> _cancelOrder(Map<String, dynamic> liveRow, Map<String, dynamic>? stored) async {
     final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('Cancel broker order?'),
-      content: Text('Cancel ${liveRow['symbol'] ?? 'this order'} for ${liveRow['quantity'] ?? stored['quantity']} units? The broker may reject cancellation if it has already filled.'),
+      content: Text('Cancel ${liveRow['symbol'] ?? 'this order'} for ${liveRow['quantity'] ?? stored?['quantity']} units? The broker may reject cancellation if it has already filled.'),
       actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Keep order')),
         FilledButton(onPressed: () => Navigator.pop(dialogContext, true), style: FilledButton.styleFrom(backgroundColor: Colors.redAccent), child: const Text('Cancel order'))],
     ));
