@@ -392,6 +392,9 @@ export class ExecutionsService {
     if (!['OPEN', 'PENDING', 'PARTIAL', 'TRIGGER PENDING'].includes(String(current.status).toUpperCase())) {
       throw new BadRequestException(`Broker order status ${current.brokerStatus ?? current.status} is not modifiable`);
     }
+    // Pass the exact raw order returned by this account's live Angel One Order Book.
+    // The adapter must not fetch a second copy before sending modifyOrder.
+    allowed.currentBrokerOrder = current.raw ?? {};
     const ack = await live.adapter.modifyOrder(live.session, brokerOrderId, allowed);
     const saved = await this.prisma.orders.findFirst({ where: { tenantId, brokerAccountId, brokerOrderId } });
     if (saved) await this.prisma.orders.update({ where: { id: saved.id }, data: {
