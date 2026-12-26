@@ -92,7 +92,6 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
     final client = TextEditingController();
     final apiKey = TextEditingController();
     final pin = TextEditingController();
-    final staticIp = TextEditingController();
     String? brokerId = brokers.first['id']?.toString();
     bool saving = false;
     await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
@@ -115,23 +114,15 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
             TextFormField(controller: apiKey, decoration: const InputDecoration(labelText: 'SmartAPI key', prefixIcon: Icon(Icons.key_outlined)), validator: (v) => (v == null || v.trim().isEmpty) ? 'API key is required' : null),
             const SizedBox(height: 10),
             TextFormField(controller: pin, obscureText: true, decoration: const InputDecoration(labelText: 'Trading PIN', prefixIcon: Icon(Icons.lock_outline)), validator: (v) => (v == null || v.trim().isEmpty) ? 'Trading PIN is required' : null),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: staticIp,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'Registered Static Public IP *',
-                hintText: 'IPv4 or IPv6 address',
-                prefixIcon: Icon(Icons.language_outlined),
-                helperText: 'Must match a public IP registered with Angel One SmartAPI.',
-              ),
-              validator: (value) {
-                final ip = (value ?? '').trim();
-                if (!_isValidIpAddress(ip)) {
-                  return 'Enter a valid IPv4 or IPv6 address';
-                }
-                return null;
-              },
+            const SizedBox(height:  12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
+              child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.router_outlined, size: 18),
+                SizedBox(width: 8),
+                Expanded(child: Text('Add the broker account first. Assign its external TrueIP address later from Static IP → External IP Configuration.', style: TextStyle(fontSize: 12))),
+              ]),
             ),
             const SizedBox(height: 12),
             Container(
@@ -155,7 +146,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
                 await _service.createBrokerAccount({
                   'brokerId': brokerId, 'accountName': name.text.trim(),
                   'clientId': client.text.trim(), 'apiKey': apiKey.text.trim(),
-                  'pin': pin.text, 'staticIp': staticIp.text.trim(),
+                  'pin': pin.text,
                 });
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
                 await _load();
@@ -170,13 +161,12 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
         ],
       ),
     ));
-    name.dispose(); client.dispose(); apiKey.dispose(); pin.dispose(); staticIp.dispose();
+    name.dispose(); client.dispose(); apiKey.dispose(); pin.dispose();
   }
 
   Future<void> _editAccount(Map<String, dynamic> account) async {
     final name = TextEditingController(text: account['accountName']?.toString() ?? '');
     final client = TextEditingController(text: account['clientId']?.toString() ?? '');
-    final staticIp = TextEditingController(text: account['staticIp']?.toString() ?? '');
     final key = GlobalKey<FormState>();
     bool saving = false;
     await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
@@ -187,7 +177,6 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
           const SizedBox(height: 10),
           TextFormField(controller: client, decoration: const InputDecoration(labelText: 'Client ID'), validator: (v) => v == null || v.trim().isEmpty ? 'Client ID is required' : null),
           const SizedBox(height: 10),
-          TextFormField(controller: staticIp, decoration: const InputDecoration(labelText: 'Registered static IP')),
         ]))),
         actions: [
           TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('Cancel')),
@@ -195,7 +184,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
             if (!key.currentState!.validate()) return;
             setDialogState(() => saving = true);
             try {
-              await _service.updateBrokerAccount(account['id'].toString(), {'accountName': name.text.trim(), 'clientId': client.text.trim(), 'staticIp': staticIp.text.trim().isEmpty ? null : staticIp.text.trim()});
+              await _service.updateBrokerAccount(account['id'].toString(), {'accountName': name.text.trim(), 'clientId': client.text.trim()});
               if (dialogContext.mounted) Navigator.pop(dialogContext);
               await _load();
             } catch (e) {
@@ -206,7 +195,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
         ],
       ),
     ));
-    name.dispose(); client.dispose(); staticIp.dispose();
+    name.dispose(); client.dispose();
   }
 
   Future<void> _deleteAccount(Map<String, dynamic> account) async {
