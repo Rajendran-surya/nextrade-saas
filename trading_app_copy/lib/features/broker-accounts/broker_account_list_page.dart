@@ -151,7 +151,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
               child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Icon(Icons.shield_outlined, size: 18),
                 SizedBox(width: 8),
-                Expanded(child: Text('Credentials are encrypted before storage. Your TOTP is requested only during connection and is not saved.', style: TextStyle(fontSize: 12))),
+                Expanded(child: Text('Broker credentials and the authenticator secret are encrypted before storage. Keep the secret private; it can generate login codes.', style: TextStyle(fontSize: 12))),
               ]),
             ),
           ]),
@@ -212,7 +212,7 @@ class _BrokerAccountListPageState extends ConsumerState<BrokerAccountListPage> {
             autocorrect: false,
             enableSuggestions: false,
             decoration: const InputDecoration(labelText: 'Authenticator TOTP secret key', helperText: 'Enter a new key to replace the saved key; leave blank to keep it.'),
-            validator: (v) => autoLogin && account['hasTotpSecret'] != true && (v == null || v.trim().isEmpty) ? 'Enter the authenticator secret key' : null,
+            validator: (v) => null,
           ),
           const SizedBox(height: 10),
         ]))),
