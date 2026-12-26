@@ -122,7 +122,7 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: status,
-            decoration: const InputDecoration(labelText: 'Group status'),
+            decoration: const InputDecoration(labelText: 'Community status'),
             items: const [
               DropdownMenuItem(value: 'ACTIVE', child: Text('Active')),
               DropdownMenuItem(value: 'INACTIVE', child: Text('Inactive')),
@@ -157,7 +157,7 @@ class _TradingGroupsPageState extends State<TradingGroupsPage> {
   Future<void> _deleteGroup(Map<String, dynamic> group) async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Delete trade community?'),
-      content: Text('Delete "${group['name'] ?? 'this trade community'}"? This removes the group from the active workspace.'),
+      content: Text('Delete "${group['name'] ?? 'this trade community'}"? This removes the trade community from the active workspace.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true),
