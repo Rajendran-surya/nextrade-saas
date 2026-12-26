@@ -74,6 +74,12 @@ class _WatchlistListPageState extends ConsumerState<WatchlistListPage> {
     controller.dispose();
   }
 
+  void _selectWatchlist(Map<String, dynamic> watchlist) {
+    final id = watchlist['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    Navigator.of(context).pop(id);
+  }
+
   Future<void> _deleteWatchlist(Map<String, dynamic> watchlist) async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Delete watchlist?'),
@@ -155,8 +161,9 @@ class _WatchlistListPageState extends ConsumerState<WatchlistListPage> {
             final syms = (w['symbols'] ?? []) as List;
             return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: ExpansionTile(
               title: Text(w['name']?.toString() ?? ''),
-              subtitle: Text('${syms.length} symbols'),
+              subtitle: Text('${syms.length} symbols · Select this list for TradeStation'),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(tooltip: 'Use in TradeStation', icon: const Icon(Icons.check_circle_outline_rounded, size: 19), onPressed: () => _selectWatchlist(w)),
                 IconButton(tooltip: 'Rename watchlist', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _editWatchlist(w)),
                 IconButton(tooltip: 'Delete watchlist', icon: const Icon(Icons.delete_outline, size: 18), onPressed: () => _deleteWatchlist(w)),
                 const Icon(Icons.expand_more),
