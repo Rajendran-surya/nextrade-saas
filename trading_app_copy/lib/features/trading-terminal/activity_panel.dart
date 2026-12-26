@@ -50,7 +50,18 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
     });
   }
   @override
-  void didUpdateWidget(covariant ActivityPanel oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.groupId != widget.groupId) _load(); if (oldWidget.selectedAccountId != widget.selectedAccountId) _selectedAccountId = widget.selectedAccountId; if (oldWidget.refreshSignal != widget.refreshSignal) { oldWidget.refreshSignal?.removeListener(_onRefreshSignal); widget.refreshSignal?.addListener(_onRefreshSignal); } }
+  void didUpdateWidget(covariant ActivityPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final groupChanged = oldWidget.groupId != widget.groupId;
+    final accountChanged = oldWidget.selectedAccountId != widget.selectedAccountId;
+    if (groupChanged) _selectedAccountId = null;
+    if (accountChanged) _selectedAccountId = widget.selectedAccountId;
+    if (groupChanged) _load();
+    if (oldWidget.refreshSignal != widget.refreshSignal) {
+      oldWidget.refreshSignal?.removeListener(_onRefreshSignal);
+      widget.refreshSignal?.addListener(_onRefreshSignal);
+    }
+  }
   @override
   void dispose() { widget.refreshSignal?.removeListener(_onRefreshSignal); _tabController.dispose(); _activityVerticalScrollController.dispose(); _activityHorizontalScrollController.dispose(); super.dispose(); }
 
@@ -735,7 +746,7 @@ class _ActivityPanelState extends State<ActivityPanel> with SingleTickerProvider
                   const Icon(Icons.hub_outlined, size: 14),
                   const SizedBox(width: 6),
                   Flexible(child: Text(
-                    (() { for (final g in widget.groups) { if (g['id']?.toString() == widget.selectedGroupId) return (g['name'] ?? 'Trade community').toString(); } return 'Select trade community'; })(),
+                    (() { for (final g in widget.groups) { if (g['id']?.toString() == widget.selectedGroupId) return (g['name'] ?? 'Trade community').toString(); } return widget.selectedGroupId == null ? 'Select trade community' : 'Community ${widget.selectedGroupId}'; })(),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                   )),
                   const Icon(Icons.arrow_drop_down, size: 17),
